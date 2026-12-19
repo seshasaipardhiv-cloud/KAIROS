@@ -104,8 +104,47 @@ def noise(seed: int, cell_id: int, step: int, stream_id: int) -> int:
 - S5: run the audit set through the Rust CLI; compare Python and Rust hashes
   over 100 seeded runs or report numeric tolerances and distribution-level
   equivalence; report measured Criterion timings; build native and wasm.
-- S6: compare ensemble fields with the reality engine on flat uniform cases,
-  test deterministic quantiles/probabilities/betweenness, and report timing.
+- S6: implement a bounded min-heap Dijkstra over the 16-neighbor,
+  supercover-ray-blocked grid. For each directed edge `i -> j`, use
+  `t_ij = 0.5*d/R_i(a) + 0.5*d/R_j(a)`, where the two directional rates come
+  from the shared engine physics API and `a` is the directed bearing from `i`
+  to `j` for both cells; the reverse edge is evaluated independently at
+  `a + 180 degrees`. Integrate edge progress across weather
+  intervals using the weather active at each interval; stop at the end of the
+  final weather interval. Invalid, water, zero-fuel, non-burnable, and
+  caller-supplied contained cells block paths. Heap pushes are bounded by the
+  number of ignition sources plus 16 times the cell count; deterministic
+  ordering breaks equal-priority ties by cell index.
+  Edge progress is credited only while its source cell is burning; use the
+  scenario burn duration or the engine fuel-table duration, and never reburn a
+  cell.
+  - The caller supplies ensemble size, seed, and finite nonnegative base
+    standard deviations for wind speed, wind direction, moisture, and ROS.
+    No calibrated or implicit nonzero defaults are used. Wind speed and
+    direction perturbations are normal draws shared spatially per member and
+    weather tick; speed is clamped at zero and direction wraps to `[0, 360)`.
+    Moisture is a per-cell, per-member normal draw clamped to `[0, 1]`.
+    ROS uses a per-cell, per-member mean-preserving lognormal multiplier:
+    `exp(sigma_i*z - sigma_i^2/2)`, with
+    `sigma_i = ros_sigma * (1 - trust_i)`. All draws use the specified
+    counter-based RNG and fixed stream IDs.
+  - `p20_min`, `p50_min`, and `p80_min` use linear interpolation over finite
+    member arrivals; if no member reaches a cell, the percentile is infinity.
+    `burn_prob` is the fraction of members reaching a cell by the final
+    weather interval. `path_betweenness` is the mean across members of the
+    normalized shortest-path participation for ignition-to-reachable-cell
+    pairs, excluding endpoints and splitting equal-cost ties evenly. With
+    multiple ignitions, compute each ignition's paths separately and weight
+    its normalized field by its count of reachable destination pairs before
+    aggregating.
+  - Keep `N` caller-supplied. Test repeatability, masks and ray blocking,
+    trust-scaled ROS noise, weather transitions, output contract conformance,
+    and flat-uniform agreement with the reality-engine ensemble using a
+    5-minute absolute tolerance on the 9x9 flat-uniform fixture. The reality
+    engine advances state on discrete CFL substeps, while the planner integrates
+    edge travel continuously; this bound covers accumulated ignition-time
+    quantization across the fixture's shortest paths.
+    Report the measured runtime.
 - S7: test masked observations, stub-operator behavior, resampling diversity,
   effective sample size, and uncertainty output.
 - S8: run all eight baseline/target factorial combinations with predeclared,

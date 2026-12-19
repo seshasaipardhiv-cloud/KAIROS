@@ -49,4 +49,31 @@
   using the checked-in vendor source.
 - Limitation: Rustfmt is not installed in the available toolchain, so the
   Rust formatter could not be run.
-- S6–S8 remain unimplemented.
+
+## S6 — Rust arrival-field planner
+
+- Added the offline Rust planner crate and `planner run` CLI. It integrates
+  directed 16-neighbor edge travel over the weather timeline, stops edge
+  progress when the source burns out, and respects invalid, non-burnable,
+  water, and optional contained-cell masks.
+- Added seeded wind, moisture, and trust-scaled ROS ensemble perturbations;
+  linear p20/p50/p80 arrival quantiles; burn probability; and weighted
+  per-ignition path betweenness.
+- Added planner tests for flat-grid agreement with the reality engine,
+  weather transitions, source burnout, water/contained barriers, ensemble
+  determinism, trust scaling, ray blocking, quantiles, and tied/multiple-
+  ignition path centrality.
+- Added a fixture CLI conformance test and Makefile targets that run planner
+  tests, fixture conformance, and its Criterion benchmark offline.
+- Verification: `make -C m2-physics test conformance` passed (19 Python tests,
+  10 Python physics audits, 11 Rust engine audits, 3 Rust RNG tests, 5 planner
+  unit tests, 7 planner integration tests, contract checks, 3 fixture trace
+  comparisons, 100 seeded Rust/Python comparisons, compressed-NPZ input, and
+  planner ArrivalFields conformance for 3 fixtures).
+- Criterion measured 127.24–127.48 ms per 32×32, 8-weather-tick, 8-member
+  ensemble (100 samples, 10 outliers); details are in
+  `results/planner_benchmark.md`.
+- The reality-engine flat-grid comparison allows up to 5 minutes absolute
+  arrival-time difference on its 9×9 fixture because the engine advances on
+  discrete CFL substeps while the planner integrates continuously.
+- S7 filter and S8 Track B experiments remain outstanding.

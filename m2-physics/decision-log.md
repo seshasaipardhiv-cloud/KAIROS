@@ -88,3 +88,85 @@ randomized differential tests, and compressed-input testing.
 S6 planner, S7 filter, and S8 Track B experiments remain outstanding. Run
 rustfmt and repeat the benchmark on a controlled host when those resources are
 available.
+
+## D-010 — Implement the offline Rust ensemble arrival-field planner
+
+- **Date:** 2026-12-19
+- **Category:** Arrival planning and ensemble uncertainty
+- **Status:** Implemented
+- **Related Decisions:** D-003, D-005, D-008, D-009
+- **Affected Files:** `m2-physics/SPEC.md`, `README.md`, `Makefile`,
+  `rust/engine/src/lib.rs`, `rust/planner/`, `tests/planner_conformance.py`,
+  `results/planner_benchmark.md`, `changes.md`, and this log
+
+### 1. Context and Problem
+
+S6 requires offline ensemble arrival fields that conform to Contract v0.1 and
+reuse the M2 directional spread physics. Paths must account for time-varying
+weather, blocked cells, source burnout, multiple ignitions, and uncertainty.
+
+### 2. Decision
+
+Add a Rust planner library and CLI with deterministic, caller-configured
+ensemble perturbations and contract-shaped `ArrivalFields.npz` output. For a
+directed edge `i -> j`, interpret `a` as the bearing from `i` to `j` and
+evaluate both cell rates at `a`; compute the reverse edge independently at
+`a + 180 degrees`. Compute path participation per ignition and aggregate by
+reachable ignition-destination pair counts.
+
+### 3. Rationale
+
+This follows the literal directed-edge formula in `SPEC.md`, uses the existing
+shared physics/RNG implementation, and keeps all stochastic scales explicit.
+Per-ignition paths avoid conflating destinations reachable from separate
+ignition sources. The planner and engine have different time discretization,
+so a 5-minute absolute comparison bound is documented for the 9×9 flat
+uniform fixture rather than claiming exact per-cell equality.
+
+### 4. Alternatives Considered
+
+No alternative planner algorithm was benchmarked. Retrospective review found
+that a multi-source path graph would not represent each ignition-destination
+pair independently; S6 instead runs a single-source path pass per ignition
+for betweenness while retaining multi-source Dijkstra for arrival fields.
+
+### 5. Implementation Details
+
+- Added a bounded min-heap 16-neighbor supercover Dijkstra implementation with
+  weather-interval edge integration, ignition timing, per-cell burn duration,
+  optional blocked masks, and multi-source arrival fields.
+- Added wind/direction/moisture normal draws and mean-preserving lognormal ROS
+  draws using fixed counter-RNG streams; trust scales the ROS sigma.
+- Added linear finite-arrival quantiles, horizon burn probability, and
+  pair-weighted path betweenness with equal-cost route splitting.
+- Added the CLI, NPZ output, fixture conformance harness, offline Makefile
+  integration, focused Rust tests, and Criterion benchmark.
+- A flat-grid test exposed an infinity comparison that prevented any
+  non-ignition nodes from entering the heap; the relaxation now treats an
+  infinite target arrival as an unconditional first improvement.
+
+### 6. Consequences and Trade-offs
+
+The explicit ensemble API makes repeated runs reproducible but requires users
+to provide all noise scales. Betweenness adds one shortest-path pass per
+ignition per ensemble member. The local Criterion result is a synthetic
+workload, not a cross-machine performance guarantee. This remains a
+research/simulation output and is not an operational fire prediction.
+
+### 7. Verification and Testing
+
+- `make -C m2-physics test conformance` passed: 19 Python tests, 10 Python
+  physics audits, 11 Rust engine audits, 3 Rust RNG tests, 5 planner unit
+  tests, 7 planner integration tests, contract checks, 3 fixture trace
+  comparisons, 100 seeded Rust/Python comparisons, compressed NPZ input, and
+  planner output conformance on all 3 tracked scenarios.
+- Criterion measured 127.24–127.48 ms for a 32×32 grid, 8 weather ticks,
+  8 ensemble members, 100 samples, and 10 outliers on Linux x86_64 with
+  rustc 1.100.1. Full results are in `results/planner_benchmark.md`.
+- Rustfmt remains unavailable in the installed toolchain.
+
+### 8. Future Considerations
+
+S7 filter and S8 Track B experiments remain. Revisit the flat-uniform
+comparison bound if the engine's CFL stepping or the planner's edge-time
+integration changes.

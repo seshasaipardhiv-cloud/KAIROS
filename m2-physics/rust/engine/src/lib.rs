@@ -301,6 +301,10 @@ fn fuel_properties(fuel_id: i64) -> EngineResult<Fuel> {
     Ok(fuel)
 }
 
+pub fn fuel_burn_duration_min(fuel_id: i64) -> EngineResult<f64> {
+    Ok(fuel_properties(fuel_id)?.burn_duration_min)
+}
+
 pub fn head_spread(
     fuel_id: i64,
     fuel_load_kg_m2: f64,

@@ -69,6 +69,33 @@ project config replaces crates.io with that directory so the commands above
 run offline. The simulation uses contiguous Rust vectors and preallocated
 candidate, spotting, edge-progress, and trace buffers in the timestep loop.
 
+## Rust arrival-field planner (S6)
+
+The planner reads the same `Scenario.json`, `Landscape.npz`, and `Weather.npz`
+inputs and writes contract-shaped `ArrivalFields.npz`. All ensemble controls
+are explicit; the CLI has no implicit nonzero noise defaults:
+
+```bash
+m2-physics/rust/planner/target/debug/planner run \
+  --scenario m2-physics/fixtures/calm-circle/Scenario.json \
+  --out m2-physics/rust/planner/target/calm-circle-arrivals.npz \
+  --members 32 \
+  --seed 20261219 \
+  --wind-speed-sigma 0.2 \
+  --wind-direction-sigma 5 \
+  --moisture-sigma 0.01 \
+  --ros-sigma 0.1
+```
+
+An optional `--blocked PATH` reads an NPZ with a `blocked_mask` array. The
+planner uses weather-time edge integration, burn-duration limits, a
+16-neighbor supercover graph, and per-ignition path centrality. See `SPEC.md`
+for the edge-cost, ensemble, output-statistic, and engine-comparison
+conventions. `make -C m2-physics conformance` validates planner output against
+all tracked fixture scenarios; `make -C m2-physics rust-bench` measures both
+Rust workloads. Planner benchmark results are in
+[`results/planner_benchmark.md`](results/planner_benchmark.md).
+
 The implementation follows the documented APIs for
 [`serde_json::Value`](https://docs.rs/serde_json/1.0.157/serde_json/value/enum.Value.html),
 [`zip::ZipArchive`](https://docs.rs/zip/9.10.0/zip/read/struct.ZipArchive.html),

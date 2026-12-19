@@ -21,13 +21,17 @@ audit:
 
 rust-test:
 	cd rust/engine && PATH="$(RUST_PATH)" $(CARGO) test --offline --locked
+	cd rust/planner && PATH="$(RUST_PATH)" $(CARGO) test --offline --locked
 
 rust-conformance:
 	cd rust/engine && PATH="$(RUST_PATH)" $(CARGO) build --offline --locked
 	$(PYTHON) tests/rust_seed_conformance.py --engine rust/engine/target/debug/engine
+	cd rust/planner && PATH="$(RUST_PATH)" $(CARGO) build --offline --locked --bin planner
+	$(PYTHON) tests/planner_conformance.py --planner rust/planner/target/debug/planner
 
 rust-wasm:
 	cd rust/engine && PATH="$(RUST_PATH)" $(CARGO) build --offline --locked --target wasm32-unknown-unknown
 
 rust-bench:
 	cd rust/engine && PATH="$(RUST_PATH)" $(CARGO) bench --offline --locked --bench rollout
+	cd rust/planner && PATH="$(RUST_PATH)" $(CARGO) bench --offline --locked --bench arrival_fields
