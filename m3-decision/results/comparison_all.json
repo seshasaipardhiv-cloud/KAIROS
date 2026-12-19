@@ -1,4 +1,416 @@
 {
+  "scenario_ablation.yaml": {
+    "B0_none": {
+      "grid": {
+        "cell_size_m": 30.0,
+        "cols": 22,
+        "dt_s": 60.0,
+        "horizon_steps": 24,
+        "rows": 22
+      },
+      "metrics": {
+        "asset_value_lost": 380.0,
+        "asset_value_saved": 0.0,
+        "asset_value_total": 380.0,
+        "assets_burned": 3,
+        "assets_exposed": 3,
+        "burned_area_m2": 257400.0,
+        "burned_cells": 286,
+        "burned_fraction": 0.5909090909090909,
+        "cells_suppressed": 0,
+        "containment_time_s": null,
+        "line_cells_built": 0,
+        "observe_actions": 0,
+        "peak_intensity_kw_m": 396.57598876953125,
+        "replan_count": 0,
+        "runtime_ms": 19.42,
+        "total_travel_cells": 0,
+        "units_lost": 3
+      },
+      "policy_name": "B0_none",
+      "provenance": {
+        "config_hash": "999812413933621be2db78285051a1f404d8a2f3e6ddfd588e01c992a53b2f2d",
+        "contract_version": "provisional-0.1",
+        "data_tag": "simulated",
+        "deterministic": true,
+        "generator": "m3-decision/witness_m3/metrics.py",
+        "notes": [
+          "[ASSUMPTION] Simulated metrics on StubEngine; measured runtime_ms is environment-dependent."
+        ],
+        "seed": 404,
+        "source": "witness_m3.policy:B0_none"
+      }
+    },
+    "B1_nearest": {
+      "grid": {
+        "cell_size_m": 30.0,
+        "cols": 22,
+        "dt_s": 60.0,
+        "horizon_steps": 24,
+        "rows": 22
+      },
+      "metrics": {
+        "asset_value_lost": 380.0,
+        "asset_value_saved": 0.0,
+        "asset_value_total": 380.0,
+        "assets_burned": 3,
+        "assets_exposed": 3,
+        "burned_area_m2": 261000.0,
+        "burned_cells": 290,
+        "burned_fraction": 0.5991735537190083,
+        "cells_suppressed": 2,
+        "containment_time_s": null,
+        "line_cells_built": 0,
+        "observe_actions": 0,
+        "peak_intensity_kw_m": 396.57598876953125,
+        "replan_count": 0,
+        "runtime_ms": 22.252,
+        "total_travel_cells": 14,
+        "units_lost": 3
+      },
+      "policy_name": "B1_nearest",
+      "provenance": {
+        "config_hash": "999812413933621be2db78285051a1f404d8a2f3e6ddfd588e01c992a53b2f2d",
+        "contract_version": "provisional-0.1",
+        "data_tag": "simulated",
+        "deterministic": true,
+        "generator": "m3-decision/witness_m3/metrics.py",
+        "notes": [
+          "[ASSUMPTION] Simulated metrics on StubEngine; measured runtime_ms is environment-dependent."
+        ],
+        "seed": 404,
+        "source": "witness_m3.policy:B1_nearest"
+      }
+    },
+    "B2_random_perimeter": {
+      "grid": {
+        "cell_size_m": 30.0,
+        "cols": 22,
+        "dt_s": 60.0,
+        "horizon_steps": 24,
+        "rows": 22
+      },
+      "metrics": {
+        "asset_value_lost": 380.0,
+        "asset_value_saved": 0.0,
+        "asset_value_total": 380.0,
+        "assets_burned": 3,
+        "assets_exposed": 3,
+        "burned_area_m2": 257400.0,
+        "burned_cells": 286,
+        "burned_fraction": 0.5909090909090909,
+        "cells_suppressed": 0,
+        "containment_time_s": null,
+        "line_cells_built": 2,
+        "observe_actions": 0,
+        "peak_intensity_kw_m": 396.57598876953125,
+        "replan_count": 0,
+        "runtime_ms": 29.753,
+        "total_travel_cells": 33,
+        "units_lost": 3
+      },
+      "policy_name": "B2_random_perimeter",
+      "provenance": {
+        "config_hash": "999812413933621be2db78285051a1f404d8a2f3e6ddfd588e01c992a53b2f2d",
+        "contract_version": "provisional-0.1",
+        "data_tag": "simulated",
+        "deterministic": true,
+        "generator": "m3-decision/witness_m3/metrics.py",
+        "notes": [
+          "[ASSUMPTION] Simulated metrics on StubEngine; measured runtime_ms is environment-dependent."
+        ],
+        "seed": 404,
+        "source": "witness_m3.policy:B2_random_perimeter"
+      }
+    },
+    "B2_static_perimeter": {
+      "grid": {
+        "cell_size_m": 30.0,
+        "cols": 22,
+        "dt_s": 60.0,
+        "horizon_steps": 24,
+        "rows": 22
+      },
+      "metrics": {
+        "asset_value_lost": 380.0,
+        "asset_value_saved": 0.0,
+        "asset_value_total": 380.0,
+        "assets_burned": 3,
+        "assets_exposed": 3,
+        "burned_area_m2": 248400.0,
+        "burned_cells": 276,
+        "burned_fraction": 0.5702479338842975,
+        "cells_suppressed": 0,
+        "containment_time_s": null,
+        "line_cells_built": 6,
+        "observe_actions": 0,
+        "peak_intensity_kw_m": 396.57598876953125,
+        "replan_count": 0,
+        "runtime_ms": 22.782,
+        "total_travel_cells": 19,
+        "units_lost": 3
+      },
+      "policy_name": "B2_static_perimeter",
+      "provenance": {
+        "config_hash": "999812413933621be2db78285051a1f404d8a2f3e6ddfd588e01c992a53b2f2d",
+        "contract_version": "provisional-0.1",
+        "data_tag": "simulated",
+        "deterministic": true,
+        "generator": "m3-decision/witness_m3/metrics.py",
+        "notes": [
+          "[ASSUMPTION] Simulated metrics on StubEngine; measured runtime_ms is environment-dependent."
+        ],
+        "seed": 404,
+        "source": "witness_m3.policy:B2_static_perimeter"
+      }
+    },
+    "B3_heuristic": {
+      "grid": {
+        "cell_size_m": 30.0,
+        "cols": 22,
+        "dt_s": 60.0,
+        "horizon_steps": 24,
+        "rows": 22
+      },
+      "metrics": {
+        "asset_value_lost": 380.0,
+        "asset_value_saved": 0.0,
+        "asset_value_total": 380.0,
+        "assets_burned": 3,
+        "assets_exposed": 3,
+        "burned_area_m2": 252900.0,
+        "burned_cells": 281,
+        "burned_fraction": 0.5805785123966942,
+        "cells_suppressed": 0,
+        "containment_time_s": null,
+        "line_cells_built": 4,
+        "observe_actions": 0,
+        "peak_intensity_kw_m": 396.57598876953125,
+        "replan_count": 0,
+        "runtime_ms": 33.672,
+        "total_travel_cells": 56,
+        "units_lost": 3
+      },
+      "policy_name": "B3_heuristic",
+      "provenance": {
+        "config_hash": "999812413933621be2db78285051a1f404d8a2f3e6ddfd588e01c992a53b2f2d",
+        "contract_version": "provisional-0.1",
+        "data_tag": "simulated",
+        "deterministic": true,
+        "generator": "m3-decision/witness_m3/metrics.py",
+        "notes": [
+          "[ASSUMPTION] Simulated metrics on StubEngine; measured runtime_ms is environment-dependent."
+        ],
+        "seed": 404,
+        "source": "witness_m3.policy:B3_heuristic"
+      }
+    },
+    "WITNESS_full": {
+      "grid": {
+        "cell_size_m": 30.0,
+        "cols": 22,
+        "dt_s": 60.0,
+        "horizon_steps": 24,
+        "rows": 22
+      },
+      "metrics": {
+        "asset_value_lost": 380.0,
+        "asset_value_saved": 0.0,
+        "asset_value_total": 380.0,
+        "assets_burned": 3,
+        "assets_exposed": 3,
+        "burned_area_m2": 252900.0,
+        "burned_cells": 281,
+        "burned_fraction": 0.5805785123966942,
+        "cells_suppressed": 0,
+        "containment_time_s": null,
+        "line_cells_built": 7,
+        "observe_actions": 1,
+        "peak_intensity_kw_m": 396.57598876953125,
+        "replan_count": 3,
+        "runtime_ms": 720.444,
+        "total_travel_cells": 46,
+        "units_lost": 2
+      },
+      "policy_name": "WITNESS_full",
+      "provenance": {
+        "config_hash": "999812413933621be2db78285051a1f404d8a2f3e6ddfd588e01c992a53b2f2d",
+        "contract_version": "provisional-0.1",
+        "data_tag": "simulated",
+        "deterministic": true,
+        "generator": "m3-decision/witness_m3/metrics.py",
+        "notes": [
+          "[ASSUMPTION] Simulated metrics on StubEngine; measured runtime_ms is environment-dependent."
+        ],
+        "seed": 404,
+        "source": "witness_m3.policy:WITNESS_full"
+      }
+    },
+    "WITNESS_no_cvar": {
+      "grid": {
+        "cell_size_m": 30.0,
+        "cols": 22,
+        "dt_s": 60.0,
+        "horizon_steps": 24,
+        "rows": 22
+      },
+      "metrics": {
+        "asset_value_lost": 380.0,
+        "asset_value_saved": 0.0,
+        "asset_value_total": 380.0,
+        "assets_burned": 3,
+        "assets_exposed": 3,
+        "burned_area_m2": 252900.0,
+        "burned_cells": 281,
+        "burned_fraction": 0.5805785123966942,
+        "cells_suppressed": 0,
+        "containment_time_s": null,
+        "line_cells_built": 7,
+        "observe_actions": 1,
+        "peak_intensity_kw_m": 396.57598876953125,
+        "replan_count": 3,
+        "runtime_ms": 681.894,
+        "total_travel_cells": 46,
+        "units_lost": 2
+      },
+      "policy_name": "WITNESS_no_cvar",
+      "provenance": {
+        "config_hash": "999812413933621be2db78285051a1f404d8a2f3e6ddfd588e01c992a53b2f2d",
+        "contract_version": "provisional-0.1",
+        "data_tag": "simulated",
+        "deterministic": true,
+        "generator": "m3-decision/witness_m3/metrics.py",
+        "notes": [
+          "[ASSUMPTION] Simulated metrics on StubEngine; measured runtime_ms is environment-dependent."
+        ],
+        "seed": 404,
+        "source": "witness_m3.policy:WITNESS_no_cvar"
+      }
+    },
+    "WITNESS_no_obs": {
+      "grid": {
+        "cell_size_m": 30.0,
+        "cols": 22,
+        "dt_s": 60.0,
+        "horizon_steps": 24,
+        "rows": 22
+      },
+      "metrics": {
+        "asset_value_lost": 380.0,
+        "asset_value_saved": 0.0,
+        "asset_value_total": 380.0,
+        "assets_burned": 3,
+        "assets_exposed": 3,
+        "burned_area_m2": 252900.0,
+        "burned_cells": 281,
+        "burned_fraction": 0.5805785123966942,
+        "cells_suppressed": 0,
+        "containment_time_s": null,
+        "line_cells_built": 7,
+        "observe_actions": 0,
+        "peak_intensity_kw_m": 396.57598876953125,
+        "replan_count": 3,
+        "runtime_ms": 706.46,
+        "total_travel_cells": 46,
+        "units_lost": 2
+      },
+      "policy_name": "WITNESS_no_obs",
+      "provenance": {
+        "config_hash": "999812413933621be2db78285051a1f404d8a2f3e6ddfd588e01c992a53b2f2d",
+        "contract_version": "provisional-0.1",
+        "data_tag": "simulated",
+        "deterministic": true,
+        "generator": "m3-decision/witness_m3/metrics.py",
+        "notes": [
+          "[ASSUMPTION] Simulated metrics on StubEngine; measured runtime_ms is environment-dependent."
+        ],
+        "seed": 404,
+        "source": "witness_m3.policy:WITNESS_no_obs"
+      }
+    },
+    "WITNESS_no_prices": {
+      "grid": {
+        "cell_size_m": 30.0,
+        "cols": 22,
+        "dt_s": 60.0,
+        "horizon_steps": 24,
+        "rows": 22
+      },
+      "metrics": {
+        "asset_value_lost": 380.0,
+        "asset_value_saved": 0.0,
+        "asset_value_total": 380.0,
+        "assets_burned": 3,
+        "assets_exposed": 3,
+        "burned_area_m2": 252900.0,
+        "burned_cells": 281,
+        "burned_fraction": 0.5805785123966942,
+        "cells_suppressed": 0,
+        "containment_time_s": null,
+        "line_cells_built": 7,
+        "observe_actions": 1,
+        "peak_intensity_kw_m": 396.57598876953125,
+        "replan_count": 3,
+        "runtime_ms": 702.988,
+        "total_travel_cells": 46,
+        "units_lost": 2
+      },
+      "policy_name": "WITNESS_no_prices",
+      "provenance": {
+        "config_hash": "999812413933621be2db78285051a1f404d8a2f3e6ddfd588e01c992a53b2f2d",
+        "contract_version": "provisional-0.1",
+        "data_tag": "simulated",
+        "deterministic": true,
+        "generator": "m3-decision/witness_m3/metrics.py",
+        "notes": [
+          "[ASSUMPTION] Simulated metrics on StubEngine; measured runtime_ms is environment-dependent."
+        ],
+        "seed": 404,
+        "source": "witness_m3.policy:WITNESS_no_prices"
+      }
+    },
+    "WITNESS_tuned": {
+      "grid": {
+        "cell_size_m": 30.0,
+        "cols": 22,
+        "dt_s": 60.0,
+        "horizon_steps": 24,
+        "rows": 22
+      },
+      "metrics": {
+        "asset_value_lost": 380.0,
+        "asset_value_saved": 0.0,
+        "asset_value_total": 380.0,
+        "assets_burned": 3,
+        "assets_exposed": 3,
+        "burned_area_m2": 255600.0,
+        "burned_cells": 284,
+        "burned_fraction": 0.5867768595041323,
+        "cells_suppressed": 0,
+        "containment_time_s": null,
+        "line_cells_built": 7,
+        "observe_actions": 0,
+        "peak_intensity_kw_m": 396.57598876953125,
+        "replan_count": 3,
+        "runtime_ms": 734.766,
+        "total_travel_cells": 50,
+        "units_lost": 2
+      },
+      "policy_name": "WITNESS_tuned",
+      "provenance": {
+        "config_hash": "999812413933621be2db78285051a1f404d8a2f3e6ddfd588e01c992a53b2f2d",
+        "contract_version": "provisional-0.1",
+        "data_tag": "simulated",
+        "deterministic": true,
+        "generator": "m3-decision/witness_m3/metrics.py",
+        "notes": [
+          "[ASSUMPTION] Simulated metrics on StubEngine; measured runtime_ms is environment-dependent."
+        ],
+        "seed": 404,
+        "source": "witness_m3.policy:WITNESS_tuned"
+      }
+    }
+  },
   "scenario_containable.yaml": {
     "B0_none": {
       "grid": {
@@ -23,7 +435,7 @@
         "observe_actions": 0,
         "peak_intensity_kw_m": 204.1199951171875,
         "replan_count": 0,
-        "runtime_ms": 10.698,
+        "runtime_ms": 11.411,
         "total_travel_cells": 0,
         "units_lost": 3
       },
@@ -64,7 +476,7 @@
         "observe_actions": 0,
         "peak_intensity_kw_m": 174.9600067138672,
         "replan_count": 0,
-        "runtime_ms": 7.058,
+        "runtime_ms": 7.293,
         "total_travel_cells": 9,
         "units_lost": 0
       },
@@ -105,7 +517,7 @@
         "observe_actions": 0,
         "peak_intensity_kw_m": 204.1199951171875,
         "replan_count": 0,
-        "runtime_ms": 16.569,
+        "runtime_ms": 18.33,
         "total_travel_cells": 53,
         "units_lost": 2
       },
@@ -146,7 +558,7 @@
         "observe_actions": 0,
         "peak_intensity_kw_m": 204.1199951171875,
         "replan_count": 0,
-        "runtime_ms": 14.252,
+        "runtime_ms": 14.349,
         "total_travel_cells": 42,
         "units_lost": 1
       },
@@ -187,7 +599,7 @@
         "observe_actions": 0,
         "peak_intensity_kw_m": 204.1199951171875,
         "replan_count": 0,
-        "runtime_ms": 16.197,
+        "runtime_ms": 17.176,
         "total_travel_cells": 28,
         "units_lost": 3
       },
@@ -228,7 +640,7 @@
         "observe_actions": 0,
         "peak_intensity_kw_m": 174.9600067138672,
         "replan_count": 1,
-        "runtime_ms": 136.094,
+        "runtime_ms": 139.12,
         "total_travel_cells": 17,
         "units_lost": 0
       },
@@ -269,7 +681,7 @@
         "observe_actions": 0,
         "peak_intensity_kw_m": 174.9600067138672,
         "replan_count": 1,
-        "runtime_ms": 133.935,
+        "runtime_ms": 134.395,
         "total_travel_cells": 17,
         "units_lost": 0
       },
@@ -310,7 +722,7 @@
         "observe_actions": 0,
         "peak_intensity_kw_m": 174.9600067138672,
         "replan_count": 1,
-        "runtime_ms": 132.123,
+        "runtime_ms": 136.055,
         "total_travel_cells": 17,
         "units_lost": 0
       },
@@ -351,7 +763,7 @@
         "observe_actions": 0,
         "peak_intensity_kw_m": 174.9600067138672,
         "replan_count": 1,
-        "runtime_ms": 138.849,
+        "runtime_ms": 135.668,
         "total_travel_cells": 17,
         "units_lost": 0
       },
@@ -392,7 +804,7 @@
         "observe_actions": 0,
         "peak_intensity_kw_m": 174.9600067138672,
         "replan_count": 1,
-        "runtime_ms": 136.959,
+        "runtime_ms": 131.047,
         "total_travel_cells": 19,
         "units_lost": 0
       },
@@ -435,7 +847,7 @@
         "observe_actions": 0,
         "peak_intensity_kw_m": 656.0999755859375,
         "replan_count": 0,
-        "runtime_ms": 23.997,
+        "runtime_ms": 22.095,
         "total_travel_cells": 0,
         "units_lost": 3
       },
@@ -476,7 +888,7 @@
         "observe_actions": 0,
         "peak_intensity_kw_m": 656.0999755859375,
         "replan_count": 0,
-        "runtime_ms": 26.012,
+        "runtime_ms": 24.668,
         "total_travel_cells": 16,
         "units_lost": 3
       },
@@ -517,7 +929,7 @@
         "observe_actions": 0,
         "peak_intensity_kw_m": 656.0999755859375,
         "replan_count": 0,
-        "runtime_ms": 25.233,
+        "runtime_ms": 24.895,
         "total_travel_cells": 16,
         "units_lost": 3
       },
@@ -558,7 +970,7 @@
         "observe_actions": 0,
         "peak_intensity_kw_m": 656.0999755859375,
         "replan_count": 0,
-        "runtime_ms": 23.731,
+        "runtime_ms": 23.883,
         "total_travel_cells": 18,
         "units_lost": 3
       },
@@ -599,7 +1011,7 @@
         "observe_actions": 0,
         "peak_intensity_kw_m": 656.0999755859375,
         "replan_count": 0,
-        "runtime_ms": 32.593,
+        "runtime_ms": 34.351,
         "total_travel_cells": 25,
         "units_lost": 3
       },
@@ -631,17 +1043,17 @@
         "asset_value_total": 160.0,
         "assets_burned": 2,
         "assets_exposed": 2,
-        "burned_area_m2": 288000.0,
-        "burned_cells": 320,
-        "burned_fraction": 0.8,
+        "burned_area_m2": 291600.0,
+        "burned_cells": 324,
+        "burned_fraction": 0.81,
         "cells_suppressed": 0,
         "containment_time_s": null,
-        "line_cells_built": 1,
+        "line_cells_built": 2,
         "observe_actions": 0,
         "peak_intensity_kw_m": 656.0999755859375,
-        "replan_count": 2,
-        "runtime_ms": 509.402,
-        "total_travel_cells": 15,
+        "replan_count": 4,
+        "runtime_ms": 849.682,
+        "total_travel_cells": 20,
         "units_lost": 3
       },
       "policy_name": "WITNESS_full",
@@ -672,17 +1084,17 @@
         "asset_value_total": 160.0,
         "assets_burned": 2,
         "assets_exposed": 2,
-        "burned_area_m2": 288000.0,
-        "burned_cells": 320,
-        "burned_fraction": 0.8,
+        "burned_area_m2": 291600.0,
+        "burned_cells": 324,
+        "burned_fraction": 0.81,
         "cells_suppressed": 0,
         "containment_time_s": null,
-        "line_cells_built": 1,
+        "line_cells_built": 2,
         "observe_actions": 0,
         "peak_intensity_kw_m": 656.0999755859375,
-        "replan_count": 2,
-        "runtime_ms": 515.613,
-        "total_travel_cells": 15,
+        "replan_count": 4,
+        "runtime_ms": 830.53,
+        "total_travel_cells": 20,
         "units_lost": 3
       },
       "policy_name": "WITNESS_no_cvar",
@@ -713,17 +1125,17 @@
         "asset_value_total": 160.0,
         "assets_burned": 2,
         "assets_exposed": 2,
-        "burned_area_m2": 288000.0,
-        "burned_cells": 320,
-        "burned_fraction": 0.8,
+        "burned_area_m2": 291600.0,
+        "burned_cells": 324,
+        "burned_fraction": 0.81,
         "cells_suppressed": 0,
         "containment_time_s": null,
-        "line_cells_built": 1,
+        "line_cells_built": 2,
         "observe_actions": 0,
         "peak_intensity_kw_m": 656.0999755859375,
-        "replan_count": 2,
-        "runtime_ms": 505.616,
-        "total_travel_cells": 15,
+        "replan_count": 4,
+        "runtime_ms": 806.229,
+        "total_travel_cells": 20,
         "units_lost": 3
       },
       "policy_name": "WITNESS_no_obs",
@@ -754,17 +1166,17 @@
         "asset_value_total": 160.0,
         "assets_burned": 2,
         "assets_exposed": 2,
-        "burned_area_m2": 288000.0,
-        "burned_cells": 320,
-        "burned_fraction": 0.8,
+        "burned_area_m2": 291600.0,
+        "burned_cells": 324,
+        "burned_fraction": 0.81,
         "cells_suppressed": 0,
         "containment_time_s": null,
-        "line_cells_built": 1,
+        "line_cells_built": 2,
         "observe_actions": 0,
         "peak_intensity_kw_m": 656.0999755859375,
-        "replan_count": 2,
-        "runtime_ms": 497.46,
-        "total_travel_cells": 15,
+        "replan_count": 4,
+        "runtime_ms": 842.509,
+        "total_travel_cells": 20,
         "units_lost": 3
       },
       "policy_name": "WITNESS_no_prices",
@@ -795,17 +1207,17 @@
         "asset_value_total": 160.0,
         "assets_burned": 2,
         "assets_exposed": 2,
-        "burned_area_m2": 286200.0,
-        "burned_cells": 318,
-        "burned_fraction": 0.795,
+        "burned_area_m2": 291600.0,
+        "burned_cells": 324,
+        "burned_fraction": 0.81,
         "cells_suppressed": 0,
         "containment_time_s": null,
         "line_cells_built": 2,
         "observe_actions": 0,
         "peak_intensity_kw_m": 656.0999755859375,
-        "replan_count": 3,
-        "runtime_ms": 691.51,
-        "total_travel_cells": 17,
+        "replan_count": 4,
+        "runtime_ms": 898.438,
+        "total_travel_cells": 20,
         "units_lost": 3
       },
       "policy_name": "WITNESS_tuned",

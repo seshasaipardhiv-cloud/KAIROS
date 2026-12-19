@@ -14,7 +14,7 @@ from .config import CONFIGS_DIR, load_yaml
 from .contract import ArrivalFields, CellState
 from .cut_bridge import RUST_BIN, build_cut_instance, extract_line_target_cells, solve_cut_with_rust
 from .observe import rank_observe_cells
-from .pathing import ReservationTable
+from .pathing import ReservationTable, build_cost_raster, next_step_toward
 from .replan import PlanSnapshot, ReplanThresholds, evaluate_replan_triggers
 from .safety import is_tactic_allowed, load_safety_config, score_candidate_line_cvar
 from .stubs.arrival import StubArrivalFields
@@ -228,7 +228,38 @@ class WitnessPolicy(_BasePolicy):
         # Advance passive status first (LOST, COOLDOWN, REFILLING) with two-phase reservation
         actions_map, active_units, rem_pos = _pre_tick_units(step_idx, units, engine_state, reservations)
 
-        # Build candidate DispatchTasks gated by Byram intensity [VERIFY]
+        # 0. Tactical safety WITHDRAW for ground units facing imminent arrival (p20) or extreme Byram intensity
+        still_active: list[Unit] = []
+        for u in active_units:
+            is_aerial = u.spec.max_slope_deg >= 89.0
+            if is_aerial:
+                still_active.append(u)
+                continue
+            local_i = _local_fireline_intensity(engine_state.intensity_kw_m, u.cell)
+            byram_buf = float(self.params.get("byram_buffer_fraction", 0.05))
+            extreme = not is_tactic_allowed("BUILD_LINE", local_i, self.safety, buffer_fraction=byram_buf)
+            adj_burning = any(
+                engine_state.state[nr, nc] == CellState.BURNING
+                for nr, nc in _neighbors4(u.cell, engine_state.state.shape[0], engine_state.state.shape[1])
+            )
+            imminent_p20 = False
+            if self._arrival is not None:
+                p20_here = float(self._arrival.p20[u.cell[0], u.cell[1]])
+                margin_s = dt_s * (1.0 + max(0.0, float(self.params.get("safety_margin_fraction", 0.15))))
+                if math.isfinite(p20_here) and p20_here <= engine_state.time_s + margin_s:
+                    imminent_p20 = True
+            # Retreat if extreme Byram forbids line building, OR adjacent fire threatens an out-of-capacity unit,
+            # OR p20 predicts overrun within the next step+margin.
+            need_withdraw = extreme or (adj_burning and u.capacity < 1.0) or (imminent_p20 and adj_burning)
+            if not need_withdraw:
+                still_active.append(u)
+                continue
+
+            rem_pos.discard(u.cell)
+            retreat_cell = self._choose_retreat_cell(u, engine_state, slope_deg, reservations, rem_pos)
+            reason = "withdraw_extreme_byram" if extreme else ("withdraw_p20_imminent" if imminent_p20 else "withdraw_empty_near_fire")
+            actions_map[u.unit_id] = u.withdraw(retreat_cell, reason, dt_s)
+        active_units = still_active
         tasks: list[DispatchTask] = []
         byram_buf = float(self.params.get("byram_buffer_fraction", 0.05))
         burning = [tuple(map(int, p)) for p in np.argwhere(engine_state.state == CellState.BURNING)]
@@ -362,3 +393,52 @@ class WitnessPolicy(_BasePolicy):
                 )
 
         return [actions_map[u.unit_id] for u in units]
+
+    def _choose_retreat_cell(
+        self,
+        u: Unit,
+        st: EngineState,
+        slope_deg: np.ndarray,
+        reservations: ReservationTable,
+        occupied_others: set[tuple[int, int]],
+    ) -> tuple[int, int]:
+        """Move ground unit away from burning cells toward highest-p20 / safest reachable neighbor."""
+        h, w = st.state.shape
+        cost = build_cost_raster(st.state, slope_deg, u.spec, roads=self.roads, avoid_burning=True)
+        burning = np.argwhere(st.state == CellState.BURNING)
+        # Prefer moving toward nearest depot if safe, else maximize distance from burning cells
+        candidates = [
+            nb for nb in _neighbors4(u.cell, h, w)
+            if math.isfinite(float(cost[nb[0], nb[1]]))
+            and nb not in occupied_others
+            and reservations.is_available(st.step_idx, nb, u.unit_id)
+        ]
+        # Allow multi-step retreat toward depot if available
+        if self.depots:
+            depot = min(self.depots, key=lambda d: abs(d[0] - u.cell[0]) + abs(d[1] - u.cell[1]))
+            if depot != u.cell and math.isfinite(float(cost[depot[0], depot[1]])):
+                nxt, _ = next_step_toward(
+                    cost, u.cell, depot, u.spec.speed_cells_per_step,
+                    st.step_idx, u.unit_id, reservations, occupied_cells=occupied_others,
+                )
+                if nxt != u.cell:
+                    return nxt
+        if not candidates:
+            reservations.reserve(st.step_idx, u.cell, u.unit_id)
+            return u.cell
+
+        def _safety_score(cell: tuple[int, int]) -> tuple[float, float]:
+            p20_val = float(self._arrival.p20[cell[0], cell[1]]) if self._arrival is not None else 0.0
+            p20_score = 1e9 if not math.isfinite(p20_val) else p20_val
+            min_fire_dist = (
+                float(min(abs(cell[0] - int(b[0])) + abs(cell[1] - int(b[1])) for b in burning))
+                if len(burning) > 0
+                else 1e6
+            )
+            return (min_fire_dist, p20_score)
+
+        best = max(candidates, key=_safety_score)
+        if reservations.reserve(st.step_idx, best, u.unit_id):
+            return best
+        reservations.reserve(st.step_idx, u.cell, u.unit_id)
+        return u.cell

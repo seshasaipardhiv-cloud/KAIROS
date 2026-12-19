@@ -132,6 +132,57 @@ class TestS7AssignmentObserveReplan(unittest.TestCase):
             if not obs:
                 self.assertEqual(r1.metrics["metrics"]["observe_actions"], 0)
 
+    def test_tactical_withdraw_on_extreme_byram_intensity(self) -> None:
+        from witness_m3.pathing import ReservationTable
+        from witness_m3.stubs import StubEngine
+
+        cfg = load_scenario(CONFIGS_DIR / "scenario_small.yaml")
+        st = StubEngine().init(cfg, seed=101)
+        # Put a ground unit adjacent to an extreme-intensity burning cell (> 1730 kW/m)
+        st.state[10, 6] = CellState.BURNING
+        st.intensity_kw_m[10, 6] = 2500.0
+        crew = Unit("crew_test", self.specs["hand_crew"], (10, 7))
+        policy = WitnessPolicy(name="W_withdraw_test", ensemble_size=3)
+        policy.reset(cfg, 101, [crew])
+        slope = np.zeros_like(st.fuel)
+        actions = policy.decide_step(0, st, [crew], slope, ReservationTable())
+        self.assertEqual(actions[0]["action"], "WITHDRAW")
+        self.assertIn("withdraw", actions[0]["reason"])
+        self.assertNotEqual(tuple(actions[0]["to_cell"]), (10, 6))
+
+    def test_toggles_change_decisions_on_sensitive_cases(self) -> None:
+        # 1. Observe toggle changes actual observe_actions on scenario_ablation.yaml
+        cfg_ab = load_scenario(CONFIGS_DIR / "scenario_ablation.yaml")
+        r_on = run_episode(cfg_ab, seed=cfg_ab["seed"], policy=WitnessPolicy(name="obs_on", use_observe=True, ensemble_size=6))
+        r_off = run_episode(cfg_ab, seed=cfg_ab["seed"], policy=WitnessPolicy(name="obs_off", use_observe=False, ensemble_size=6))
+        self.assertGreaterEqual(r_on.metrics["metrics"]["observe_actions"], 1)
+        self.assertEqual(r_off.metrics["metrics"]["observe_actions"], 0)
+
+        # 2. Dual-price toggle flips assignment toward higher shadow-price task
+        u = Unit("u_single", self.specs["hand_crew"], (0, 2))
+        t_near = DispatchTask("near", "build_line", (0, 1), base_value=5.0, reason="cut_segment")
+        t_far = DispatchTask("far", "build_line", (0, 6), base_value=5.0, reason="cut_segment")
+        a_off = assign_units_hungarian([u], [t_near, t_far], use_dual_prices=False, cell_shadow_prices={(0, 6): 50.0})
+        a_on = assign_units_hungarian([u], [t_near, t_far], use_dual_prices=True, dual_price_weight=1.0, cell_shadow_prices={(0, 6): 50.0})
+        self.assertEqual(a_off["u_single"].task_id, "near")
+        self.assertEqual(a_on["u_single"].task_id, "far")
+
+        # 3. CVaR toggle reverses candidate line preference under tail risk
+        from witness_m3.safety import load_safety_config, score_candidate_line_cvar
+        safety = load_safety_config()
+        # Line A: safe in 9/10 members, catastrophic breach in 1/10 (low mean, high CVaR)
+        arrs_a = [np.full((4, 4), np.inf, dtype=np.float32)] * 9 + [np.full((4, 4), 10.0, dtype=np.float32)]
+        # Line B: never breaches (0 asset loss), slightly longer line cost
+        arrs_b = [np.full((4, 4), np.inf, dtype=np.float32)] * 10
+        assets = [{"id": "a1", "cell": [3, 3], "value": 200.0}]
+        a_mean = score_candidate_line_cvar(candidate_cells=[(1, 1)], total_time_s=60.0, ensemble_arrivals=arrs_a, assets=assets, dt_s=60.0, safety=safety, use_cvar=False)["score"]
+        b_mean = score_candidate_line_cvar(candidate_cells=[(1, 1)] * 250, total_time_s=60.0, ensemble_arrivals=arrs_b, assets=assets, dt_s=60.0, safety=safety, use_cvar=False)["score"]
+        a_cvar = score_candidate_line_cvar(candidate_cells=[(1, 1)], total_time_s=60.0, ensemble_arrivals=arrs_a, assets=assets, dt_s=60.0, safety=safety, use_cvar=True)["score"]
+        b_cvar = score_candidate_line_cvar(candidate_cells=[(1, 1)] * 250, total_time_s=60.0, ensemble_arrivals=arrs_b, assets=assets, dt_s=60.0, safety=safety, use_cvar=True)["score"]
+        # Under mean, A (204.9) beats B (250.0); under CVaR_0.90, B (250.0) beats A (2049.3)!
+        self.assertLess(a_mean, b_mean)
+        self.assertLess(b_cvar, a_cvar)
+
 
 if __name__ == "__main__":
     unittest.main()

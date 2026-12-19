@@ -181,6 +181,16 @@ class Unit:
             self.state = UnitState.IDLE
         return self._record("IDLE", self.cell, None, reason, dt_s)
 
+    def withdraw(self, safe_cell: tuple[int, int], reason: str, dt_s: float) -> dict[str, Any]:
+        """Tactical safety retreat toward `safe_cell` (records WITHDRAW action)."""
+        old = self.cell
+        self.travel_cells += abs(safe_cell[0] - old[0]) + abs(safe_cell[1] - old[1])
+        self.cell = safe_cell
+        self.assigned_target = None
+        if self.state != UnitState.LOST:
+            self.state = UnitState.MOVING
+        return self._record("WITHDRAW", old, safe_cell, reason, dt_s)
+
     def _record(
         self,
         action: str,
