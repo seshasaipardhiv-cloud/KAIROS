@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>WITNESS — Offline Wildfire Replay</title>
+  <style>
+    :root { color-scheme: dark; font-family: system-ui, -apple-system, Segoe UI, sans-serif; }
+    body { margin: 0; background: #0d1117; color: #e6edf3; font-size: 13px; }
+    .topbar { display: flex; justify-content: space-between; align-items: center; padding: 10px 16px; background: #161b22; border-bottom: 1px solid #30363d; gap: 12px; flex-wrap: wrap; }
+    .topbar h1 { margin: 0 0 4px 0; font-size: 16px; }
+    .badge { display: inline-block; padding: 2px 6px; border-radius: 4px; font-size: 10px; background: #30363d; margin-right: 4px; text-transform: uppercase; letter-spacing: 0.04em; }
+    .badge-sim, .badge-simulated { background: #6e4819; color: #ffd9a0; }
+    .badge-derived { background: #1f4d6e; color: #b9e5ff; }
+    .badge-forecast { background: #4a2a6b; color: #e7c9ff; }
+    .badge-observed { background: #195e3a; color: #b5ffd6; }
+    .badge-ok { background: #195e3a; color: #b5ffd6; }
+    .layout { display: grid; grid-template-columns: 260px 1fr; gap: 12px; padding: 12px; }
+    .panel, .card { background: #161b22; border: 1px solid #30363d; border-radius: 8px; padding: 10px; }
+    .panel h3 { margin: 10px 0 6px; font-size: 12px; text-transform: uppercase; color: #8b949e; }
+    .panel label, .layer-row { display: block; margin: 6px 0; }
+    input[type="range"], select { width: 100%; }
+    button { background: #21262d; color: #e6edf3; border: 1px solid #30363d; border-radius: 6px; padding: 5px 10px; cursor: pointer; margin: 2px; }
+    button:hover { background: #30363d; }
+    .canvas-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+    canvas { width: 100%; height: auto; border: 1px solid #30363d; border-radius: 6px; cursor: crosshair; background: #12161c; }
+    .card-title { margin-bottom: 6px; font-size: 12px; }
+    .mini-metrics { margin-top: 6px; font-family: ui-monospace, monospace; font-size: 11px; color: #9ecbff; }
+    .timeline { display: flex; align-items: center; gap: 8px; margin: 10px 0; padding: 8px; background: #161b22; border: 1px solid #30363d; border-radius: 8px; }
+    .timeline input[type="range"] { flex: 1; }
+    table { width: 100%; border-collapse: collapse; font-size: 12px; }
+    th, td { border-bottom: 1px solid #30363d; padding: 4px 6px; text-align: left; }
+    .hint { color: #8b949e; font-size: 11px; }
+    @media (max-width: 960px) { .layout, .canvas-grid { grid-template-columns: 1fr; } }
+  </style>
+</head>
+<body>
+  <div id="app"></div>
+  <script src="dist/app.js"></script>
+</body>
+</html>

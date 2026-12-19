@@ -1,0 +1,28 @@
+{
+  "platform": "Windows-10-10.0.26300-SP0",
+  "python_version": "3.11.9",
+  "python_executable": "C:\\Users\\sesha\\AppData\\Local\\Programs\\Python\\Python311\\python.exe",
+  "python_packages": {
+    "numpy": "2.4.6",
+    "scipy": "1.17.1",
+    "matplotlib": "3.11.2",
+    "jsonschema": "4.26.0",
+    "pyarrow": "25.0.1",
+    "pandas": "3.0.6",
+    "pytest": "9.1.1",
+    "PyYAML": "6.0.3"
+  },
+  "external_tools": {
+    "node": "C:\\Program Files\\nodejs\\node.EXE",
+    "npm": "C:\\Program Files\\nodejs\\npm.CMD",
+    "cargo": null,
+    "rustc": null,
+    "julia": null,
+    "zig": null,
+    "mojo": null,
+    "make": null,
+    "tsc": null,
+    "esbuild": null
+  },
+  "offline_runtime_ok": true
+}

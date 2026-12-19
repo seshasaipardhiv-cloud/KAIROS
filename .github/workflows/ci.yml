@@ -97,6 +97,11 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: '3.11'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Install m4-platform Python dependencies
+        run: python3 -m pip install --disable-pip-version-check -r m4-platform/requirements.txt
       - name: Run m4-platform tests (offline)
         run: make -C m4-platform test
       - name: Run m4-platform conformance (offline)

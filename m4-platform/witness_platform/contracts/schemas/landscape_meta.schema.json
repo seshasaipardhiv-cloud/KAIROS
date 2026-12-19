@@ -1,0 +1,44 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "witness/v0.1/landscape_meta.schema.json",
+  "title": "LandscapeMeta",
+  "type": "object",
+  "minProperties": 1,
+  "additionalProperties": {
+    "type": "object",
+    "required": [
+      "source",
+      "native_res_m",
+      "timestamp",
+      "quality",
+      "tag"
+    ],
+    "properties": {
+      "source": {
+        "type": "string",
+        "minLength": 1
+      },
+      "native_res_m": {
+        "type": "number",
+        "exclusiveMinimum": 0
+      },
+      "timestamp": {
+        "type": "string",
+        "minLength": 1
+      },
+      "quality": {
+        "type": "string"
+      },
+      "tag": {
+        "type": "string",
+        "enum": [
+          "observed",
+          "derived",
+          "forecast",
+          "simulated"
+        ]
+      }
+    },
+    "additionalProperties": true
+  }
+}

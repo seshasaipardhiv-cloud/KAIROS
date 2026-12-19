@@ -1,0 +1,53 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "witness/v0.1/metrics.schema.json",
+  "title": "Metrics",
+  "type": "object",
+  "required": [
+    "burned_ha",
+    "t_contain_min",
+    "water_units",
+    "line_cells",
+    "travel_km",
+    "assets_lost",
+    "J",
+    "run_hash"
+  ],
+  "properties": {
+    "burned_ha": {
+      "type": "number",
+      "minimum": 0
+    },
+    "t_contain_min": {
+      "type": [
+        "number",
+        "null"
+      ],
+      "minimum": 0
+    },
+    "water_units": {
+      "type": "number",
+      "minimum": 0
+    },
+    "line_cells": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "travel_km": {
+      "type": "number",
+      "minimum": 0
+    },
+    "assets_lost": {
+      "type": "number",
+      "minimum": 0
+    },
+    "J": {
+      "type": "number"
+    },
+    "run_hash": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$"
+    }
+  },
+  "additionalProperties": true
+}
