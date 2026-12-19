@@ -1,0 +1,20 @@
+{
+  "cell_m": 50.0,
+  "cols": 32,
+  "crs": "EPSG:32610",
+  "defects": {
+    "duplicates": true,
+    "missing_layers": true,
+    "mixed_crs_res": true,
+    "sentinels": true,
+    "time_gaps": true,
+    "unit_errors": true,
+    "wind_from": true
+  },
+  "dt_min": 15.0,
+  "duration_steps": 64,
+  "rows": 24,
+  "scenario_id": "fixture_defects_24x32",
+  "seed": 2002,
+  "tag": "simulated"
+}

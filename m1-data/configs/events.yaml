@@ -1,0 +1,31 @@
+# Real-event dataset catalog metadata (S8)
+# Offline only: no automatic downloads. Synthetic stand-ins are tagged tag=simulated.
+datasets:
+  pyrostack:
+    display_name: "PyroStack"
+    expected_license: "CHECK_LOCAL_LICENSE [VERIFY]"
+    native_res_m: 30.0
+    cadence_min: 720.0
+    sensor_key: "perimeter_product"
+    notes: "Event-level stacked wildfire raster/perimeter benchmark [VERIFY exact version/license]."
+  gofer:
+    display_name: "GOFER"
+    expected_license: "CHECK_LOCAL_LICENSE [VERIFY]"
+    native_res_m: 2000.0
+    cadence_min: 15.0
+    sensor_key: "geostationary"
+    notes: "Geostationary fire progression benchmark [VERIFY exact version/license]."
+  global_fire_atlas:
+    display_name: "Global Fire Atlas"
+    expected_license: "CC-BY-4.0 [VERIFY]"
+    native_res_m: 500.0
+    cadence_min: 1440.0
+    sensor_key: "viirs_like"
+    notes: "Global daily fire ignition/spread atlas [VERIFY exact version/license]."
+  viirs:
+    display_name: "VIIRS Active Fire (375m)"
+    expected_license: "PUBLIC-DOMAIN-US-GOV [VERIFY]"
+    native_res_m: 375.0
+    cadence_min: 360.0
+    sensor_key: "viirs_like"
+    notes: "Active fire point detections aggregated to sensor footprint [VERIFY exact version/license]."

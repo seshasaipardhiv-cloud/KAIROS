@@ -1,0 +1,139 @@
+# Schema-adaptive matching rules (S3)
+# Fuzzy matcher compares normalized names, regexes, and difflib ratio against threshold.
+# Any match below min_confidence HALTS loading and reports candidates.
+min_confidence: 0.72
+
+fields:
+  elevation_m:
+    kind: "raster"
+    canonical_unit: "m"
+    candidates: ["elevation_m", "elevation", "dem", "elev", "altitude_m", "height_m", "z_m"]
+    regexes: ["^dem(_\\d+m)?$", "^elev(ation)?(_m|_ft)?$"]
+    unit_rules:
+      ft: {scale: 0.3048, offset: 0.0}
+      m: {scale: 1.0, offset: 0.0}
+  slope_rad:
+    kind: "raster"
+    canonical_unit: "rad"
+    candidates: ["slope_rad", "slope", "slope_deg", "slope_pct", "slope_percent", "terrain_slope"]
+    regexes: ["^slope(_rad|_deg|_pct|_percent)?$"]
+    unit_rules:
+      deg: {kind: "deg_to_rad"}
+      percent: {kind: "pct_to_rad"}
+      pct: {kind: "pct_to_rad"}
+      rad: {scale: 1.0, offset: 0.0}
+  aspect_rad:
+    kind: "raster"
+    canonical_unit: "rad"
+    candidates: ["aspect_rad", "aspect", "aspect_deg", "slope_aspect"]
+    regexes: ["^aspect(_rad|_deg)?$"]
+    unit_rules:
+      deg: {kind: "deg_to_rad"}
+      rad: {scale: 1.0, offset: 0.0}
+  fuel_id:
+    kind: "raster"
+    canonical_unit: "class"
+    candidates: ["fuel_id", "fuel_class", "fbfm", "land_cover", "landcover", "lc_class"]
+    regexes: ["^(fuel|lc|land_?cover)(_id|_class|_code)?$", "^fbfm\\d*$"]
+    unit_rules: {}
+  fuel_load_kgm2:
+    kind: "raster"
+    canonical_unit: "kg/m2"
+    candidates: ["fuel_load_kgm2", "fuel_load", "biomass_kgm2", "fuel_mass"]
+    regexes: ["^fuel_load.*$", "^biomass.*$"]
+    unit_rules:
+      "kg/m2": {scale: 1.0, offset: 0.0}
+      "t/ha": {scale: 0.1, offset: 0.0}
+  canopy_cover:
+    kind: "raster"
+    canonical_unit: "fraction"
+    candidates: ["canopy_cover", "canopy", "cc", "canopy_pct", "canopy_fraction"]
+    regexes: ["^canopy(_cover|_pct|_frac(tion)?)?$"]
+    unit_rules:
+      pct: {scale: 0.01, offset: 0.0}
+      fraction: {scale: 1.0, offset: 0.0}
+  m_dead:
+    kind: "raster"
+    canonical_unit: "fraction"
+    candidates: ["m_dead", "dead_fuel_moisture", "dfm", "fm_dead", "moisture_dead"]
+    regexes: ["^(m_dead|dead_.*moist.*|dfm)$"]
+    unit_rules:
+      pct: {scale: 0.01, offset: 0.0}
+      fraction: {scale: 1.0, offset: 0.0}
+  road_mask:
+    kind: "raster"
+    canonical_unit: "mask"
+    candidates: ["road_mask", "roads", "road", "is_road"]
+    regexes: ["^roads?(_mask)?$"]
+    unit_rules: {}
+  water_mask:
+    kind: "raster"
+    canonical_unit: "mask"
+    candidates: ["water_mask", "water", "hydro", "is_water", "waterbody"]
+    regexes: ["^water(body)?(_mask)?$"]
+    unit_rules: {}
+  valid_mask:
+    kind: "raster"
+    canonical_unit: "mask"
+    candidates: ["valid_mask", "valid", "data_mask"]
+    regexes: ["^valid(_mask)?$"]
+    unit_rules: {}
+  asset_value:
+    kind: "raster"
+    canonical_unit: "index"
+    candidates: ["asset_value", "assets", "exposure", "value_at_risk", "wui_value"]
+    regexes: ["^asset(s|_value)?$", "^exposure.*$"]
+    unit_rules: {}
+  t_min:
+    kind: "timeseries"
+    canonical_unit: "min"
+    candidates: ["t_min", "time_min", "timestamp", "time", "minutes", "dt_min_elapsed"]
+    regexes: ["^(t|time)(_min|_minutes|stamp)?$"]
+    unit_rules:
+      s: {scale: 0.016666666666666666, offset: 0.0}
+      h: {scale: 60.0, offset: 0.0}
+      min: {scale: 1.0, offset: 0.0}
+  wind_speed_ms:
+    kind: "timeseries"
+    canonical_unit: "m/s"
+    candidates: ["wind_speed_ms", "wind_speed", "wind_spd", "wspd", "wind_kmh", "wind_mph", "ws"]
+    regexes: ["^w(ind)?_?(spd|speed)(_ms|_kmh|_kph|_mph|_kt)?$"]
+    unit_rules:
+      kmh: {scale: 0.2777777777777778, offset: 0.0}
+      kph: {scale: 0.2777777777777778, offset: 0.0}
+      mph: {scale: 0.44704, offset: 0.0}
+      kt: {scale: 0.5144444444444445, offset: 0.0}
+      ms: {scale: 1.0, offset: 0.0}
+  wind_to_deg:
+    kind: "timeseries"
+    canonical_unit: "deg_to"
+    candidates: ["wind_to_deg", "wind_dir_to", "wind_to", "wind_from_deg", "wind_dir_from", "wind_dir", "wdir", "wd"]
+    regexes: ["^w(ind)?_?dir(_from|_to|_deg)?$", "^wind_(from|to)(_deg)?$"]
+    unit_rules:
+      from_deg: {kind: "from_to_deg"}
+      to_deg: {scale: 1.0, offset: 0.0}
+  temp_c:
+    kind: "timeseries"
+    canonical_unit: "C"
+    candidates: ["temp_c", "temperature_c", "temp", "temperature", "t2m", "temp_f", "temp_k", "air_temp"]
+    regexes: ["^(air_)?temp(erature)?(_c|_f|_k)?$", "^t2m(_c|_k|_f)?$"]
+    unit_rules:
+      F: {kind: "f_to_c"}
+      K: {kind: "k_to_c"}
+      C: {scale: 1.0, offset: 0.0}
+  rh_pct:
+    kind: "timeseries"
+    canonical_unit: "pct"
+    candidates: ["rh_pct", "rh", "rel_humidity", "relative_humidity", "humidity", "rh_frac"]
+    regexes: ["^(rel(ative)?_)?hum(idity)?(_pct|_frac)?$", "^rh(_pct|_frac)?$"]
+    unit_rules:
+      frac: {scale: 100.0, offset: 0.0}
+      pct: {scale: 1.0, offset: 0.0}
+  precip_mm:
+    kind: "timeseries"
+    canonical_unit: "mm"
+    candidates: ["precip_mm", "precip", "precipitation", "rain_mm", "rain", "tp_mm", "prcp"]
+    regexes: ["^(precip(itation)?|rain|prcp|tp)(_mm|_in)?$"]
+    unit_rules:
+      in: {scale: 25.4, offset: 0.0}
+      mm: {scale: 1.0, offset: 0.0}
