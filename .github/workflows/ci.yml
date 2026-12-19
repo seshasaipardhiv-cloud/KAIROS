@@ -62,7 +62,7 @@ jobs:
         run: make -C m1-data offline-check
       - name: Install m1-data/ml CPU dependencies
         run: |
-          python3 -m pip install --disable-pip-version-check --index-url https://download.pytorch.org/whl/cpu torch
+          python3 -m pip install --disable-pip-version-check --index-url https://download.pytorch.org/whl/cpu "torch<2.15"
           python3 -m pip install --disable-pip-version-check matplotlib
       - name: Run m1-data/ml tests (offline)
         run: make -C m1-data/ml test
