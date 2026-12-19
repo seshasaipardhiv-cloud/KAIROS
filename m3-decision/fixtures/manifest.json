@@ -1,0 +1,41 @@
+{
+  "artifacts": {
+    "b0_metrics_small.json": {
+      "data_tag": "simulated",
+      "path": "fixtures/generated/b0_metrics_small.json",
+      "sha256": "03bc18fdb48a1df0264e0dbe7bc86589784bb85c1f8cd7b1feb8897ed574dfe4"
+    },
+    "b3_actions_small.json": {
+      "data_tag": "simulated",
+      "path": "fixtures/generated/b3_actions_small.json",
+      "sha256": "9b65d7f7307b0bc9174a8fc6f2214682d617dd624ba9853572a90a2b1012d5c2"
+    },
+    "b3_metrics_small.json": {
+      "data_tag": "simulated",
+      "path": "fixtures/generated/b3_metrics_small.json",
+      "sha256": "8699eb69117e817e493b487c7cd9f733a371491b116e8e49aec67eef79cdc50a"
+    },
+    "stub_arrival_fields_small.npz": {
+      "data_tag": "simulated",
+      "path": "fixtures/generated/stub_arrival_fields_small.npz",
+      "sha256": "fb6d9d77d4a27829c8b175f2bc7b2de9ce63f74b1c97fa9a103768537a93ce1e"
+    },
+    "stub_trace_small.npz": {
+      "data_tag": "simulated",
+      "path": "fixtures/generated/stub_trace_small.npz",
+      "sha256": "938df41f1f2baaa32c11d78b3c164df84bf502d4a5d838c2f1c5d122a5d9f3f3"
+    }
+  },
+  "provenance": {
+    "config_hash": "80c3cebba720b5e0c04411a21fda0028c05689b96bea0b58f0ffbfddd5686c7f",
+    "contract_version": "provisional-0.1",
+    "data_tag": "simulated",
+    "deterministic": true,
+    "generator": "m3-decision/fixtures/generate_fixtures.py",
+    "notes": [
+      "[ASSUMPTION] Regenerated locally offline; *.npz binaries are gitignored."
+    ],
+    "seed": 101,
+    "source": "fixtures/generate_fixtures.py"
+  }
+}
