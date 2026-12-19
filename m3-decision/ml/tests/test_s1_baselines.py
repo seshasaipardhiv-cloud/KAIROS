@@ -58,9 +58,10 @@ class TestS1Baselines(unittest.TestCase):
         bad_acts = [
             {"unit_id": 0, "kind": "build_line", "cells": [[int(water_rc[0]), int(water_rc[1])]], "amount": 0.0},
             {"unit_id": 0, "kind": "drop", "cells": [[0, 0]], "amount": 9999.0},
+            {"unit_id": 0, "kind": "hold", "cells": [], "amount": 0.0},
         ]
         safe, viol = enforce_safety_gates(eng, st, bad_acts)
-        self.assertEqual(viol, 2)
+        self.assertEqual(viol, 3)  # water cell, over-drop, duplicate unit_id
         for a in safe:
             self.assertEqual(a["kind"], "hold")
 

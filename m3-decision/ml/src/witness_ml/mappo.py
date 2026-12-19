@@ -91,13 +91,14 @@ def mappo_actions(
             acts, viol = tuned_heuristic_actions(engine, state, arrival_fields, max_candidates=max_c)
             return acts, viol, True
 
+    max_front = max(1, int(net.cand_start) - int(cfg["scenario"]["max_units"]))
     cands = build_candidate_segments(engine, state, arrival_fields, max_candidates=max_c)
     raw_acts: list[dict[str, Any]] = []
     net.eval()
     with torch.no_grad():
         for ui, u in enumerate(state.units):
             feas = action_feasibility_mask(engine, state, ui, cands)
-            tok = build_tokens(engine, state, arrival_fields, cands, active_unit_idx=ui)
+            tok = build_tokens(engine, state, arrival_fields, cands, active_unit_idx=ui, max_front_tokens=max_front)
             fm = np.zeros(max_c, dtype=np.float32)
             fm[: len(feas)] = feas.astype(np.float32)
             logits, _val = net(
@@ -195,6 +196,8 @@ def train_mappo(
             adv = 0.0
             next_v = 0.0
             for step_records, rew in reversed(ep_steps):
+                if not step_records:
+                    continue
                 v_t = float(np.mean([sr[5] for sr in step_records]))
                 delta = rew + gamma * next_v - v_t
                 adv = delta + gamma * lam * adv

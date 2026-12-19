@@ -124,13 +124,14 @@ def distilled_actions_with_fallback(
         acts, viol = tuned_heuristic_actions(engine, state, arrival_fields, max_candidates=max_c)
         return acts, viol, {"latency_ms": (time.perf_counter() - t0) * 1000.0, "search_fallbacks": 0, "ood_fallback": True}
 
+    max_front = max(1, int(student.cand_start) - int(cfg["scenario"]["max_units"]))
     cands = build_candidate_segments(engine, state, arrival_fields, max_candidates=max_c)
     raw_acts: list[dict[str, Any]] = []
     search_fallbacks = 0
     student.eval()
     for ui, u in enumerate(state.units):
         feas = action_feasibility_mask(engine, state, ui, cands)
-        tok = build_tokens(engine, state, arrival_fields, cands, active_unit_idx=ui)
+        tok = build_tokens(engine, state, arrival_fields, cands, active_unit_idx=ui, max_front_tokens=max_front)
         fm = np.zeros(max_c, dtype=np.float32)
         fm[: len(feas)] = feas.astype(np.float32)
         with torch.no_grad():

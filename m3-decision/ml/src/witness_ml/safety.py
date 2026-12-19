@@ -159,18 +159,20 @@ def enforce_safety_gates(
     safe: list[dict[str, Any]] = []
     violations = 0
     unit_map = {u.unit_id: u for u in state.units}
+    seen_units: set[int] = set()
 
     for act in proposed_actions:
         uid = int(act.get("unit_id", -1))
         errs = validate_actions([act], engine.rows, engine.cols)
         u = unit_map.get(uid)
-        ok = (not errs) and (u is not None)
+        ok = (not errs) and (u is not None) and (uid not in seen_units)
         if ok and u is not None:
+            seen_units.add(uid)
             kind = str(act["kind"])
             if kind != "hold":
                 if u.cooldown > 0:
                     ok = False
-                if kind in ("drop", "direct_attack") and u.water < float(act.get("amount", 0.0)):
+                if kind in ("drop", "direct_attack") and u.water < max(float(act.get("amount", 0.5)), 0.5):
                     ok = False
                 for rc in act.get("cells", []):
                     r, c = int(rc[0]), int(rc[1])

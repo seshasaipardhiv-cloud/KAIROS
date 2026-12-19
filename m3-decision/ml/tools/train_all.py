@@ -439,7 +439,16 @@ def main(argv: list[str] | None = None) -> int:
         stress_list, cfg, lambda e, s, a: (lambda r: (r[0], r[1], int(r[2])))(alphafire_actions(adv_net, e, s, a, cfg, device, n_simulations=6)), max_steps=eval_steps
     )
     adv_ckpt = save_checkpoint(weights_root / "alphafire_adversarial.pt", adv_net, adv_opt, epoch=int(cfg["adversarial"]["finetune_epochs"]), metrics={"stress_J": adv_stress_after["mean_J"]}, seed=seed + 10, cfg_hash=cfg_h)
+    adv_onnx = export_and_verify_onnx(
+        adv_net,
+        (sample_toks, sample_vm, sample_fm),
+        ["tokens", "valid_mask", "feasible_mask"],
+        ["policy_logits", "value_quantiles"],
+        weights_root / "alphafire_adversarial.onnx",
+        parity_tol=parity_tol,
+    )
     manifest_files.append({"path": "alphafire_adversarial.pt", "sha256": sha256_file(adv_ckpt)})
+    manifest_files.append({"path": "alphafire_adversarial.onnx", "sha256": adv_onnx["onnx_sha256"]})
 
     adv_survives = (
         adv_res["contract_valid_rate"] == 1.0
@@ -475,7 +484,7 @@ def main(argv: list[str] | None = None) -> int:
         out_root / "model_10_adversarial",
         "Model 10: Adversarial Scenario Designer (Minimax Regret + Diversity)",
         MODEL_TAG_SIMULATED,
-        {"model": "model_10_adversarial", "tag": MODEL_TAG_SIMULATED, "compute_tier": tier, "device": str(device), "seed": seed + 10, "git_sha": git_sha, "config_hash": cfg_h, "params": count_parameters(adv_net), "flops": estimate_linear_flops(adv_net, (sample_toks, sample_vm, sample_fm)), "wall_time_s": round(adv_wall, 3), "onnx_parity": {"note": "Shares AlphaFireNet graph", "max_abs_diff": af_onnx["max_abs_diff"], "runtime": af_onnx["runtime"]}},
+        {"model": "model_10_adversarial", "tag": MODEL_TAG_SIMULATED, "compute_tier": tier, "device": str(device), "seed": seed + 10, "git_sha": git_sha, "config_hash": cfg_h, "params": count_parameters(adv_net), "flops": estimate_linear_flops(adv_net, (sample_toks, sample_vm, sample_fm)), "wall_time_s": round(adv_wall, 3), "onnx_parity": adv_onnx},
         adv_metrics,
         [
             {"variant": "heuristic_stress", "stress_mean_J": heur_stress["mean_J"], "stress_worst_J": heur_stress["worst_J"]},

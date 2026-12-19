@@ -183,7 +183,8 @@ def mcts_search_for_unit(
         target[len(cands) - 1] = 1.0
         return len(cands) - 1, target, 0.0, cands
 
-    tok_pack = build_tokens(engine, state, arrival_fields, cands, active_unit_idx=unit_idx)
+    max_front = max(1, int(net.cand_start) - int(cfg["scenario"]["max_units"]))
+    tok_pack = build_tokens(engine, state, arrival_fields, cands, active_unit_idx=unit_idx, max_front_tokens=max_front)
     priors, root_val, _ = predict_policy_cvar(net, tok_pack, feas, cvar_alpha=cvar_alpha, device=device)
 
     # Sort feasible indices descending by prior for progressive widening expansion order
@@ -225,7 +226,7 @@ def mcts_search_for_unit(
         if s_next.tick < engine.horizon and len(s_next.units) > 0:
             leaf_cands = build_candidate_segments(engine, s_next, arrival_fields, max_candidates=max_c)
             leaf_feas = action_feasibility_mask(engine, s_next, 0, leaf_cands)
-            leaf_tok = build_tokens(engine, s_next, arrival_fields, leaf_cands, active_unit_idx=0)
+            leaf_tok = build_tokens(engine, s_next, arrival_fields, leaf_cands, active_unit_idx=0, max_front_tokens=max_front)
             _, net_cvar, _ = predict_policy_cvar(net, leaf_tok, leaf_feas, cvar_alpha=cvar_alpha, device=device)
             val = 0.7 * leaf_ret + 0.3 * net_cvar
         else:

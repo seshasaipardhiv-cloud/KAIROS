@@ -54,6 +54,9 @@ def load_tier_config(tier_or_path: str | Path = "T0") -> dict[str, Any]:
         ("val", range(int(sp["val_seed_start"]), int(sp["val_seed_start"]) + int(sp["val_count"]))),
         ("eval", range(int(sp["eval_seed_start"]), int(sp["eval_seed_start"]) + int(sp["eval_count"]))),
     ]
+    if "stress_seed_start" in sp:
+        s0 = int(sp["stress_seed_start"])
+        ranges.append(("stress", range(s0, s0 + 16)))
     for i in range(len(ranges)):
         for j in range(i + 1, len(ranges)):
             n1, r1 = ranges[i]

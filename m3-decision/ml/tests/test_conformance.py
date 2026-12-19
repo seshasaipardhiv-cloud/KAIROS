@@ -44,10 +44,14 @@ class TestContractConformance(unittest.TestCase):
         manifest = json.loads((art / "MANIFEST.json").read_text(encoding="utf-8"))
         self.assertEqual(manifest["tag"], "simulated-trained")
         self.assertTrue((art / "survival_table.md").is_file())
+        for row in manifest.get("survival", []):
+            self.assertEqual(int(row["gate_violations"]), 0)
         for sub in ("model_8_alphafire", "model_9_world_model", "model_10_adversarial", "model_11_mappo", "distilled_policy"):
             d = art / sub
             for fname in ("model_card.md", "train_manifest.json", "metrics.json", "calibration.png", "ablation.csv", "scaling_curve.json", "scaling_curve.png"):
                 self.assertTrue((d / fname).is_file(), f"Missing {d / fname}")
+            tm = json.loads((d / "train_manifest.json").read_text(encoding="utf-8"))
+            self.assertTrue(tm["onnx_parity"]["parity_passed"], f"ONNX parity not verified for {sub}")
 
 
 if __name__ == "__main__":

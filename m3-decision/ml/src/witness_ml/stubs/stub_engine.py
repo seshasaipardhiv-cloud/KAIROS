@@ -181,7 +181,9 @@ def make_stub_scenario(
         for i in range(n_ig):
             ir = int(np.clip(int(rows * (0.2 + 0.6 * u(10 + i, 0, 15))), 0, rows - 1))
             ic = int(np.clip(int(cols * (0.15 + 0.5 * u(20 + i, 0, 16))), 0, cols - 1))
-            if water_mask[ir, ic] == 1 or road_mask[ir, ic] == 1:
+            if road_mask[ir, ic] == 1:
+                ir = max(0, ir - 1) if ir > 0 else min(rows - 1, ir + 1)
+            if water_mask[ir, ic] == 1:
                 ic = max(0, ic - 1) if ic > 0 else min(cols - 1, ic + 1)
             t0 = 0.0 if i == 0 else float(dt_min * (1 + int(u(30 + i, 0, 17) * 3)))
             ignitions.append({"row": ir, "col": ic, "t_min": t0})
