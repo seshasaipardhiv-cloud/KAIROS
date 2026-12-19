@@ -1,0 +1,69 @@
+scenario_id: "small_radial_v01"
+description: "Small deterministic standalone scenario for S1-S9 testing [ASSUMPTION]"
+grid:
+  rows: 20
+  cols: 20
+  cell_size_m: 30.0
+time:
+  dt_s: 60.0
+  horizon_steps: 24
+seed: 101
+weather:
+  wind_speed_mps: 3.5
+  wind_dir_deg: 90.0
+fuel_load_kg_m2: 1.2          # [ASSUMPTION]
+base_spread_mps: 0.25         # [ASSUMPTION]
+heat_yield_kj_kg: 18000.0     # [ASSUMPTION] low heat content wood/grass ~18 MJ/kg [VERIFY]
+ignitions:
+  - [10, 5]
+assets:
+  - id: "substation_A"
+    cell: [10, 14]
+    value: 100.0
+  - id: "ridge_tower"
+    cell: [5, 12]
+    value: 60.0
+barriers:
+  - [8, 10]
+  - [9, 10]
+  - [10, 10]
+  - [11, 10]
+depots:
+  - [18, 2]
+  - [2, 17]
+units:
+  - id: "crew_1"
+    type: "hand_crew"
+    cell: [12, 8]
+  - id: "eng_1"
+    type: "engine_truck"
+    cell: [10, 15]
+  - id: "doz_1"
+    type: "dozer"
+    cell: [6, 9]
+  - id: "uav_1"
+    type: "scout_uav"
+    cell: [16, 4]
+slope_patches:
+  - r0: 2
+    c0: 2
+    r1: 5
+    c1: 5
+    slope_deg: 42.0
+  - r0: 14
+    c0: 12
+    r1: 16
+    c1: 15
+    slope_deg: 28.0
+roads:
+  - [10, 11]
+  - [10, 12]
+  - [10, 13]
+  - [10, 14]
+  - [10, 15]
+  - [10, 16]
+  - [10, 17]
+wind_events:
+  - step: 10
+    wind_speed_mps: 5.0
+    wind_dir_deg: 130.0

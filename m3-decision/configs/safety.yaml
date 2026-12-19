@@ -1,0 +1,29 @@
+# Encoded simulator safety rules — NOT real-world safety certification.
+# Every threshold below is tagged [VERIFY] or [ASSUMPTION] pending domain review.
+
+disclaimer: >-
+  These gates are encoded simulator rules used for deterministic offline evaluation
+  within WITNESS. They do NOT constitute real-world firefighting safety certification.
+
+cvar:
+  enabled: true
+  alpha: 0.90                  # [ASSUMPTION] upper-tail confidence level (0 < alpha < 1)
+  asset_loss_weight: 10.0      # [ASSUMPTION] weight on burned asset value in loss scalar
+  area_loss_weight: 1.0        # [ASSUMPTION] weight on burned cell count in loss scalar
+  margin_violation_weight: 5.0 # [ASSUMPTION] weight on arrival-time deficit (s / dt_s)
+
+byram_gate:
+  # [VERIFY] Approximate classic Byram intensity rule-of-thumb thresholds (kW/m):
+  # ~346 kW/m (~100 BTU/ft/s) and ~1730 kW/m (~500 BTU/ft/s) — verify exact source/units
+  # before any operational or publication citation.
+  low_threshold_kw_m: 346.0    # [VERIFY]
+  high_threshold_kw_m: 1730.0  # [VERIFY]
+  tactics:
+    low: ["DIRECT_ATTACK", "FLANK_ATTACK", "INDIRECT_LINE", "BUILD_LINE", "SUPPRESS", "OBSERVE"]
+    moderate: ["FLANK_ATTACK", "INDIRECT_LINE", "BUILD_LINE", "OBSERVE"]
+    extreme: ["INDIRECT_LINE", "OBSERVE", "WITHDRAW"]
+
+margin_of_safety:
+  mode: "multiplicative"       # "multiplicative" or "additive" [ASSUMPTION]
+  fraction: 0.15               # [ASSUMPTION] require t_total <= (1 - 0.15) * p20
+  additive_buffer_s: 30.0      # [ASSUMPTION] used only when mode == "additive"

@@ -1,0 +1,21 @@
+# Default WITNESS policy configuration and feature toggles [ASSUMPTION]
+
+toggles:
+  use_dual_prices: true
+  use_observe: true
+  use_cvar: true
+
+params:
+  cvar_weight: 1.0
+  safety_margin_fraction: 0.15
+  dual_price_weight: 0.5
+  observe_regret_threshold: 0.15
+  head_attack_bias: 1.5
+  asset_priority_weight: 2.0
+  byram_buffer_fraction: 0.05
+  replan_cooldown_steps: 2
+
+replan_triggers:
+  wind_shift_deg: 30.0         # trigger if circular diff > 30 deg
+  wind_speed_change_frac: 0.30 # trigger if |v - v_ref| / max(v_ref, eps) > 30%
+  obs_residual_threshold: 0.15 # [ASSUMPTION] fraction of observed cells disagreeing with forecast
