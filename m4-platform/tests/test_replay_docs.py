@@ -12,6 +12,7 @@ if str(M4_ROOT) not in sys.path:
 from witness_platform.docs_gen.build_replay import build_replay_html
 from witness_platform.docs_gen.claims_check import check_cited_paths
 from witness_platform.docs_gen.generate_docs import generate_docs
+from witness_platform.mocks.mock_runs import generate_mock_dataset
 
 
 def test_docs_generation_and_claims_check(tmp_path: Path) -> None:
@@ -31,11 +32,19 @@ def test_docs_generation_and_claims_check(tmp_path: Path) -> None:
 
 
 def test_replay_html_self_contained_zero_external(tmp_path: Path) -> None:
-    # Ensure UI bundle exists
+    # Ensure UI bundle exists and generate standalone mock runs in tmp_path
+    mock_dir = tmp_path / "mock_runs"
+    generate_mock_dataset(
+        out_dir=mock_dir,
+        n_scenarios=2,
+        seeds=[101],
+        strategies=["B0", "O-full"],
+        grid={"rows": 10, "cols": 12, "cell_m": 45.0, "dt_min": 5.0, "t_steps": 6},
+    )
     subprocess.run(["node", str(M4_ROOT / "ui" / "build.mjs")], check=True)
     out = build_replay_html(
         M4_ROOT / "results",
-        M4_ROOT / "work" / "mock_runs",
+        mock_dir,
         M4_ROOT / "ui" / "dist" / "app.js",
         M4_ROOT / "ui" / "index.html",
         tmp_path / "replay.html",
