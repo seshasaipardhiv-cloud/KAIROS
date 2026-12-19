@@ -5,7 +5,7 @@
     "grid": {
       "rows": 7,
       "cols": 7,
-      "cell_m": 30.0,
+      "cell_m": 10.0,
       "dt_min": 10.0
     },
     "fire": {
@@ -15,7 +15,7 @@
     "spotting": {
       "enabled": true,
       "probability_per_cell_tick": 0.15,
-      "max_distance_m": 60.0
+      "max_distance_m": 20.0
     },
     "noise": {},
     "objective": {}

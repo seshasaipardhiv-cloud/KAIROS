@@ -21,4 +21,7 @@
 - Added three deterministic scenario/trace fixtures and tests for trace shape,
   hash, action suppression, spread, and NPZ round-trip. Manually verified
   interoperability with NumPy-generated and NumPy-readable archives.
+- Follow-up: compute ROS from the initial fuel-bed load while a cell burns;
+  refreshed fixtures and strengthened the spread test to require propagated
+  cells.
 - S4–S8 remain unimplemented.

@@ -38,7 +38,7 @@ def _scenario(rows: int, cols: int, ticks: int) -> dict[str, object]:
         "id": "test-fire",
         "seed": 0,
         "config": {
-            "grid": {"rows": rows, "cols": cols, "cell_m": 30.0, "dt_min": 10.0},
+            "grid": {"rows": rows, "cols": cols, "cell_m": 10.0, "dt_min": 10.0},
             "fire": {"burn_duration_min": 20.0, "ellipse_lbr": 2.0},
         },
         "ignitions": [{"row": rows // 2, "col": cols // 2, "t_min": 0.0}],
@@ -54,7 +54,7 @@ class TestReferenceEngine(unittest.TestCase):
         state, _ = run(_landscape(5, 5), _weather(3), scenario)
         center = 2 * 5 + 2
         self.assertEqual(state.arrival_min[center], 0.0)
-        self.assertTrue(any(math_is_finite(value) for value in state.arrival_min))
+        self.assertGreater(sum(math_is_finite(value) for value in state.arrival_min), 1)
         for cell, arrival in enumerate(state.arrival_min):
             if arrival < float("inf"):
                 self.assertGreaterEqual(arrival, 0.0)

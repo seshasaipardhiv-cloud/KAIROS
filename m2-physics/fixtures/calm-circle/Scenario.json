@@ -5,7 +5,7 @@
     "grid": {
       "rows": 5,
       "cols": 5,
-      "cell_m": 30.0,
+      "cell_m": 10.0,
       "dt_min": 10.0
     },
     "fire": {

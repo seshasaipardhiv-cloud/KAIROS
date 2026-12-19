@@ -79,7 +79,7 @@ def _write_scenario(
     metadata = {
         key: {
             "source": "synthetic M2 fixture",
-            "native_res_m": 30,
+            "native_res_m": 10,
             "timestamp": "2026-01-01T00:00:00Z",
             "quality": "illustrative",
             "tag": "simulated",
@@ -95,13 +95,13 @@ def _write_scenario(
         spotting_config = {
             "enabled": True,
             "probability_per_cell_tick": 0.15,
-            "max_distance_m": 60.0,
+            "max_distance_m": 20.0,
         }
     scenario = {
         "id": name,
         "seed": 2026,
         "config": {
-            "grid": {"rows": rows, "cols": cols, "cell_m": 30.0, "dt_min": 10.0},
+            "grid": {"rows": rows, "cols": cols, "cell_m": 10.0, "dt_min": 10.0},
             "fire": fire,
             "spotting": spotting_config,
             "noise": {},

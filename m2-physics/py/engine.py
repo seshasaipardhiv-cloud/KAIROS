@@ -399,7 +399,7 @@ def _maximum_head_rate(state: SimulationState, wind_speed: float, wind_to: float
         fuel_id = int(state.landscape["fuel_id"][cell])
         rate, _ = head_spread(
             fuel_id,
-            state.fuel_remaining[cell],
+            float(state.landscape["fuel_load_kgm2"][cell]),
             float(state.landscape["m_dead"][cell]) + state.moist_boost[cell],
             wind_speed,
             wind_to,
@@ -463,7 +463,7 @@ def step(
                 bearing = math.degrees(math.atan2(target_col - col, row - target_row)) % 360.0
                 rate = directional_spread_m_min(
                     fuel_id,
-                    state.fuel_remaining[source],
+                    float(state.landscape["fuel_load_kgm2"][source]),
                     moisture,
                     wind_speed,
                     wind_to,
