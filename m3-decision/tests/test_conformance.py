@@ -73,6 +73,47 @@ class TestContractConformance(unittest.TestCase):
         for doc in ("INTERFACE.md", "REPORT.md", "QUESTIONS.md", "README.md"):
             self.assertTrue((M3_ROOT / doc).is_file(), f"Missing {doc}")
 
+    def test_matches_ratified_contract_v01(self) -> None:
+        from witness_m3.contract_v01 import (
+            build_contract_landscape,
+            build_contract_scenario,
+            build_contract_weather,
+            convert_actions_to_contract,
+            export_contract_arrival_fields,
+            export_contract_metrics,
+            export_contract_trace,
+            validate_contract_landscape,
+            validate_contract_metrics,
+            validate_contract_scenario,
+            validate_contract_trace,
+            validate_contract_weather,
+            validate_contract_arrival_fields,
+        )
+        from witness_m3.stubs import StubArrivalFields
+
+        contract_text = CONTRACT_PATH.read_text(encoding="utf-8")
+        for section in ("Landscape.npz", "Weather.npz", "Scenario.json", "SimState", "Trace.npz", "ArrivalFields.npz", "Metrics.json"):
+            self.assertIn(section, contract_text, f"Contract missing expected section: {section}")
+
+        cfg = load_scenario(CONFIGS_DIR / "scenario_small.yaml")
+        land, lmeta = build_contract_landscape(cfg)
+        weather = build_contract_weather(cfg)
+        scenario = build_contract_scenario(cfg)
+        validate_contract_landscape(land, lmeta)
+        validate_contract_weather(weather)
+        validate_contract_scenario(scenario)
+
+        ep = run_episode(cfg, seed=101, policy=B3HumanHeuristicPolicy())
+        convert_actions_to_contract(ep.actions_log)
+        t_arrays, t_meta = export_contract_trace(ep)
+        validate_contract_trace(t_arrays, t_meta)
+        c_metrics = export_contract_metrics(ep)
+        validate_contract_metrics(c_metrics)
+        self.assertEqual(c_metrics["run_hash"], t_meta["run_hash"])
+
+        af = StubArrivalFields(ensemble_size=4).generate(cfg, seed=101)
+        validate_contract_arrival_fields(export_contract_arrival_fields(af))
+
 
 if __name__ == "__main__":
     unittest.main()

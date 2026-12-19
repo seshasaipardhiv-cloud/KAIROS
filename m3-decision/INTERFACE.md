@@ -1,7 +1,11 @@
 # m3-decision — Module Interface Specification
 
-> **Contract status:** Built standalone against [schemas/PROVISIONAL_CONTRACT_v0.1.md](schemas/PROVISIONAL_CONTRACT_v0.1.md) (`[ASSUMPTION]`) because `contracts/CONTRACT_v0.1.md` is currently a frozen blank template.
-> Every output carries a `provenance` object with `data_tag` in `{observed, derived, forecast, simulated}`.
+> **Contract status:** Merged with frozen **`contracts/CONTRACT_v0.1.md`** (`27dd0bd` on `origin/main`).
+> Exact canonical adapters & validators live in **`witness_m3/contract_v01.py`** and **`witness_m3/stubs/contract_engine.py`**
+> (`Landscape.npz`, `Weather.npz`, `Scenario.json`, `SimState`, `Actions`, `Trace.npz` with little-endian SHA-256 `run_hash`,
+> `Observation.json`, `ArrivalFields.npz`, `Metrics.json`).
+> Internal extended schemas live in [schemas/PROVISIONAL_CONTRACT_v0.1.md](schemas/PROVISIONAL_CONTRACT_v0.1.md).
+> Every output carries provenance with `data_tag` / `tag` in `{observed, derived, forecast, simulated}`.
 > Stub outputs are **never** tagged `observed`.
 
 ## 1. Inputs Consumed

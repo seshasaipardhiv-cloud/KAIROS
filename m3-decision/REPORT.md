@@ -101,8 +101,8 @@ Full JSON including `no_prices` and `no_cvar` rows: [results/comparison_all.json
 
 ## 5. Honest Remaining Limitations (Blocked Outside `m3-decision/` or Requires More Physics)
 
-1. **`contracts/CONTRACT_v0.1.md` is still a blank frozen template** (requires all 4 team approvals — cannot be edited by Member 3 alone).
-2. **S10 (`julia/engine`) is paused** until `m2-physics/spec/physics.md` and `m2-physics/spec/rng.md` land on `main`.
+1. **S10 (`julia/engine`) is paused** until `m2-physics/spec/physics.md` and `m2-physics/spec/rng.md` land on `main` (checked `origin/main` at `27dd0bd` — only the scaffold exists in `m2-physics/`).
+2. **`contracts/CONTRACT_v0.1.md` is now merged & conformed** (`27dd0bd`): exact adapters & validators exist in `witness_m3/contract_v01.py` and `witness_m3/stubs/contract_engine.py`, verified by `test_contract_v01_adapter.py` and `test_conformance.py`.
 3. **Byram thresholds (`346` / `1730` kW/m `[VERIFY]`)** require primary-source citation verification before operational/external claims.
 4. **Stub physics & baseline ranking:** On fast-overrun synthetic scenarios (`scenario_small.yaml`, `scenario_ablation.yaml`), `B2_static_perimeter` still burns fewer total cells than `WITNESS` (while `WITNESS` achieves lower crew loss on `scenario_ablation.yaml`: `2/3` vs `3/3` lost, and triggers real EVOI `observe` + tactical `WITHDRAW`). Re-tune `configs/tuned_policy.yaml` on M2's real physics engine at integration.
 5. **CI workflow (`.github/workflows/ci.yml`)** is outside `m3-decision/` and currently lacks `pip install -r m3-decision/requirements.txt`, Rust, and Julia.

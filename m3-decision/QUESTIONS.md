@@ -8,7 +8,12 @@
 
 ## Critical Blockers
 
-### Q1. `contracts/CONTRACT_v0.1.md` is a blank frozen template
+### Q1. `contracts/CONTRACT_v0.1.md` — **RESOLVED** (`27dd0bd` on `origin/main`)
+`contracts/CONTRACT_v0.1.md` is now populated and frozen (`27dd0bd`), and merged cleanly into `m3/witness-core`.
+`witness_m3/contract_v01.py` and `witness_m3/stubs/contract_engine.py` implement exact canonical adapters, validators, `run_hash` (little-endian SHA-256), and exporters for `Landscape.npz`, `Weather.npz`, `Scenario.json`, `SimState`, `Actions`, `Trace.npz`, `Observation.json`, `ArrivalFields.npz`, and `Metrics.json`.
+`tests/test_contract_v01_adapter.py` and `tests/test_conformance.py` verify full conformance offline.
+
+> Historical note: originally `contracts/CONTRACT_v0.1.md` was a blank frozen template; the original question text below is preserved for traceability.
 Sections 2 (`m3-decision` inputs/outputs), 3 (`Shared Data Schemas & Units`), and 4 (`Error & Edge-Case Semantics`) in `contracts/CONTRACT_v0.1.md` contain only `TODO` placeholders. I must not edit `contracts/` (frozen, requires all 4 approvals).
 
 Missing canonical definitions required by S1–S10:

@@ -4,7 +4,7 @@
       "data_tag": "simulated",
       "deterministic_content_sha256": "e957bb673932a4be1308e34f52b6bc3e25df220d6d43b331a90374d2cb8dde2a",
       "path": "fixtures/generated/b0_metrics_small.json",
-      "sha256": "8e0c6ad89e4d9a4885f4a57f253ef1cfd5e60033db075723842014a193800e97"
+      "sha256": "378eb938e43459220d88b7445cb272adad5bfb38433278cdd2b9885c966d6617"
     },
     "b3_actions_small.json": {
       "data_tag": "simulated",
@@ -15,7 +15,7 @@
       "data_tag": "simulated",
       "deterministic_content_sha256": "4b4706e0ff8a3b4c499e9dd21c908cc1fb76dcf1552e89531adb6ffc5f7a80a7",
       "path": "fixtures/generated/b3_metrics_small.json",
-      "sha256": "1823ecf0460a9f1adf03553f38c416d7547fe18df795c561a74ac9ee474e58f4"
+      "sha256": "c7a4c5daee0a5b34b7a223f4532130c28d3fa3e2fd566660544f898590f54e78"
     },
     "stub_arrival_fields_small.npz": {
       "data_tag": "simulated",
