@@ -39,6 +39,8 @@ def init(
     ros_mult = np.ones((h, w), dtype=np.float32)
     moist_boost = np.zeros((h, w), dtype=np.float32)
     fuel_remaining = np.ascontiguousarray(landscape["fuel_load_kgm2"], dtype=np.float32).copy()
+    if np.any(~np.isfinite(fuel_remaining)):
+        raise ValueError("Landscape fuel_load_kgm2 must be finite (no NaN/inf)")
 
     non_burn = (landscape["valid_mask"] == 0) | (landscape["water_mask"] == 1) | (fuel_remaining <= 0.0)
     state[non_burn] = CONTRACT_STATE_NON_BURNABLE
@@ -76,8 +78,16 @@ def step(
     scenario = sim_state["_scenario"]
     grid = scenario["config"]["grid"]
     h, w = sim_state["state"].shape
+    if tick < 0:
+        raise ValueError(f"tick must be >= 0, got {tick}")
+    if len(weather["wind_speed_ms"]) == 0:
+        raise ValueError("weather arrays must be non-empty")
     dt_min = float(grid["dt_min"])
     cell_m = float(grid["cell_m"])
+    if not (math.isfinite(dt_min) and dt_min > 0.0):
+        raise ValueError(f"dt_min must be finite and > 0, got {dt_min}")
+    if not (math.isfinite(cell_m) and cell_m > 0.0):
+        raise ValueError(f"cell_m must be finite and > 0, got {cell_m}")
     t_now_min = float(tick) * dt_min
     t_next_min = float(tick + 1) * dt_min
     base_spread_mps = float(scenario["config"]["fire"].get("base_spread_mps", 0.25))
@@ -103,21 +113,28 @@ def step(
                 if not (0 <= r < h and 0 <= c < w):
                     continue
                 if kind == "build_line":
-                    suppression[r, c] = np.float32(1.0)
-                    if state[r, c] == CONTRACT_STATE_UNBURNED:
-                        state[r, c] = CONTRACT_STATE_CONTAINED
-                        events.append({"tick": tick, "type": "line_built", "rc": [r, c]})
+                    if state[r, c] in (CONTRACT_STATE_UNBURNED, CONTRACT_STATE_CONTAINED):
+                        suppression[r, c] = np.float32(1.0)
+                        if state[r, c] == CONTRACT_STATE_UNBURNED:
+                            state[r, c] = CONTRACT_STATE_CONTAINED
+                            events.append({"tick": tick, "type": "line_built", "rc": [r, c]})
                 elif kind == "drop":
-                    moist_boost[r, c] = np.float32(moist_boost[r, c] + max(0.0, amt))
-                    suppression[r, c] = np.float32(min(1.0, suppression[r, c] + max(0.0, amt)))
+                    if amt < 0.0 or not math.isfinite(amt):
+                        raise ValueError(f"drop amount must be finite and >= 0, got {amt}")
+                    moist_boost[r, c] = np.float32(moist_boost[r, c] + amt)
+                    suppression[r, c] = np.float32(min(1.0, float(suppression[r, c]) + 0.5 * amt))
                     events.append({"tick": tick, "type": "drop", "rc": [r, c], "amount": amt})
                 elif kind == "direct_attack":
-                    if state[r, c] == CONTRACT_STATE_BURNING:
-                        suppression[r, c] = np.float32(min(1.0, suppression[r, c] + max(0.0, amt)))
-                        fuel_remaining[r, c] = np.float32(max(0.0, fuel_remaining[r, c] * (1.0 - min(1.0, amt))))
-                        state[r, c] = CONTRACT_STATE_BURNED
-                        burnout_min[r, c] = np.float32(t_now_min)
-                        events.append({"tick": tick, "type": "extinguished", "rc": [r, c]})
+                    if amt < 0.0 or not math.isfinite(amt):
+                        raise ValueError(f"direct_attack amount must be finite and >= 0, got {amt}")
+                    if state[r, c] == CONTRACT_STATE_BURNING and amt > 0.0:
+                        suppression[r, c] = np.float32(min(1.0, float(suppression[r, c]) + amt))
+                        fuel_remaining[r, c] = np.float32(max(0.0, float(fuel_remaining[r, c]) * (1.0 - min(1.0, amt))))
+                        fuel_cap = float(landscape["fuel_load_kgm2"][r, c])
+                        if float(suppression[r, c]) >= 1.0 or float(fuel_remaining[r, c]) <= 0.25 * max(fuel_cap, 1e-6):
+                            state[r, c] = CONTRACT_STATE_BURNED
+                            burnout_min[r, c] = np.float32(t_now_min)
+                            events.append({"tick": tick, "type": "extinguished", "rc": [r, c]})
 
     w_idx = min(int(tick), len(weather["wind_speed_ms"]) - 1)
     ws = float(weather["wind_speed_ms"][w_idx])
@@ -132,15 +149,7 @@ def step(
 
     for r, c in np.argwhere(state == CONTRACT_STATE_BURNING):
         rr, cc = int(r), int(c)
-        rem = float(fuel_remaining[rr, cc]) - float(burn_rate_per_min[rr, cc]) * dt_min
-        if rem <= 1e-6:
-            fuel_remaining[rr, cc] = 0.0
-            state[rr, cc] = CONTRACT_STATE_BURNED
-            burnout_min[rr, cc] = np.float32(t_next_min)
-            events.append({"tick": tick, "type": "burnout", "rc": [rr, cc]})
-            continue
-        fuel_remaining[rr, cc] = np.float32(max(0.0, rem))
-
+        # Spread from currently burning cell BEFORE burnout so dt_min >= 5.0 still propagates
         for dr in (-1, 0, 1):
             for dc in (-1, 0, 1):
                 if dr == 0 and dc == 0:
@@ -160,6 +169,15 @@ def step(
                 dp = (base_spread_mps * float(ros_mult[nr, nc]) * w_fac * damp * jitter * (dt_min * 60.0)) / (dist * cell_m)
                 dp_accum[nr, nc] = max(dp_accum[nr, nc], np.float32(dp))
 
+        rem = float(fuel_remaining[rr, cc]) - float(burn_rate_per_min[rr, cc]) * dt_min
+        if rem <= 1e-6:
+            fuel_remaining[rr, cc] = 0.0
+            state[rr, cc] = CONTRACT_STATE_BURNED
+            burnout_min[rr, cc] = np.float32(t_next_min)
+            events.append({"tick": tick, "type": "burnout", "rc": [rr, cc]})
+        else:
+            fuel_remaining[rr, cc] = np.float32(max(0.0, rem))
+
     progress += dp_accum
     for r, c in np.argwhere((state == CONTRACT_STATE_UNBURNED) & (progress >= 1.0)):
         rr, cc = int(r), int(c)
@@ -167,13 +185,18 @@ def step(
         arrival_min[rr, cc] = np.float32(t_next_min)
         events.append({"tick": tick, "type": "ignited", "rc": [rr, cc]})
 
-    # Delayed ignitions from scenario
+    # Delayed ignitions from scenario (bounds-checked & allowed to record exact earlier t_ign)
     for ign in scenario["ignitions"]:
         r, c, t_ign = int(ign["row"]), int(ign["col"]), float(ign["t_min"])
-        if t_now_min < t_ign <= t_next_min and state[r, c] == CONTRACT_STATE_UNBURNED:
-            state[r, c] = CONTRACT_STATE_BURNING
-            arrival_min[r, c] = np.float32(t_ign)
-            events.append({"tick": tick, "type": "scheduled_ignition", "rc": [r, c]})
+        if not (0 <= r < h and 0 <= c < w):
+            continue
+        if t_now_min < t_ign <= t_next_min:
+            if state[r, c] == CONTRACT_STATE_UNBURNED:
+                state[r, c] = CONTRACT_STATE_BURNING
+                arrival_min[r, c] = np.float32(t_ign)
+                events.append({"tick": tick, "type": "scheduled_ignition", "rc": [r, c]})
+            elif state[r, c] == CONTRACT_STATE_BURNING and t_ign < float(arrival_min[r, c]):
+                arrival_min[r, c] = np.float32(t_ign)
 
     next_state = {
         "state": state,

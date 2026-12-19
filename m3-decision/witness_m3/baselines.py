@@ -51,6 +51,7 @@ def _act_toward_target(
 ) -> dict[str, Any]:
     dt_s = float(st.config["time"]["dt_s"])
     h, w = st.state.shape
+    is_aerial = unit.spec.max_slope_deg >= 89.0
     cost = build_cost_raster(st.state, slope_deg, unit.spec, roads=roads, avoid_burning=True)
 
     # Refill if capacity exhausted
@@ -59,19 +60,44 @@ def _act_toward_target(
         if depot is not None and unit.cell != depot:
             nxt, _ = next_step_toward(
                 cost, unit.cell, depot, unit.spec.speed_cells_per_step, step_idx, unit.unit_id, reservations,
-                occupied_cells=occupied_others,
+                occupied_cells=occupied_others, allow_overfly=is_aerial,
             )
+            if nxt == unit.cell:
+                return unit.idle("depot_unreachable", dt_s)
             return unit.move_to(nxt, "transit_to_refill", dt_s)
         reservations.reserve(step_idx, unit.cell, unit.unit_id)
         return unit.start_refill(dt_s)
 
     dist = abs(unit.cell[0] - target[0]) + abs(unit.cell[1] - target[1])
-    if dist <= 1:
+    if dist == 1:
         reservations.reserve(step_idx, unit.cell, unit.unit_id)
         if mode == "suppress" and st.state[target[0], target[1]] == CellState.BURNING and unit.spec.can_suppress:
             return unit.suppress(target, reason, dt_s)
         if mode == "build_line" and st.state[target[0], target[1]] == CellState.UNBURNED and unit.spec.can_build_line:
             return unit.build_line(target, reason, dt_s)
+        return unit.idle(f"{reason}_standby", dt_s)
+    if dist == 0:
+        if mode == "suppress" and st.state[target[0], target[1]] == CellState.BURNING and unit.spec.can_suppress:
+            reservations.reserve(step_idx, unit.cell, unit.unit_id)
+            return unit.suppress(target, reason, dt_s)
+        # Never build a barrier directly under the unit's own feet; step off to a safe neighbor first
+        if mode == "build_line":
+            occ = occupied_others or set()
+            escape = [
+                nb
+                for nb in _neighbors4(unit.cell, h, w)
+                if st.state[nb[0], nb[1]] == CellState.UNBURNED
+                and math.isfinite(float(cost[nb[0], nb[1]]))
+                and nb not in occ
+                and reservations.is_available(step_idx, nb, unit.unit_id)
+            ]
+            if escape:
+                nxt = escape[0]
+                if reservations.reserve(step_idx, nxt, unit.unit_id):
+                    return unit.move_to(nxt, f"{reason}_step_off", dt_s)
+            reservations.reserve(step_idx, unit.cell, unit.unit_id)
+            return unit.idle(f"{reason}_on_target_blocked", dt_s)
+        reservations.reserve(step_idx, unit.cell, unit.unit_id)
         return unit.idle(f"{reason}_standby", dt_s)
 
     # Move toward an unburned neighbor of target (never step directly into fire)
@@ -86,8 +112,10 @@ def _act_toward_target(
     approach = min(approach_candidates, key=lambda c: abs(c[0] - unit.cell[0]) + abs(c[1] - unit.cell[1]))
     nxt, _ = next_step_toward(
         cost, unit.cell, approach, unit.spec.speed_cells_per_step, step_idx, unit.unit_id, reservations,
-        occupied_cells=occupied_others,
+        occupied_cells=occupied_others, allow_overfly=is_aerial,
     )
+    if nxt == unit.cell:
+        return unit.idle(f"{reason}_stuck", dt_s)
     return unit.move_to(nxt, reason, dt_s)
 
 
@@ -150,10 +178,12 @@ class B0NonePolicy(_BasePolicy):
         out = []
         for u in units:
             status = u.tick_status(int(engine_state.state[u.cell[0], u.cell[1]]), dt_s)
-            reservations.reserve(step_idx, u.cell, u.unit_id)
             if status is not None:
+                if status["state"] != "LOST":
+                    reservations.reserve(step_idx, u.cell, u.unit_id)
                 out.append(status)
             else:
+                reservations.reserve(step_idx, u.cell, u.unit_id)
                 out.append(u.idle("b0_no_intervention", dt_s))
         return out
 

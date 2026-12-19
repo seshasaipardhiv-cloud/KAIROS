@@ -151,12 +151,61 @@ class TestS7AssignmentObserveReplan(unittest.TestCase):
         self.assertNotEqual(tuple(actions[0]["to_cell"]), (10, 6))
 
     def test_toggles_change_decisions_on_sensitive_cases(self) -> None:
-        # 1. Observe toggle changes actual observe_actions on scenario_ablation.yaml
+        # 1. Observe toggle enables/disables observe actions on a genuinely informative ensemble
+        from witness_m3.contract import ArrivalFields
+        from witness_m3.pathing import ReservationTable
+        from witness_m3.stubs import StubEngine
+
         cfg_ab = load_scenario(CONFIGS_DIR / "scenario_ablation.yaml")
-        r_on = run_episode(cfg_ab, seed=cfg_ab["seed"], policy=WitnessPolicy(name="obs_on", use_observe=True, ensemble_size=6))
-        r_off = run_episode(cfg_ab, seed=cfg_ab["seed"], policy=WitnessPolicy(name="obs_off", use_observe=False, ensemble_size=6))
-        self.assertGreaterEqual(r_on.metrics["metrics"]["observe_actions"], 1)
-        self.assertEqual(r_off.metrics["metrics"]["observe_actions"], 0)
+        cfg_obs = dict(cfg_ab)
+        asset_rc = tuple(cfg_ab["assets"][0]["cell"])
+        cfg_obs["assets"] = [cfg_ab["assets"][0]]
+        st = StubEngine().init(cfg_obs, seed=cfg_obs["seed"])
+        h, w = st.state.shape
+        # Two distinct candidate lines: planned [(5, 5)] vs fallback ring (includes (6, 4)).
+        # In members 0..2 fire breaches (5, 5) + asset_buffer (ring wins).
+        # In members 3..5 fire breaches (6, 4) + asset_buffer (planned wins).
+        members = []
+        ar, ac = asset_rc
+        for m in range(6):
+            arr = np.full((h, w), np.inf, dtype=np.float32)
+            arr[ar, ac] = 200.0
+            for dr, dc in ((-1, 0), (1, 0), (0, -1), (0, 1)):
+                if 0 <= ar + dr < h and 0 <= ac + dc < w:
+                    arr[ar + dr, ac + dc] = 10.0
+            if m < 3:
+                arr[4, 5] = 10.0
+            else:
+                arr[6, 4] = 10.0
+            members.append(arr)
+        af = ArrivalFields(
+            p20=np.min(np.stack(members), axis=0),
+            p50=np.median(np.stack(members), axis=0),
+            p80=np.max(np.stack(members), axis=0),
+            burn_prob=np.mean(np.isfinite(np.stack(members)), axis=0).astype(np.float32),
+            metadata={"provenance": {"data_tag": "simulated"}},
+            members=members,
+        )
+        from witness_m3.replan import PlanSnapshot
+        uav = Unit("uav_test", self.specs["scout_uav"], (10, 10))
+        pol_on = WitnessPolicy(name="obs_on", use_observe=True, ensemble_size=6)
+        pol_off = WitnessPolicy(name="obs_off", use_observe=False, ensemble_size=6)
+        for pol in (pol_on, pol_off):
+            pol.reset(cfg_obs, cfg_obs["seed"], [uav])
+            pol._arrival = af
+            pol._planned_line = [(4, 5)]
+            pol._snapshot = PlanSnapshot(
+                step_idx=0,
+                wind_speed_mps=st.wind_speed_mps,
+                wind_dir_deg=st.wind_dir_deg,
+                burning_mask=(st.state == CellState.BURNING).copy(),
+                units_lost=0,
+                scar_mask=((st.state == CellState.BURNING) | (st.state == CellState.BURNED)).copy(),
+            )
+        act_on = pol_on.decide_step(0, st, [uav], np.zeros((h, w), dtype=np.float32), ReservationTable())[0]
+        act_off = pol_off.decide_step(0, st, [uav], np.zeros((h, w), dtype=np.float32), ReservationTable())[0]
+        self.assertEqual(act_on["action"], "OBSERVE")
+        self.assertNotEqual(act_off["action"], "OBSERVE")
 
         # 2. Dual-price toggle flips assignment toward higher shadow-price task
         u = Unit("u_single", self.specs["hand_crew"], (0, 2))

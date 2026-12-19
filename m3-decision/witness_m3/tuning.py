@@ -35,6 +35,8 @@ PARAM_SPACE: list[tuple[str, float, float]] = [
 
 
 def assert_seeds_disjoint(tuning_seeds: list[int], eval_seeds: list[int]) -> None:
+    if not tuning_seeds or not eval_seeds:
+        raise ValueError("tuning_seeds and eval_seeds must both be non-empty")
     overlap = sorted(set(tuning_seeds).intersection(set(eval_seeds)))
     if overlap:
         raise ValueError(f"Seed leakage detected! Overlapping tuning/eval seeds: {overlap}")
@@ -132,14 +134,15 @@ def run_tuning(
         import cma  # type: ignore  # pragma: no cover
 
         x0 = [0.5 * (lo + hi) for lo, hi in bounds]
-        sigma0 = 0.25
+        stds = [max(1e-6, 0.25 * (hi - lo)) for lo, hi in bounds]
         es = cma.CMAEvolutionStrategy(
             x0,
-            sigma0,
+            1.0,
             {
                 "seed": optimizer_seed,
                 "maxiter": maxiter,
                 "popsize": max(4, popsize * len(PARAM_SPACE)),
+                "CMA_stds": stds,
                 "bounds": [[lo for lo, _ in bounds], [hi for _, hi in bounds]],
                 "verbose": -9,
             },
@@ -182,6 +185,8 @@ def run_tuning(
             ],
         ),
         "optimizer": method_used,
+        "scenario_id": str(cfg.get("scenario_id", "unnamed")),
+        "ensemble_size": int(ensemble_size),
         "tuning_seeds": t_seeds,
         "eval_seeds_disjoint": e_seeds,
         "toggles": {
@@ -197,6 +202,8 @@ def run_tuning(
     tuning_log_payload = {
         "provenance": tuned_yaml_payload["provenance"],
         "optimizer": method_used,
+        "scenario_id": str(cfg.get("scenario_id", "unnamed")),
+        "ensemble_size": int(ensemble_size),
         "tuning_seeds": t_seeds,
         "eval_seeds_reserved": e_seeds,
         "n_evaluations": len(history),

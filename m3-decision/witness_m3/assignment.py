@@ -74,7 +74,11 @@ def assign_units_hungarian(
     BIG_COST = 1e6
     n_u = len(units)
     n_t = len(tasks)
-    cost_mat = np.full((n_u, n_t), BIG_COST, dtype=np.float64)
+    # Append n_u dummy idle columns at tiny positive cost (1e-9) so break-even 0.0 tasks still assign,
+    # while strictly net-negative tasks (travel_cost > value + dual_bonus) leave the unit unassigned.
+    cost_mat = np.full((n_u, n_t + n_u), BIG_COST, dtype=np.float64)
+    for i in range(n_u):
+        cost_mat[i, n_t + i] = 1e-9
 
     for i, u in enumerate(units):
         for j, t in enumerate(tasks):
@@ -110,6 +114,6 @@ def assign_units_hungarian(
     row_ind, col_ind = linear_sum_assignment(cost_mat)
     assignments: dict[str, DispatchTask] = {}
     for r, c in zip(row_ind, col_ind):
-        if cost_mat[r, c] < BIG_COST * 0.5:
+        if int(c) < n_t and cost_mat[r, c] <= 0.0:
             assignments[units[int(r)].unit_id] = tasks[int(c)]
     return assignments

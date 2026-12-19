@@ -120,3 +120,140 @@ fn hand_built_two_fires_with_asset() {
     assert!(sol.enclosed_cells.contains(&[3, 1]));
     assert!(!sol.enclosed_cells.contains(&[2, 4]));
 }
+
+#[test]
+fn regression_r01_10x10_exceeds_64_iterations_finds_feasible_outer_cut() {
+    let mut p20 = vec![Some(1000.0); 100];
+    for r in 1..=7 {
+        for c in 1..=7 {
+            p20[r * 10 + c] = Some(3.5);
+        }
+    }
+    let inst = CutInstance {
+        instance_id: "outer_10x10".to_string(),
+        rows: 10,
+        cols: 10,
+        fires: vec![[4, 4]],
+        assets: vec![[9, 9]],
+        barriers: vec![],
+        cell_build_time_s: vec![1.0; 100],
+        p20_s: p20,
+        travel_s: 0.0,
+        egress_s: 0.0,
+        boundary_is_anchor: false,
+        safety_margin_fraction: 0.0,
+    };
+    let sol = solve_containment_cut(&inst);
+    assert!(sol.feasible, "expected feasible outer cut on 10x10, got {:?}", sol.method);
+    assert!(!sol.is_partial);
+    assert!(sol.iterations > 65);
+    // Enclosing 0..=8 x 0..=8 (avoiding inner 7x7 p20=3.5) has 4*9 = 36 edges = 36.0s (< 40.0s grid border)
+    assert!((sol.total_cost_s - 36.0).abs() < 1e-6, "got cost {}", sol.total_cost_s);
+}
+
+#[test]
+fn regression_r02_partial_fallback_returns_unconstrained_mincut_and_joint_feasible_prefix() {
+    let inst = CutInstance {
+        instance_id: "partial_joint_3x3".to_string(),
+        rows: 3,
+        cols: 3,
+        fires: vec![[1, 1]],
+        assets: vec![[0, 0]],
+        barriers: vec![],
+        cell_build_time_s: vec![10.0; 9],
+        p20_s: vec![Some(25.0); 9],
+        travel_s: 0.0,
+        egress_s: 0.0,
+        boundary_is_anchor: false,
+        safety_margin_fraction: 0.0,
+    };
+    let sol = solve_containment_cut(&inst);
+    assert!(!sol.feasible);
+    assert!(sol.is_partial);
+    // Unconstrained min-cut around (1,1) is 4 edges = 40.0s (not 60.0s from a late iteration)
+    assert!((sol.total_cost_s - 40.0).abs() < 1e-6);
+    let feas_cost: f64 = sol.feasible_edges.iter().map(|e| e.cost_s).sum();
+    assert!(feas_cost + 1e-6 <= 25.0, "feasible_edges cost {} exceeds p20=25.0", feas_cost);
+    assert!(!sol.infeasible_edges.is_empty());
+}
+
+#[test]
+fn regression_r03_validation_and_edge_cases() {
+    use witness_cut::try_solve_containment_cut;
+    // Short cell_build_time_s returns Err (no panic)
+    let short = CutInstance {
+        instance_id: "short".to_string(),
+        rows: 3,
+        cols: 3,
+        fires: vec![[1, 1]],
+        assets: vec![[0, 0]],
+        barriers: vec![],
+        cell_build_time_s: vec![10.0],
+        p20_s: vec![Some(100.0); 9],
+        travel_s: 0.0,
+        egress_s: 0.0,
+        boundary_is_anchor: false,
+        safety_margin_fraction: 0.0,
+    };
+    assert!(try_solve_containment_cut(&short).is_err());
+
+    // Negative safety_margin_fraction rejected
+    let neg_m = CutInstance {
+        cell_build_time_s: vec![10.0; 9],
+        safety_margin_fraction: -0.5,
+        ..short.clone()
+    };
+    assert!(try_solve_containment_cut(&neg_m).is_err());
+
+    // NaN build cost rejected
+    let nan_c = CutInstance {
+        cell_build_time_s: vec![f64::NAN; 9],
+        safety_margin_fraction: 0.0,
+        ..short.clone()
+    };
+    assert!(try_solve_containment_cut(&nan_c).is_err());
+
+    // fire == asset cleanly infeasible with +0.0 cost (not -0.0)
+    let fa = CutInstance {
+        fires: vec![[1, 1]],
+        assets: vec![[1, 1]],
+        cell_build_time_s: vec![10.0; 9],
+        safety_margin_fraction: 0.0,
+        ..short.clone()
+    };
+    let sol_fa = try_solve_containment_cut(&fa).unwrap();
+    assert!(!sol_fa.feasible);
+    assert!(sol_fa.total_cost_s == 0.0 && sol_fa.total_cost_s.is_sign_positive());
+
+    // fire == barrier must not make perimeter zero-cost anchors
+    let fb = CutInstance {
+        fires: vec![[1, 1]],
+        assets: vec![[0, 0]],
+        barriers: vec![[1, 1]],
+        cell_build_time_s: vec![10.0; 9],
+        safety_margin_fraction: 0.0,
+        ..short.clone()
+    };
+    let sol_fb = try_solve_containment_cut(&fb).unwrap();
+    assert!(sol_fb.feasible);
+    assert!((sol_fb.total_cost_s - 40.0).abs() < 1e-6);
+
+    // High legitimate cost (8e11 < 1e15) must not hit fixed INF_COST cutoff
+    let huge = CutInstance {
+        fires: vec![[1, 1]],
+        assets: vec![[0, 0]],
+        barriers: vec![],
+        cell_build_time_s: vec![2e11; 9],
+        p20_s: vec![Some(1e15); 9],
+        travel_s: 0.0,
+        egress_s: 0.0,
+        boundary_is_anchor: false,
+        safety_margin_fraction: 0.0,
+        instance_id: "huge".to_string(),
+        rows: 3,
+        cols: 3,
+    };
+    let sol_huge = try_solve_containment_cut(&huge).unwrap();
+    assert!(sol_huge.feasible);
+    assert!((sol_huge.total_cost_s - 8e11).abs() < 1e2);
+}

@@ -14,11 +14,80 @@
 pub mod state_model;
 
 use serde::{Deserialize, Serialize};
-use std::collections::{BinaryHeap, VecDeque};
+use std::collections::{BinaryHeap, HashSet, VecDeque};
 use std::cmp::Ordering;
 
-pub const INF_COST: f64 = 1e12;
 pub const FEAS_EPS: f64 = 1e-6;
+pub const FLOW_EPS: f64 = 1e-12;
+
+fn validate_instance(inst: &CutInstance) -> Result<(), String> {
+    let n = inst
+        .rows
+        .checked_mul(inst.cols)
+        .ok_or_else(|| "grid dimensions overflow usize".to_string())?;
+    if inst.cell_build_time_s.len() != n {
+        return Err(format!(
+            "cell_build_time_s length {} != rows*cols ({})",
+            inst.cell_build_time_s.len(),
+            n
+        ));
+    }
+    if inst.p20_s.len() != n {
+        return Err(format!(
+            "p20_s length {} != rows*cols ({})",
+            inst.p20_s.len(),
+            n
+        ));
+    }
+    for (i, &c) in inst.cell_build_time_s.iter().enumerate() {
+        if !c.is_finite() || c < 0.0 {
+            return Err(format!("cell_build_time_s[{i}] must be finite and >= 0, got {c}"));
+        }
+    }
+    for (i, p) in inst.p20_s.iter().enumerate() {
+        if let Some(v) = p {
+            if !v.is_finite() || *v < 0.0 {
+                return Err(format!("p20_s[{i}] must be finite and >= 0 (or null), got {v}"));
+            }
+        }
+    }
+    if !inst.travel_s.is_finite() || inst.travel_s < 0.0 {
+        return Err(format!("travel_s must be finite and >= 0, got {}", inst.travel_s));
+    }
+    if !inst.egress_s.is_finite() || inst.egress_s < 0.0 {
+        return Err(format!("egress_s must be finite and >= 0, got {}", inst.egress_s));
+    }
+    if !inst.safety_margin_fraction.is_finite()
+        || inst.safety_margin_fraction < 0.0
+        || inst.safety_margin_fraction >= 1.0
+    {
+        return Err(format!(
+            "safety_margin_fraction must be in [0, 1), got {}",
+            inst.safety_margin_fraction
+        ));
+    }
+    for &[r, c] in &inst.fires {
+        if r >= inst.rows || c >= inst.cols {
+            return Err(format!("fire [{r}, {c}] out of bounds for {}x{}", inst.rows, inst.cols));
+        }
+    }
+    for &[r, c] in &inst.assets {
+        if r >= inst.rows || c >= inst.cols {
+            return Err(format!("asset [{r}, {c}] out of bounds for {}x{}", inst.rows, inst.cols));
+        }
+    }
+    for &[r, c] in &inst.barriers {
+        if r >= inst.rows || c >= inst.cols {
+            return Err(format!("barrier [{r}, {c}] out of bounds for {}x{}", inst.rows, inst.cols));
+        }
+    }
+    Ok(())
+}
+
+#[inline]
+fn clean_zero(v: f64) -> f64 {
+    if v == 0.0 { 0.0 } else { v }
+}
 
 #[derive(Debug, Clone, Deserialize, Serialize)]
 pub struct CutInstance {
@@ -109,9 +178,11 @@ fn effective_p20(inst: &CutInstance, idx: usize) -> f64 {
 pub fn build_dual_edges(inst: &CutInstance) -> Vec<DualEdge> {
     let rows = inst.rows;
     let cols = inst.cols;
+    let fire_set: HashSet<[usize; 2]> = inst.fires.iter().copied().collect();
     let mut is_barrier = vec![false; rows * cols];
     for &[r, c] in &inst.barriers {
-        if r < rows && c < cols {
+        if r < rows && c < cols && !fire_set.contains(&[r, c]) {
+            // Never allow a barrier flag on a fire cell to turn its perimeter into zero-cost anchors.
             is_barrier[cell_idx(r, c, cols)] = true;
         }
     }
@@ -199,7 +270,8 @@ fn edge_cost_and_p20(
     }
 }
 
-/// Dinic maximum flow over integer-scaled capacities for deterministic exact planar min-cut.
+/// Dinic maximum flow over f64 capacities with residual tolerance `FLOW_EPS`
+/// for deterministic planar min-cut.
 struct Dinic {
     adj: Vec<Vec<FlowEdge>>,
     level: Vec<i32>,
@@ -320,7 +392,7 @@ struct HeapNode {
 impl Eq for HeapNode {}
 impl Ord for HeapNode {
     fn cmp(&self, other: &Self) -> Ordering {
-        other.cost.partial_cmp(&self.cost).unwrap_or(Ordering::Equal)
+        other.cost.total_cmp(&self.cost)
             .then_with(|| other.node.cmp(&self.node))
     }
 }
@@ -410,18 +482,18 @@ fn p20_limit(p20_s: Option<f64>, safety_margin_fraction: f64) -> f64 {
 }
 
 fn edge_is_individually_feasible(e: &DualEdge, inst: &CutInstance) -> bool {
-    if e.is_anchor || e.cost_s <= 1e-12 {
+    if e.is_anchor || e.cost_s <= FLOW_EPS {
         return true;
     }
     let lim = p20_limit(e.p20_s, inst.safety_margin_fraction);
-    inst.travel_s + e.cost_s + inst.egress_s + FEAS_EPS < lim
+    inst.travel_s + e.cost_s + inst.egress_s + FEAS_EPS <= lim
 }
 
 fn solve_primal_mincut(
     inst: &CutInstance,
     edges: &[DualEdge],
     forbidden: &[bool],
-) -> (f64, Vec<bool>, Vec<usize>) {
+) -> (f64, Vec<bool>, Vec<usize>, f64) {
     let rows = inst.rows;
     let cols = inst.cols;
     let n_cells = rows * cols;
@@ -430,23 +502,28 @@ fn solve_primal_mincut(
     let ext = n_cells + 2; // Exterior face node
     let mut dinic = Dinic::new(n_cells + 3);
 
-    let fire_node = |r: usize, c: usize| cell_idx(r, c, cols);
+    // Compute a dynamic big capacity strictly larger than any finite cut sum.
+    let finite_sum: f64 = edges.iter().map(|e| e.cost_s.max(0.0)).sum();
+    let inf_cap = (finite_sum * 4.0 + 1.0).max(1e12);
+
+    let mut seen_fires: HashSet<[usize; 2]> = HashSet::new();
     for &[r, c] in &inst.fires {
-        if r < rows && c < cols {
-            dinic.add_edge(src, fire_node(r, c), INF_COST);
+        if r < rows && c < cols && seen_fires.insert([r, c]) {
+            dinic.add_edge(src, cell_idx(r, c, cols), inf_cap);
         }
     }
+    let mut seen_assets: HashSet<[usize; 2]> = HashSet::new();
     for &[r, c] in &inst.assets {
-        if r < rows && c < cols {
-            dinic.add_edge(fire_node(r, c), snk, INF_COST);
+        if r < rows && c < cols && seen_assets.insert([r, c]) {
+            dinic.add_edge(cell_idx(r, c, cols), snk, inf_cap);
         }
     }
-    // Exterior dummy is always outside when assets exist or boundary anchors exist
-    dinic.add_edge(ext, snk, INF_COST);
+    // Exterior dummy is always outside
+    dinic.add_edge(ext, snk, inf_cap);
 
     for e in edges {
         let cap = if forbidden[e.edge_id] {
-            INF_COST
+            inf_cap
         } else {
             e.cost_s
         };
@@ -458,7 +535,7 @@ fn solve_primal_mincut(
             Some([r, c]) => cell_idx(r, c, cols),
             None => ext,
         };
-        if cap > 1e-12 {
+        if cap > FLOW_EPS {
             dinic.add_undirected(na, nb, cap);
         }
     }
@@ -479,21 +556,46 @@ fn solve_primal_mincut(
             cut_ids.push(e.edge_id);
         }
     }
-    (flow, reach, cut_ids)
+    (flow, reach, cut_ids, inf_cap)
 }
 
-/// Solve the containment-line cut problem with time feasibility and partial-line fallback.
-pub fn solve_containment_cut(inst: &CutInstance) -> CutSolution {
+/// Validate and solve the containment-line cut problem.
+pub fn try_solve_containment_cut(inst: &CutInstance) -> Result<CutSolution, String> {
+    validate_instance(inst)?;
+
     let edges = build_dual_edges(inst);
     let rows = inst.rows;
     let cols = inst.cols;
+
+    let fire_set: HashSet<[usize; 2]> = inst.fires.iter().copied().collect();
+    let asset_set: HashSet<[usize; 2]> = inst.assets.iter().copied().collect();
+    if fire_set.intersection(&asset_set).next().is_some() {
+        return Ok(CutSolution {
+            instance_id: inst.instance_id.clone(),
+            feasible: false,
+            is_partial: true,
+            method: "infeasible_fire_on_asset".to_string(),
+            total_cost_s: 0.0,
+            total_time_with_travel_egress_s: clean_zero(inst.travel_s + inst.egress_s),
+            min_active_p20_s: None,
+            cut_edges: Vec::new(),
+            feasible_edges: Vec::new(),
+            infeasible_edges: Vec::new(),
+            enclosed_cells: Vec::new(),
+            dual_cycle_cost_s: inst
+                .fires
+                .first()
+                .and_then(|&f| shortest_dual_cycle_around_cell(rows, cols, &edges, f)),
+            iterations: 0,
+        });
+    }
 
     let dual_cycle_cost_s = inst
         .fires
         .first()
         .and_then(|&f| shortest_dual_cycle_around_cell(rows, cols, &edges, f));
 
-    // Step 1: forbid edges that are individually infeasible under travel + cost + egress < p20
+    // Step 1: forbid edges that are individually infeasible under travel + cost + egress <= lim
     let mut forbidden = vec![false; edges.len()];
     for e in &edges {
         if !edge_is_individually_feasible(e, inst) {
@@ -501,27 +603,26 @@ pub fn solve_containment_cut(inst: &CutInstance) -> CutSolution {
         }
     }
 
-    // Iterative pruning: if full cut completion exceeds min active p20, forbid the tightest
-    // offending non-anchor edge and re-solve up to a bounded number of iterations.
-    let max_iters = edges.len().min(64) + 1;
-    let mut best_fallback: Option<(f64, Vec<bool>, Vec<usize>)> = None;
+    // Iterative pruning: each iteration permanently forbids at least one new edge,
+    // so full exploration completes in at most |E| + 1 iterations (no arbitrary 64 cap).
+    let max_iters = edges.len() + 1;
     let mut iterations = 0usize;
 
     for _ in 0..max_iters {
         iterations += 1;
-        let (flow, reach, cut_ids) = solve_primal_mincut(inst, &edges, &forbidden);
-        if flow >= INF_COST * 0.5 {
+        let (flow, reach, cut_ids, inf_cap) = solve_primal_mincut(inst, &edges, &forbidden);
+        if flow >= inf_cap * 0.5 {
             break;
         }
         let cut_edges: Vec<DualEdge> = cut_ids.iter().map(|&id| edges[id].clone()).collect();
-        let total_cost_s: f64 = cut_edges.iter().map(|e| e.cost_s).sum();
-        let total_time = inst.travel_s + total_cost_s + inst.egress_s;
+        let total_cost_s = clean_zero(cut_edges.iter().map(|e| e.cost_s).sum());
+        let total_time = clean_zero(inst.travel_s + total_cost_s + inst.egress_s);
 
         // Check global completion feasibility against every non-anchor edge in the cut
         let mut worst_violation: Option<(f64, usize)> = None;
         let mut min_p20: Option<f64> = None;
         for e in &cut_edges {
-            if e.is_anchor || e.cost_s <= 1e-12 {
+            if e.is_anchor || e.cost_s <= FLOW_EPS {
                 continue;
             }
             let lim = p20_limit(e.p20_s, inst.safety_margin_fraction);
@@ -543,7 +644,7 @@ pub fn solve_containment_cut(inst: &CutInstance) -> CutSolution {
 
         if worst_violation.is_none() {
             let enclosed = collect_enclosed(&reach, rows, cols);
-            return CutSolution {
+            return Ok(CutSolution {
                 instance_id: inst.instance_id.clone(),
                 feasible: true,
                 is_partial: false,
@@ -557,52 +658,71 @@ pub fn solve_containment_cut(inst: &CutInstance) -> CutSolution {
                 enclosed_cells: enclosed,
                 dual_cycle_cost_s,
                 iterations,
-            };
+            });
         }
 
-        best_fallback = Some((total_cost_s, reach, cut_ids));
         if let Some((_, bad_id)) = worst_violation {
+            if forbidden[bad_id] {
+                break;
+            }
             forbidden[bad_id] = true;
         } else {
             break;
         }
     }
 
-    // Infeasible fallback: compute unconstrained min-cut (only respect assets/fires)
-    // and partition into feasible_edges vs infeasible_edges, explicitly flagged partial.
-    let (total_cost_s, reach, cut_ids) = match best_fallback {
-        Some(res) => res,
-        None => {
-            let none_forbidden = vec![false; edges.len()];
-            let (f, r, c) = solve_primal_mincut(inst, &edges, &none_forbidden);
-            let _ = f;
-            let tc: f64 = c.iter().map(|&id| edges[id].cost_s).sum();
-            (tc, r, c)
-        }
-    };
+    // Infeasible fallback: always compute the unconstrained min-cut (cheapest separating cut)
+    // and partition into a *jointly* time-feasible prefix vs infeasible remainder.
+    let none_forbidden = vec![false; edges.len()];
+    let (_, reach, cut_ids, _) = solve_primal_mincut(inst, &edges, &none_forbidden);
     let cut_edges: Vec<DualEdge> = cut_ids.iter().map(|&id| edges[id].clone()).collect();
-    let total_time = inst.travel_s + total_cost_s + inst.egress_s;
+    let total_cost_s = clean_zero(cut_edges.iter().map(|e| e.cost_s).sum());
+    let total_time = clean_zero(inst.travel_s + total_cost_s + inst.egress_s);
 
+    // Order non-anchor edges by earliest p20 deadline (then lowest cost) and accept only edges
+    // that remain jointly feasible with every already-accepted edge.
     let mut feasible_edges = Vec::new();
     let mut infeasible_edges = Vec::new();
     let mut min_p20: Option<f64> = None;
+    let mut anchor_edges = Vec::new();
+    let mut active_edges = Vec::new();
     for e in &cut_edges {
-        if !e.is_anchor && e.cost_s > 1e-12 {
+        if e.is_anchor || e.cost_s <= FLOW_EPS {
+            anchor_edges.push(e.clone());
+        } else {
             if let Some(p) = e.p20_s {
                 min_p20 = Some(match min_p20 {
                     Some(m) => m.min(p),
                     None => p,
                 });
             }
-        }
-        if edge_is_individually_feasible(e, inst) {
-            feasible_edges.push(e.clone());
-        } else {
-            infeasible_edges.push(e.clone());
+            active_edges.push(e.clone());
         }
     }
+    active_edges.sort_by(|a, b| {
+        let la = p20_limit(a.p20_s, inst.safety_margin_fraction);
+        let lb = p20_limit(b.p20_s, inst.safety_margin_fraction);
+        la.total_cmp(&lb)
+            .then_with(|| a.cost_s.total_cmp(&b.cost_s))
+            .then_with(|| a.edge_id.cmp(&b.edge_id))
+    });
+    let mut accepted_cost = 0.0;
+    let mut tightest_accepted_lim = f64::INFINITY;
+    for e in active_edges {
+        let lim = p20_limit(e.p20_s, inst.safety_margin_fraction);
+        let next_cost = accepted_cost + e.cost_s;
+        let next_lim = tightest_accepted_lim.min(lim);
+        if inst.travel_s + next_cost + inst.egress_s + FEAS_EPS <= next_lim {
+            accepted_cost = next_cost;
+            tightest_accepted_lim = next_lim;
+            feasible_edges.push(e);
+        } else {
+            infeasible_edges.push(e);
+        }
+    }
+    feasible_edges.extend(anchor_edges);
 
-    CutSolution {
+    Ok(CutSolution {
         instance_id: inst.instance_id.clone(),
         feasible: false,
         is_partial: true,
@@ -616,6 +736,29 @@ pub fn solve_containment_cut(inst: &CutInstance) -> CutSolution {
         enclosed_cells: collect_enclosed(&reach, rows, cols),
         dual_cycle_cost_s,
         iterations,
+    })
+}
+
+/// Solve the containment-line cut problem with time feasibility and partial-line fallback.
+/// Returns a safe non-panicking invalid-input solution if validation fails.
+pub fn solve_containment_cut(inst: &CutInstance) -> CutSolution {
+    match try_solve_containment_cut(inst) {
+        Ok(sol) => sol,
+        Err(msg) => CutSolution {
+            instance_id: inst.instance_id.clone(),
+            feasible: false,
+            is_partial: false,
+            method: format!("invalid_input: {msg}"),
+            total_cost_s: 0.0,
+            total_time_with_travel_egress_s: 0.0,
+            min_active_p20_s: None,
+            cut_edges: Vec::new(),
+            feasible_edges: Vec::new(),
+            infeasible_edges: Vec::new(),
+            enclosed_cells: Vec::new(),
+            dual_cycle_cost_s: None,
+            iterations: 0,
+        },
     }
 }
 

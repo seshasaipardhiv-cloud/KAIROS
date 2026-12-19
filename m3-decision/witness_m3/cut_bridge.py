@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import math
 import subprocess
 from pathlib import Path
 from typing import Any
@@ -28,6 +29,17 @@ def build_cut_instance(
 ) -> dict[str, Any]:
     """Build a JSON-serializable CutInstance from grid state and ArrivalFields."""
     h, w = state.shape
+    if arrival.p20.shape != (h, w):
+        raise ValueError(f"arrival.p20 shape {arrival.p20.shape} != state shape {(h, w)}")
+    if not (math.isfinite(cell_build_time_s) and cell_build_time_s >= 0.0):
+        raise ValueError(f"cell_build_time_s must be finite >= 0, got {cell_build_time_s}")
+    if not (math.isfinite(travel_s) and travel_s >= 0.0):
+        raise ValueError(f"travel_s must be finite >= 0, got {travel_s}")
+    if not (math.isfinite(egress_s) and egress_s >= 0.0):
+        raise ValueError(f"egress_s must be finite >= 0, got {egress_s}")
+    if not (math.isfinite(safety_margin_fraction) and 0.0 <= safety_margin_fraction < 1.0):
+        raise ValueError(f"safety_margin_fraction must be in [0, 1), got {safety_margin_fraction}")
+
     fires = [list(map(int, p)) for p in np.argwhere(state == CellState.BURNING)]
     barriers = [list(map(int, p)) for p in np.argwhere(state == CellState.BARRIER)]
     asset_cells = [[int(a["cell"][0]), int(a["cell"][1])] for a in assets]
@@ -35,9 +47,16 @@ def build_cut_instance(
     burning_set = {tuple(f) for f in fires}
     asset_cells = [a for a in asset_cells if tuple(a) not in burning_set]
 
-    p20_flat: list[float | None] = [
-        float(v) if np.isfinite(v) else None for v in arrival.p20.reshape(-1)
-    ]
+    # Fail closed on NaN (treat as 0.0 immediate arrival) and keep +inf as None (never arrives)
+    p20_flat: list[float | None] = []
+    for v in arrival.p20.reshape(-1):
+        fv = float(v)
+        if math.isnan(fv) or (math.isinf(fv) and fv < 0.0):
+            p20_flat.append(0.0)
+        elif math.isinf(fv):
+            p20_flat.append(None)
+        else:
+            p20_flat.append(max(0.0, fv))
     return {
         "instance_id": instance_id,
         "rows": int(h),
@@ -54,7 +73,12 @@ def build_cut_instance(
     }
 
 
-def solve_cut_with_rust(instance: dict[str, Any], *, binary: Path | None = None) -> dict[str, Any]:
+def solve_cut_with_rust(
+    instance: dict[str, Any],
+    *,
+    binary: Path | None = None,
+    timeout_s: float = 30.0,
+) -> dict[str, Any]:
     """Invoke the compiled offline `witness-cut` binary via stdin/stdout JSON."""
     bin_path = binary if binary is not None else RUST_BIN
     if not bin_path.is_file():
@@ -66,8 +90,10 @@ def solve_cut_with_rust(instance: dict[str, Any], *, binary: Path | None = None)
         input=json.dumps(instance),
         text=True,
         capture_output=True,
-        check=True,
+        timeout=timeout_s,
     )
+    if proc.returncode != 0:
+        raise RuntimeError(f"witness-cut failed (rc={proc.returncode}): {proc.stderr.strip()}")
     return json.loads(proc.stdout)
 
 
@@ -81,9 +107,11 @@ def extract_line_target_cells(solution: dict[str, Any], state: np.ndarray) -> li
     for e in edges:
         if e.get("is_anchor"):
             continue
+        pa = e.get("primal_a")
+        pb = e.get("primal_b")
+        picked = False
         # Prefer building line on the outside unburned cell
-        for key in ("primal_b", "primal_a"):
-            rc = e.get(key)
+        for rc in (pb, pa):
             if rc is None:
                 continue
             r, c = int(rc[0]), int(rc[1])
@@ -94,5 +122,14 @@ def extract_line_target_cells(solution: dict[str, Any], state: np.ndarray) -> li
             if state[r, c] == CellState.UNBURNED:
                 seen.add((r, c))
                 targets.append((r, c))
+                picked = True
                 break
+        # Non-anchor exterior boundary edge: keep the in-bounds unburned cell instead of silently dropping
+        if not picked and (pa is None or pb is None):
+            rc = pa if pb is None else pb
+            if rc is not None:
+                r, c = int(rc[0]), int(rc[1])
+                if 0 <= r < h and 0 <= c < w and (r, c) not in seen and state[r, c] == CellState.UNBURNED:
+                    seen.add((r, c))
+                    targets.append((r, c))
     return targets

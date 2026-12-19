@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from collections import deque
 from dataclasses import dataclass
+import math
 
 import numpy as np
 
@@ -98,10 +99,14 @@ def evaluate_replan_triggers(
         reasons.append("new_ignition")
         critical = True
 
+    if not math.isfinite(wind_dir_deg) or not math.isfinite(wind_speed_mps) or not math.isfinite(obs_residual):
+        # Non-finite sensor/weather inputs fail safe by forcing an immediate replan
+        return True, ["non_finite_input"]
+
     if circular_angle_diff_deg(wind_dir_deg, snapshot.wind_dir_deg) > th.wind_shift_deg:
         reasons.append("wind_shift_gt_30deg")
 
-    ref_ws = max(abs(snapshot.wind_speed_mps), 1e-6)
+    ref_ws = max(abs(snapshot.wind_speed_mps), 0.5)
     if abs(wind_speed_mps - snapshot.wind_speed_mps) / ref_ws > th.wind_speed_change_frac:
         reasons.append("wind_speed_change_gt_30pct")
 

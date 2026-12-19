@@ -16,8 +16,8 @@ const N_INSTANCES = 2000
 const MASTER_SEED = 20261219
 
 function make_random_instance(rng::AbstractRNG, idx::Int)
-    # Small grids covering 3x3, 4x4, 5x5 (never hardcoded to 64/100/10)
-    dims = ((3, 3), (4, 4), (4, 5), (5, 5))
+    # Include both small grids and >=6x6 grids (so |E| > 64 is explicitly stress-tested)
+    dims = ((3, 3), (4, 4), (4, 5), (5, 5), (7, 7), (8, 8))
     rows, cols = dims[rand(rng, 1:length(dims))]
     n = rows * cols
 
@@ -82,9 +82,16 @@ end
 function verify_cut_solution(inst, edges, cut_edge_ids::Vector{Int}, reported_cost::Float64)::Tuple{Bool,String}
     rows = Int(inst["rows"])
     cols = Int(inst["cols"])
+    valid_ids = Set(e.edge_id for e in edges)
     cut_set = Set(cut_edge_ids)
+    if length(cut_set) != length(cut_edge_ids)
+        return false, "duplicate_edge_ids"
+    end
+    if !all(id -> id in valid_ids, cut_edge_ids)
+        return false, "unknown_edge_id"
+    end
     # 1. Recompute cost independently from dual edge definitions
-    recomputed = sum(e.cost_s for e in edges if e.edge_id in cut_set; init=0.0)
+    recomputed = sum((e.cost_s for e in edges if e.edge_id in cut_set); init=0.0)
     if abs(recomputed - reported_cost) > 1e-4
         return false, "cost_mismatch: recomputed=$(recomputed) vs reported=$(reported_cost)"
     end
@@ -202,7 +209,11 @@ function main()
                 both_feasible += 1
                 rc = Float64(r["total_cost_s"])
                 oc = Float64(o["total_cost_s"])
-                ag = max(0.0, rc - oc)
+                raw_ag = rc - oc
+                if raw_ag < -1e-4
+                    push!(rust_invalid, "$(inst["instance_id"]): rust_cost_below_oracle raw_ag=$(raw_ag)")
+                end
+                ag = abs(raw_ag)
                 rg = oc > 1e-9 ? ag / oc : ag
                 push!(abs_gaps, ag)
                 push!(rel_gaps, rg)
@@ -377,6 +388,9 @@ function main()
     end
 
     println("ORACLE_GAP_DONE n=$(N_INSTANCES) both_feas=$(both_feasible) both_infeas=$(both_infeasible) flagged=$(length(flagged)) rust_missed=$(length(rust_missed_feasible)) oracle_missed=$(length(oracle_missed_feasible)) rust_inv=$(length(rust_invalid)) oracle_inv=$(length(oracle_invalid)) med_rel=$(med_rel) p95_rel=$(p95_rel) max_rel=$(max_rel)")
+    if !isempty(rust_invalid) || !isempty(oracle_invalid)
+        error("Oracle gap verifier reported invalid solutions: rust=$(length(rust_invalid)), oracle=$(length(oracle_invalid))")
+    end
 end
 
 main()

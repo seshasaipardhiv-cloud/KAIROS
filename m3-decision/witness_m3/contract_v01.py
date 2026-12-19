@@ -59,9 +59,28 @@ INTERNAL_ACTION_TO_KIND: dict[str, str] = {
 }
 
 
+def _is_strict_int(val: Any) -> bool:
+    return isinstance(val, (int, np.integer)) and not isinstance(val, bool)
+
+
+def _is_hex_sha256(val: Any) -> bool:
+    return (
+        isinstance(val, str)
+        and len(val) == 64
+        and all(ch in "0123456789abcdef" for ch in val)
+    )
+
+
+def _wrap_deg(deg: float) -> float:
+    val = float(deg) % 360.0
+    if val >= 360.0 or val == 0.0:
+        return 0.0
+    return val
+
+
 def wind_from_to_deg(wind_from_deg: float) -> float:
     """§1: Convert meteorological wind-FROM degrees to wind_to_deg = (from + 180) mod 360."""
-    return float((float(wind_from_deg) + 180.0) % 360.0)
+    return _wrap_deg(float(wind_from_deg) + 180.0)
 
 
 def compute_run_hash(state_t: np.ndarray, arrival_min: np.ndarray) -> str:
@@ -74,12 +93,32 @@ def compute_run_hash(state_t: np.ndarray, arrival_min: np.ndarray) -> str:
     return h.hexdigest()
 
 
-def _map_internal_cell_state_to_contract(state: np.ndarray) -> np.ndarray:
+def _map_internal_cell_state_to_contract(
+    state: np.ndarray,
+    non_burnable_mask: np.ndarray | None = None,
+) -> np.ndarray:
+    """Map internal CellState (0..3) to CONTRACT_v0.1 §5 codes (0..4).
+
+    Initial terrain barriers (`non_burnable_mask == True`) map to 4 (`non-burnable`),
+    whereas dynamically built containment lines map to 3 (`contained`).
+    """
     out = np.zeros(state.shape, dtype=np.int8)
     out[state == CellState.UNBURNED] = CONTRACT_STATE_UNBURNED
     out[state == CellState.BURNING] = CONTRACT_STATE_BURNING
     out[state == CellState.BURNED] = CONTRACT_STATE_BURNED
-    out[state == CellState.BARRIER] = CONTRACT_STATE_CONTAINED
+    if non_burnable_mask is None and state.ndim == 3 and state.shape[0] > 0:
+        # Infer static non-burnable barriers from tick 0
+        non_burnable_mask = state[0] == CellState.BARRIER
+    if non_burnable_mask is not None:
+        nb = np.asarray(non_burnable_mask, dtype=bool)
+        if state.ndim == 3:
+            out[(state == CellState.BARRIER) & ~nb[None, :, :]] = CONTRACT_STATE_CONTAINED
+            out[(state == CellState.BARRIER) & nb[None, :, :]] = CONTRACT_STATE_NON_BURNABLE
+        else:
+            out[(state == CellState.BARRIER) & ~nb] = CONTRACT_STATE_CONTAINED
+            out[(state == CellState.BARRIER) & nb] = CONTRACT_STATE_NON_BURNABLE
+    else:
+        out[state == CellState.BARRIER] = CONTRACT_STATE_CONTAINED
     return np.ascontiguousarray(out, dtype=np.int8)
 
 
@@ -115,12 +154,20 @@ def build_contract_landscape(
     trust = np.ascontiguousarray(np.ones(shape, dtype=np.float32))
 
     for r, c in cfg.get("roads", []):
-        road_mask[int(r), int(c)] = 1
+        ri, ci = int(r), int(c)
+        if not (0 <= ri < rows and 0 <= ci < cols):
+            raise ValueError(f"road cell {(ri, ci)} out of bounds for {(rows, cols)}")
+        road_mask[ri, ci] = 1
     for r, c in cfg.get("barriers", []):
-        water_mask[int(r), int(c)] = 1
-        fuel_load[int(r), int(c)] = 0.0
+        ri, ci = int(r), int(c)
+        if not (0 <= ri < rows and 0 <= ci < cols):
+            raise ValueError(f"barrier cell {(ri, ci)} out of bounds for {(rows, cols)}")
+        water_mask[ri, ci] = 1
+        fuel_load[ri, ci] = 0.0
     for asset in cfg.get("assets", []):
         ar, ac = int(asset["cell"][0]), int(asset["cell"][1])
+        if not (0 <= ar < rows and 0 <= ac < cols):
+            raise ValueError(f"asset cell {(ar, ac)} out of bounds for {(rows, cols)}")
         asset_value[ar, ac] += float(asset["value"])
 
     arrays = {
@@ -159,7 +206,7 @@ def build_contract_weather(cfg: dict[str, Any]) -> dict[str, np.ndarray]:
 
     t_min = np.ascontiguousarray(np.arange(t_len, dtype=np.float64) * dt_min)
     ws = float(cfg["weather"]["wind_speed_mps"])
-    wd = float(cfg["weather"]["wind_dir_deg"])
+    wd = _wrap_deg(float(cfg["weather"]["wind_dir_deg"]))
     wind_speed_ms = np.full((t_len,), ws, dtype=np.float32)
     wind_to_deg = np.full((t_len,), wd, dtype=np.float32)
     temp_c = np.full((t_len,), 28.0, dtype=np.float32)     # [ASSUMPTION]
@@ -171,7 +218,7 @@ def build_contract_weather(cfg: dict[str, Any]) -> dict[str, np.ndarray]:
         step = int(ev["step"])
         if 0 <= step < t_len:
             wind_speed_ms[step:] = float(ev["wind_speed_mps"])
-            wind_to_deg[step:] = float(ev["wind_dir_deg"]) % 360.0
+            wind_to_deg[step:] = _wrap_deg(float(ev["wind_dir_deg"]))
 
     weather = {
         "t_min": t_min,
@@ -240,9 +287,15 @@ def build_contract_scenario(
     return scenario
 
 
-def convert_actions_to_contract(actions_log: dict[str, Any]) -> list[list[dict[str, Any]]]:
+def convert_actions_to_contract(
+    actions_log: dict[str, Any],
+    *,
+    unit_order: list[str] | None = None,
+) -> list[list[dict[str, Any]]]:
     """Convert internal episode actions_log to §6 per-tick JSON lists."""
-    unit_ids: dict[str, int] = {}
+    unit_ids: dict[str, int] = (
+        {str(uid): idx for idx, uid in enumerate(unit_order)} if unit_order is not None else {}
+    )
     ticks: list[list[dict[str, Any]]] = []
     for step in actions_log["steps"]:
         tick_list: list[dict[str, Any]] = []
@@ -251,13 +304,21 @@ def convert_actions_to_contract(actions_log: dict[str, Any]) -> list[list[dict[s
             if uid_str not in unit_ids:
                 unit_ids[uid_str] = len(unit_ids)
             kind = INTERNAL_ACTION_TO_KIND.get(str(act["action"]), "hold")
-            target = act.get("target_cell") or act.get("to_cell")
+            target = act.get("target_cell")
+            if target is None:
+                target = act.get("to_cell")
             if kind == "move":
                 cells = [[int(act["to_cell"][0]), int(act["to_cell"][1])]]
                 amount = 0.0
-            elif kind in ("build_line", "direct_attack", "observe") and target is not None:
+            elif kind == "build_line" and target is not None:
                 cells = [[int(target[0]), int(target[1])]]
-                amount = 1.0 if kind == "build_line" else float(act.get("suppression_effect", 1.0))
+                amount = 1.0
+            elif kind == "direct_attack" and target is not None:
+                cells = [[int(target[0]), int(target[1])]]
+                amount = float(act.get("suppression_effect", 1.0))
+            elif kind == "observe" and target is not None:
+                cells = [[int(target[0]), int(target[1])]]
+                amount = 0.0
             else:
                 cells = [[int(act["to_cell"][0]), int(act["to_cell"][1])]]
                 amount = 0.0
@@ -288,7 +349,7 @@ def export_contract_trace(
     dt_s = float(episode.metrics["grid"]["dt_s"])
     unit_index = {u.unit_id: i for i, u in enumerate(episode.units)}
 
-    # Populate tick 0 from initial action from_cell if available, else final unit cell
+    # Populate tick 0 from initial action from_cell if available, else episode unit state
     if episode.actions_log["steps"]:
         for act in episode.actions_log["steps"][0]["actions"]:
             ui = unit_index[act["unit_id"]]
@@ -297,6 +358,13 @@ def export_contract_trace(
             units_arr[0, ui, 2] = 0.0
             units_arr[0, ui, 3] = float(episode.units[ui].spec.capacity)
             units_arr[0, ui, 4] = 0.0
+    else:
+        for ui, u in enumerate(episode.units):
+            units_arr[0, ui, 0] = float(u.cell[0])
+            units_arr[0, ui, 1] = float(u.cell[1])
+            units_arr[0, ui, 2] = UNIT_STATE_TO_ID.get(u.state.value, 0.0)
+            units_arr[0, ui, 3] = float(u.capacity)
+            units_arr[0, ui, 4] = float(u.cooldown_remaining)
 
     for step in episode.actions_log["steps"]:
         t_idx = int(step["step"]) + 1
@@ -399,7 +467,19 @@ def apply_observation_mask(
     """§9 Observation operator preserving rule: unobserved cell is NEVER a no-fire label."""
     if fine_active_mask.shape != obs_mask.shape:
         raise ValueError("fine_active_mask and obs_mask shapes must match")
-    mask_u8 = np.ascontiguousarray(obs_mask.astype(bool).astype(np.uint8))
+    obs_arr = np.asarray(obs_mask)
+    if obs_arr.dtype == np.bool_:
+        mask_bool = obs_arr
+    elif np.issubdtype(obs_arr.dtype, np.integer):
+        if np.any((obs_arr != 0) & (obs_arr != 1)):
+            raise ValueError("Integer obs_mask must contain only {0, 1}")
+        mask_bool = obs_arr == 1
+    else:
+        raise ValueError(
+            f"obs_mask must be bool or binary integer {{0, 1}}, got dtype {obs_arr.dtype} "
+            "(float/NaN masks are rejected to guarantee unobserved cells are never labeled no-fire)"
+        )
+    mask_u8 = np.ascontiguousarray(mask_bool.astype(np.uint8))
     values = np.full(fine_active_mask.shape, np.nan, dtype=np.float32)
     values[mask_u8 == 1] = fine_active_mask[mask_u8 == 1].astype(np.float32)
     quality = np.zeros(fine_active_mask.shape, dtype=np.float32)
@@ -459,14 +539,27 @@ def validate_contract_landscape(
         arr = arrays[k]
         if arr.dtype != dt:
             raise ValueError(f"Landscape[{k}] dtype {arr.dtype} != {dt}")
+        if arr.ndim != 2:
+            raise ValueError(f"Landscape[{k}] must be 2D, got {arr.ndim}D")
         if not arr.flags["C_CONTIGUOUS"]:
             raise ValueError(f"Landscape[{k}] must be C-contiguous")
         if shape is None:
             shape = arr.shape
         elif arr.shape != shape:
             raise ValueError(f"Landscape[{k}] shape {arr.shape} != {shape}")
+        if np.issubdtype(dt, np.floating) and not np.all(np.isfinite(arr)):
+            raise ValueError(f"Landscape[{k}] must be finite (no NaN/inf)")
+        if k in ("canopy_cover", "trust") and (np.any(arr < 0.0) or np.any(arr > 1.0)):
+            raise ValueError(f"Landscape[{k}] must lie in [0, 1]")
+        if k in ("fuel_load_kgm2", "m_dead", "asset_value") and np.any(arr < 0.0):
+            raise ValueError(f"Landscape[{k}] must be non-negative")
+        if k in ("road_mask", "water_mask", "valid_mask") and np.any((arr != 0) & (arr != 1)):
+            raise ValueError(f"Landscape[{k}] must contain only {{0, 1}}")
         if k not in meta or meta[k].get("tag") not in VALID_TAGS:
             raise ValueError(f"landscape_meta[{k}] missing valid tag")
+        for mk in ("source", "native_res_m", "timestamp", "quality"):
+            if mk not in meta[k]:
+                raise ValueError(f"landscape_meta[{k}] missing required key {mk!r}")
 
 
 def validate_contract_weather(weather: dict[str, np.ndarray]) -> None:
@@ -485,25 +578,54 @@ def validate_contract_weather(weather: dict[str, np.ndarray]) -> None:
         arr = weather[k]
         if arr.dtype != dt:
             raise ValueError(f"Weather[{k}] dtype {arr.dtype} != {dt}")
-        if arr.ndim != 1:
-            raise ValueError(f"Weather[{k}] must be 1D")
+        if arr.ndim != 1 or arr.shape[0] < 1:
+            raise ValueError(f"Weather[{k}] must be non-empty 1D")
+        if not arr.flags["C_CONTIGUOUS"]:
+            raise ValueError(f"Weather[{k}] must be C-contiguous")
+        if not np.all(np.isfinite(arr)):
+            raise ValueError(f"Weather[{k}] must be finite")
         if n is None:
             n = arr.shape[0]
         elif arr.shape[0] != n:
             raise ValueError(f"Weather[{k}] length {arr.shape[0]} != {n}")
+    if np.any(np.diff(weather["t_min"]) < 0.0):
+        raise ValueError("Weather[t_min] must be monotonically non-decreasing")
+    if np.any(weather["wind_speed_ms"] < 0.0):
+        raise ValueError("Weather[wind_speed_ms] must be >= 0")
+    if np.any(weather["precip_mm"] < 0.0):
+        raise ValueError("Weather[precip_mm] must be >= 0")
+    if np.any((weather["wind_to_deg"] < 0.0) | (weather["wind_to_deg"] >= 360.0)):
+        raise ValueError("Weather[wind_to_deg] must lie in [0, 360)")
 
 
 def validate_contract_scenario(scenario: dict[str, Any]) -> None:
     for k in ("id", "seed", "config", "ignitions", "landscape_path", "weather_path", "units"):
         if k not in scenario:
             raise ValueError(f"Scenario.json missing key {k!r}")
+    seed = scenario["seed"]
+    if not _is_strict_int(seed) or seed < 0 or seed >= (1 << 64):
+        raise ValueError(f"Scenario seed must be uint64 int, got {seed!r}")
     for sub in ("grid", "fire", "spotting", "noise", "objective"):
         if sub not in scenario["config"]:
             raise ValueError(f"Scenario.config missing {sub!r}")
+    grid = scenario["config"]["grid"]
+    rows, cols = grid.get("rows"), grid.get("cols")
+    if not _is_strict_int(rows) or not _is_strict_int(cols) or rows <= 0 or cols <= 0:
+        raise ValueError(f"Scenario grid rows/cols must be positive ints, got {(rows, cols)}")
+    if float(grid.get("cell_m", 0.0)) <= 0.0 or not math.isfinite(float(grid["cell_m"])):
+        raise ValueError("Scenario grid.cell_m must be finite and > 0")
+    if float(grid.get("dt_min", 0.0)) <= 0.0 or not math.isfinite(float(grid["dt_min"])):
+        raise ValueError("Scenario grid.dt_min must be finite and > 0")
     for ign in scenario["ignitions"]:
         for k in ("row", "col", "t_min"):
             if k not in ign:
                 raise ValueError(f"Scenario ignition missing {k!r}")
+        r, c = ign["row"], ign["col"]
+        if not _is_strict_int(r) or not _is_strict_int(c) or not (0 <= r < rows and 0 <= c < cols):
+            raise ValueError(f"Scenario ignition {(r, c)} out of bounds for {(rows, cols)}")
+        t_ign = float(ign["t_min"])
+        if isinstance(ign["t_min"], bool) or not math.isfinite(t_ign) or t_ign < 0.0:
+            raise ValueError(f"Scenario ignition t_min must be finite and >= 0, got {ign['t_min']!r}")
 
 
 def validate_contract_actions(actions: list[dict[str, Any]]) -> None:
@@ -511,28 +633,51 @@ def validate_contract_actions(actions: list[dict[str, Any]]) -> None:
         for k in ("unit_id", "kind", "cells", "amount"):
             if k not in act:
                 raise ValueError(f"Contract action missing {k!r}")
-        if not isinstance(act["unit_id"], int):
-            raise ValueError("unit_id must be int")
+        if not _is_strict_int(act["unit_id"]):
+            raise ValueError("unit_id must be int (not bool)")
         if act["kind"] not in CONTRACT_ACTION_KINDS:
             raise ValueError(f"Invalid contract action kind {act['kind']!r}")
         if not isinstance(act["cells"], list):
             raise ValueError("cells must be a list of [r, c]")
-        float(act["amount"])
+        for rc in act["cells"]:
+            if (
+                not isinstance(rc, (list, tuple))
+                or len(rc) != 2
+                or not _is_strict_int(rc[0])
+                or not _is_strict_int(rc[1])
+            ):
+                raise ValueError(f"Each cell in action.cells must be [int, int], got {rc!r}")
+        if isinstance(act["amount"], bool):
+            raise ValueError("amount must be numeric, not bool")
+        amt = float(act["amount"])
+        if not math.isfinite(amt):
+            raise ValueError(f"amount must be finite, got {act['amount']!r}")
 
 
 def validate_contract_trace(arrays: dict[str, np.ndarray], meta: dict[str, Any]) -> None:
+    for k in ("state_t", "arrival_min", "units"):
+        if k not in arrays:
+            raise ValueError(f"Trace.npz missing key {k!r}")
     st = arrays["state_t"]
     ar = arrays["arrival_min"]
     un = arrays["units"]
-    if st.dtype != np.int8 or st.ndim != 3:
-        raise ValueError("state_t must be 3D i8")
-    if ar.dtype != np.float32 or ar.shape != st.shape[1:]:
-        raise ValueError("arrival_min must be 2D f32 matching (rows, cols)")
-    if un.dtype != np.float32 or un.ndim != 3 or un.shape[0] != st.shape[0] or un.shape[2] != 5:
-        raise ValueError("units must be (T, U, 5) f32")
+    if st.dtype != np.int8 or st.ndim != 3 or not st.flags["C_CONTIGUOUS"]:
+        raise ValueError("state_t must be 3D C-contiguous i8")
+    if np.any((st < 0) | (st > 4)):
+        raise ValueError("state_t values must lie in {0, 1, 2, 3, 4}")
+    if ar.dtype != np.float32 or ar.shape != st.shape[1:] or not ar.flags["C_CONTIGUOUS"]:
+        raise ValueError("arrival_min must be 2D C-contiguous f32 matching (rows, cols)")
+    if np.any(np.isnan(ar)) or np.any(ar < 0.0):
+        raise ValueError("arrival_min must be >= 0 or +inf (no NaN/negatives)")
+    if un.dtype != np.float32 or un.ndim != 3 or un.shape[0] != st.shape[0] or un.shape[2] != 5 or not un.flags["C_CONTIGUOUS"]:
+        raise ValueError("units must be C-contiguous (T, U, 5) f32")
     for k in ("seed", "config_hash", "run_hash"):
         if k not in meta:
             raise ValueError(f"Trace meta.json missing {k!r}")
+    if not _is_strict_int(meta["seed"]) or meta["seed"] < 0 or meta["seed"] >= (1 << 64):
+        raise ValueError("Trace meta.seed must be uint64 int")
+    if not _is_hex_sha256(meta["run_hash"]):
+        raise ValueError("Trace meta.run_hash must be 64-char lowercase hex sha256")
     expected_hash = compute_run_hash(st, ar)
     if meta["run_hash"] != expected_hash:
         raise ValueError(f"Trace run_hash mismatch: {meta['run_hash']} != {expected_hash}")
@@ -547,15 +692,20 @@ def validate_contract_arrival_fields(arrays: dict[str, np.ndarray]) -> None:
         arr = arrays[k]
         if arr.dtype != np.float32 or arr.ndim != 2 or not arr.flags["C_CONTIGUOUS"]:
             raise ValueError(f"ArrivalFields[{k}] must be 2D C-contiguous f32")
+        if np.any(np.isnan(arr)):
+            raise ValueError(f"ArrivalFields[{k}] must not contain NaN")
         if shape is None:
             shape = arr.shape
         elif arr.shape != shape:
             raise ValueError(f"ArrivalFields[{k}] shape mismatch")
+    for k in ("p20_min", "p50_min", "p80_min"):
+        if np.any(arrays[k] < 0.0):
+            raise ValueError(f"ArrivalFields[{k}] must be >= 0 or +inf")
     if np.any(arrays["p20_min"] > arrays["p50_min"]) or np.any(arrays["p50_min"] > arrays["p80_min"]):
         raise ValueError("ArrivalFields quantile order violated: p20_min <= p50_min <= p80_min")
     bp = arrays["burn_prob"]
-    if np.any(bp < 0.0) or np.any(bp > 1.0):
-        raise ValueError("burn_prob must lie in [0, 1]")
+    if np.any(~np.isfinite(bp)) or np.any(bp < 0.0) or np.any(bp > 1.0):
+        raise ValueError("burn_prob must be finite and lie in [0, 1]")
 
 
 def validate_contract_metrics(payload: dict[str, Any]) -> None:
@@ -563,9 +713,20 @@ def validate_contract_metrics(payload: dict[str, Any]) -> None:
     for k in req:
         if k not in payload:
             raise ValueError(f"Metrics.json missing key {k!r}")
-    if payload["t_contain_min"] is not None and not math.isfinite(float(payload["t_contain_min"])):
-        raise ValueError("t_contain_min must be finite numeric or null")
-    if not isinstance(payload["line_cells"], int):
-        raise ValueError("line_cells must be int")
-    if not isinstance(payload["run_hash"], str) or len(payload["run_hash"]) != 64:
-        raise ValueError("run_hash must be 64-char sha256 hex digest")
+    for k in ("burned_ha", "water_units", "travel_km", "assets_lost", "J"):
+        v = payload[k]
+        if isinstance(v, bool):
+            raise ValueError(f"Metrics[{k}] must be numeric, not bool")
+        fv = float(v)
+        if not math.isfinite(fv):
+            raise ValueError(f"Metrics[{k}] must be finite, got {v!r}")
+        if k != "J" and fv < 0.0:
+            raise ValueError(f"Metrics[{k}] must be >= 0, got {v!r}")
+    tc = payload["t_contain_min"]
+    if tc is not None:
+        if isinstance(tc, bool) or not math.isfinite(float(tc)) or float(tc) < 0.0:
+            raise ValueError(f"t_contain_min must be finite non-negative numeric or null, got {tc!r}")
+    if not _is_strict_int(payload["line_cells"]) or payload["line_cells"] < 0:
+        raise ValueError("line_cells must be non-negative int (not bool)")
+    if not _is_hex_sha256(payload["run_hash"]):
+        raise ValueError("run_hash must be 64-char lowercase hex sha256 digest")

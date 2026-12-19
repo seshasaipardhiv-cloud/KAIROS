@@ -70,7 +70,7 @@ class Unit:
     spec: UnitSpec
     cell: tuple[int, int]
     state: UnitState = UnitState.IDLE
-    capacity: float = 0.0
+    capacity: float | None = None
     cooldown_remaining: int = 0
     refill_remaining: int = 0
     assigned_target: tuple[int, int] | None = None
@@ -78,11 +78,14 @@ class Unit:
     cells_suppressed: int = 0
     line_cells_built: int = 0
     observe_count: int = 0
+    withdraw_count: int = 0
     history: list[dict[str, Any]] = field(default_factory=list)
 
     def __post_init__(self) -> None:
-        if self.capacity == 0.0 and self.state == UnitState.IDLE and self.spec.capacity > 0:
+        if self.capacity is None:
             self.capacity = self.spec.capacity
+        else:
+            self.capacity = float(self.capacity)
 
     def check_invariants(self) -> None:
         if self.capacity < -1e-9:
@@ -124,29 +127,51 @@ class Unit:
         return None
 
     def start_refill(self, dt_s: float) -> dict[str, Any]:
-        self.state = UnitState.REFILLING
+        if self.state == UnitState.LOST:
+            raise ValueError(f"Unit {self.unit_id} is LOST and cannot refill")
+        if self.cooldown_remaining > 0:
+            raise ValueError(f"Unit {self.unit_id} is in cooldown and cannot refill")
+        if self.refill_remaining > 0:
+            raise ValueError(f"Unit {self.unit_id} is already refilling")
         self.refill_remaining = max(0, self.spec.refill_steps - 1)
         if self.refill_remaining == 0:
             self.capacity = self.spec.capacity
+            self.state = UnitState.IDLE
+        else:
+            self.state = UnitState.REFILLING
         self.assigned_target = None
         return self._record("REFILL", self.cell, self.cell, "start_refill", dt_s)
 
-    def move_to(self, next_cell: tuple[int, int], reason: str, dt_s: float) -> dict[str, Any]:
+    def move_to(
+        self,
+        next_cell: tuple[int, int],
+        reason: str,
+        dt_s: float,
+        *,
+        travel_steps: int | None = None,
+    ) -> dict[str, Any]:
+        if self.state == UnitState.LOST:
+            raise ValueError(f"Unit {self.unit_id} is LOST and cannot move")
         old = self.cell
-        dr = abs(next_cell[0] - old[0])
-        dc = abs(next_cell[1] - old[1])
-        self.travel_cells += dr + dc
+        if travel_steps is not None:
+            self.travel_cells += max(0, int(travel_steps))
+        else:
+            self.travel_cells += abs(next_cell[0] - old[0]) + abs(next_cell[1] - old[1])
         self.cell = next_cell
         self.state = UnitState.MOVING
         return self._record("MOVE", old, next_cell, reason, dt_s)
 
     def suppress(self, target_cell: tuple[int, int], reason: str, dt_s: float) -> dict[str, Any]:
+        if self.state == UnitState.LOST:
+            raise ValueError(f"Unit {self.unit_id} is LOST and cannot suppress")
         if not self.spec.can_suppress:
             raise ValueError(f"Unit {self.unit_id} ({self.spec.unit_type}) cannot suppress")
         if self.capacity < 1.0:
             raise ValueError(f"Unit {self.unit_id} lacks capacity to suppress ({self.capacity})")
         if self.cooldown_remaining > 0:
             raise ValueError(f"Unit {self.unit_id} is in cooldown")
+        if self.refill_remaining > 0 or self.state == UnitState.REFILLING:
+            raise ValueError(f"Unit {self.unit_id} is refilling")
         self.capacity = max(0.0, self.capacity - 1.0)
         self.cells_suppressed += 1
         self.state = UnitState.SUPPRESSING
@@ -156,12 +181,16 @@ class Unit:
         return act
 
     def build_line(self, target_cell: tuple[int, int], reason: str, dt_s: float) -> dict[str, Any]:
+        if self.state == UnitState.LOST:
+            raise ValueError(f"Unit {self.unit_id} is LOST and cannot build line")
         if not self.spec.can_build_line:
             raise ValueError(f"Unit {self.unit_id} ({self.spec.unit_type}) cannot build line")
         if self.capacity < 1.0:
             raise ValueError(f"Unit {self.unit_id} lacks capacity to build line ({self.capacity})")
         if self.cooldown_remaining > 0:
             raise ValueError(f"Unit {self.unit_id} is in cooldown")
+        if self.refill_remaining > 0 or self.state == UnitState.REFILLING:
+            raise ValueError(f"Unit {self.unit_id} is refilling")
         self.capacity = max(0.0, self.capacity - 1.0)
         self.line_cells_built += 1
         self.state = UnitState.SUPPRESSING
@@ -169,8 +198,14 @@ class Unit:
         return self._record("BUILD_LINE", self.cell, target_cell, reason, dt_s)
 
     def observe(self, target_cell: tuple[int, int], reason: str, dt_s: float) -> dict[str, Any]:
+        if self.state == UnitState.LOST:
+            raise ValueError(f"Unit {self.unit_id} is LOST and cannot observe")
         if not self.spec.can_observe:
             raise ValueError(f"Unit {self.unit_id} ({self.spec.unit_type}) cannot observe")
+        if self.cooldown_remaining > 0:
+            raise ValueError(f"Unit {self.unit_id} is in cooldown and cannot observe")
+        if self.refill_remaining > 0 or self.state == UnitState.REFILLING:
+            raise ValueError(f"Unit {self.unit_id} is refilling and cannot observe")
         self.observe_count += 1
         self.state = UnitState.IDLE
         self.cooldown_remaining = self.spec.observe_cost_steps
@@ -181,14 +216,25 @@ class Unit:
             self.state = UnitState.IDLE
         return self._record("IDLE", self.cell, None, reason, dt_s)
 
-    def withdraw(self, safe_cell: tuple[int, int], reason: str, dt_s: float) -> dict[str, Any]:
+    def withdraw(
+        self,
+        safe_cell: tuple[int, int],
+        reason: str,
+        dt_s: float,
+        *,
+        travel_steps: int | None = None,
+    ) -> dict[str, Any]:
         """Tactical safety retreat toward `safe_cell` (records WITHDRAW action)."""
         old = self.cell
-        self.travel_cells += abs(safe_cell[0] - old[0]) + abs(safe_cell[1] - old[1])
+        if travel_steps is not None:
+            self.travel_cells += max(0, int(travel_steps))
+        else:
+            self.travel_cells += abs(safe_cell[0] - old[0]) + abs(safe_cell[1] - old[1])
         self.cell = safe_cell
         self.assigned_target = None
         if self.state != UnitState.LOST:
             self.state = UnitState.MOVING
+            self.withdraw_count += 1
         return self._record("WITHDRAW", old, safe_cell, reason, dt_s)
 
     def _record(

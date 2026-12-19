@@ -49,12 +49,20 @@ def compute_metrics(
             asset_value_lost += float(a["value"])
     asset_value_saved = max(0.0, asset_value_total - asset_value_lost)
 
-    # First step with zero actively burning cells after step 0
+    # First step with zero actively burning cells after fire has started (handles delayed ignitions)
     containment_time_s: float | None = None
+    saw_burning = bool(np.any(trace.state[0] == CellState.BURNING))
     for t in range(1, trace.state.shape[0]):
-        if not np.any(trace.state[t] == CellState.BURNING):
+        has_burning = bool(np.any(trace.state[t] == CellState.BURNING))
+        if has_burning:
+            saw_burning = True
+        elif saw_burning:
             containment_time_s = float(trace.time_s[t])
             break
+
+    peak_i = float(np.max(trace.intensity_kw_m))
+    if not np.isfinite(peak_i):
+        raise ValueError("Non-finite peak_intensity_kw_m detected in Trace")
 
     notes = [
         "[ASSUMPTION] Simulated metrics on StubEngine; measured runtime_ms is environment-dependent."
@@ -91,11 +99,12 @@ def compute_metrics(
             "line_cells_built": int(sum(u.line_cells_built for u in units)),
             "cells_suppressed": int(sum(u.cells_suppressed for u in units)),
             "observe_actions": int(sum(u.observe_count for u in units)),
+            "withdraw_actions": int(sum(u.withdraw_count for u in units)),
             "units_lost": int(sum(1 for u in units if u.state == UnitState.LOST)),
             "replan_count": int(replan_count),
             "containment_time_s": containment_time_s,
             "total_travel_cells": int(sum(u.travel_cells for u in units)),
-            "peak_intensity_kw_m": float(np.max(trace.intensity_kw_m)),
+            "peak_intensity_kw_m": peak_i,
             "runtime_ms": float(round(max(0.0, runtime_ms), 3)),
         },
     }

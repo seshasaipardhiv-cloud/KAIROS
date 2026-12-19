@@ -1,6 +1,6 @@
 # m3-decision — Status, Audit & Verification Report
 
-> **Branch:** `m3/witness-core` (local only — **not pushed yet** pending Member 3 review).
+> **Branch:** `m3/witness-core` (pushed to `origin/m3/witness-core`; PR review pending Member 4).
 > **Evidence scope:** All runtime results below are tagged `simulated` or `derived` on standalone stub engines/scenarios — **never** `observed`.
 > **Nothing outside `m3-decision/` was modified.**
 > **Truthfulness policy:** Every number below is freshly measured against the current code. Unfavorable comparisons, bugs found, and unresolved limitations are reported plainly.
@@ -31,6 +31,14 @@
 7. **MEDIUM — Oracle dual export & independent verifier:** Fixed `edge_duals` in `oracle.jl` to sum both inequality duals via `edge_cons_map`. Added independent BFS fire/asset/exterior separation + cost + global-time verifier in `run_oracle_gap.jl` (`rust_inv=0 / oracle_inv=0`).
 8. **MEDIUM — Kani proof generalization:** Generalized all unit fields in `prove_cooldown_respected_and_capacity_nonnegative` and `prove_no_double_tasking` to fully symbolic inputs.
 9. **LOW — Fixture determinism & YAML loader:** Added `deterministic_content_sha256` (excluding wall-clock `runtime_ms`) to `fixtures/manifest.json`, added `WitnessPolicy.from_yaml`, improved EVOI candidate-line separation, and added `scenario_ablation.yaml` + `scenario_containable.yaml`.
+10. **SECOND-PASS DEEP AUDIT (P0/P1/P2 fixes across Rust, Kani, Julia, Contract v0.1, Policy, Safety, Units, Pathing):**
+    - **`R-01` (P0):** Removed the `max_iters = edges.len().min(64) + 1` cap in `rust/cut/src/lib.rs` (now `edges.len() + 1`). Verified on 10×10 (> 65 iters) and expanded `run_oracle_gap.jl` to `3×3..8×8` grids (`|E|` up to 144).
+    - **`R-02`/`R-03` (P1):** Partial-line fallback now always uses the unconstrained min-cut and selects a **jointly** time-feasible prefix; added full `validate_instance` / `try_solve_containment_cut` (rejecting short arrays, `NaN`, negatives, invalid margins, OOB coords), dynamic `inf_cap`, `fire == asset` `+0.0` handling, `fire == barrier` suppression, `f64::total_cmp`, clean exit code `2` in `main.rs`, and consistent `<=` feasibility semantics.
+    - **`P-01`–`P-04` (P0):** Fixed `st.time_s` time-base mismatch when calling `build_cut_instance`; added exhausted-unit depot refill dispatch in `WitnessPolicy`; fixed `cvar_weight` to scale strictly the tail-risk premium (`mean + cvar_weight * (cvar - mean)`); made `check_margin_of_safety` fail closed on `NaN`/`-inf` (plus `NaN` guards in `compute_cvar`/`byram_regime` and empty-line breach handling).
+    - **`P-05`–`P-13` (P1):** Ran `_pre_tick_units` before `evaluate_replan_triggers` (zero 1-step `unit_loss` lag); filtered imminent `p20` out of `BUILD_LINE` tasks; disallowed `dist == 0` self-barrier `BUILD_LINE` in `_act_toward_target`; blocked ground multi-cell tunneling in `next_step_toward` (with `allow_overfly=True` for aerial); ranked burning cells downwind before slicing; kept non-anchor exterior edges in `extract_line_target_cells`; excluded `BURNED` scars from `_compute_obs_residual`; passed `step_idx` and fire-distance safety check into `_choose_retreat_cell`; added idle dummy columns to `assign_units_hungarian` to skip net-negative tasks.
+    - **`C-01`–`C-05` & `S-01` (P1):** Mapped static barriers to `CONTRACT_STATE_NON_BURNABLE (4)` and built lines to `CONTAINED (3)`; required `amount > 0` threshold in `contract_engine.direct_attack` and separated `drop` moist/suppression; rejected float/`NaN` masks in `apply_observation_mask`; hardened all `validate_contract_*` + `Trace.validate()` + `ArrivalFields.validate()` + `canonical_json(allow_nan=False)`; guarded delayed OOB ignitions; fixed `StubArrivalFields` to never resurrect phantom fires on all-`BURNED` states and propagate perturbations into `wind_events`.
+    - **`K-01`/`K-02` & `J-01`/`J-02` (P1):** Blocked `StartRefill` cooldown bypass and fixed `Tick`/`Suppress`/`BuildLine` mode checks in `state_model.rs` with strengthened Kani proofs (`3/3`, `0` failures) and `proptest` (`11/11` Rust tests); removed tautological `max_possible_cost` `budget_con` in `oracle.jl`, set `mip_rel_gap = 0.0`, separated flow vs time duals, deduplicated/bounds-checked constraints, and tightened `run_oracle_gap.jl` verifier (duplicates, unknown IDs, signed negative gaps, non-zero exit).
+    - Added 21 regression tests in `tests/test_audit_regressions.py` (`61/61` Python tests passing) and `withdraw_actions` in `metrics.py` so every table column matches `results/comparison_all.json`.
 
 ## 3. Measured Results (Offline, Deterministic, Current Code)
 
@@ -38,47 +46,56 @@
 
 | Policy | Burned | Lost | Saved | Lines | Supp | Obs | Withdraw | Units Lost | Replans | Runtime (ms) |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| `B0_none` | 325 | 160.0 | 0.0 | 0 | 0 | 0 | 0 | 3 | 0 | 22.1 |
-| `B1_nearest` | 319 | 160.0 | 0.0 | 0 | 3 | 0 | 0 | 3 | 0 | 24.7 |
-| `B2_static_perimeter` | **296** | 160.0 | 0.0 | 6 | 0 | 0 | 0 | 3 | 0 | 23.9 |
-| `B2_random_perimeter` | 321 | 160.0 | 0.0 | 2 | 0 | 0 | 0 | 3 | 0 | 24.9 |
-| `B3_heuristic` | 319 | 160.0 | 0.0 | 3 | 2 | 0 | 0 | 3 | 0 | 34.4 |
-| `WITNESS_full` | 324 | 160.0 | 0.0 | 2 | 0 | 0 | 2 | 3 | 4 | 849.7 |
-| `WITNESS_tuned` | 324 | 160.0 | 0.0 | 2 | 0 | 0 | 2 | 3 | 4 | 898.4 |
+| `B0_none` | 323 | 160.0 | 0.0 | 0 | 0 | 0 | 0 | 3 | 0 | 22.7 |
+| `B1_nearest` | 322 | 160.0 | 0.0 | 0 | 3 | 0 | 0 | 3 | 0 | 25.4 |
+| `B2_static_perimeter` | 317 | 160.0 | 0.0 | 3 | 0 | 0 | 0 | 3 | 0 | 24.4 |
+| `B2_random_perimeter` | 324 | 160.0 | 0.0 | 2 | 0 | 0 | 0 | 3 | 0 | 25.2 |
+| `B3_heuristic` | 315 | 160.0 | 0.0 | 2 | 2 | 0 | 0 | 3 | 0 | 32.9 |
+| `WITNESS_full` | **313** | 160.0 | 0.0 | 2 | 0 | **1** | 0 | **2** | 3 | 703.8 |
+| `WITNESS_no_obs` | **313** | 160.0 | 0.0 | 2 | 0 | 0 | 0 | **2** | 3 | 697.0 |
+| `WITNESS_no_prices` | **313** | 160.0 | 0.0 | 2 | 0 | 1 | 0 | **2** | 3 | 705.2 |
+| `WITNESS_no_cvar` | **313** | 160.0 | 0.0 | 2 | 0 | 1 | 0 | **2** | 3 | 722.6 |
+| `WITNESS_tuned` | **313** | 160.0 | 0.0 | 2 | 0 | 0 | 0 | **2** | 3 | 706.8 |
 
 ### `configs/scenario_containable.yaml` (16×16, `dt_s=60`, `seed=303`, asset value `180.0` — balanced)
 
 | Policy | Burned | Lost | Saved | Lines | Supp | Obs | Withdraw | Units Lost | Replans | Runtime (ms) |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| `B0_none` | 83 | 120.0 | 60.0 | 0 | 0 | 0 | 0 | 3 | 0 | 11.4 |
-| `B1_nearest` | **1** | **0.0** | **180.0** | 0 | 1 | 0 | 0 | **0** | 0 | 7.3 |
-| `B2_static_perimeter` | 60 | 0.0 | 180.0 | 12 | 0 | 0 | 0 | 1 | 0 | 14.3 |
-| `B2_random_perimeter` | 79 | 120.0 | 60.0 | 7 | 0 | 0 | 0 | 2 | 0 | 18.3 |
-| `B3_heuristic` | 71 | 0.0 | 180.0 | 2 | 2 | 0 | 0 | 3 | 0 | 17.2 |
-| `WITNESS_full` | **1** | **0.0** | **180.0** | 4 | 0 | 0 | 0 | **0** | 1 | 139.1 |
-| `WITNESS_tuned` | **1** | **0.0** | **180.0** | 4 | 0 | 0 | 0 | **0** | 1 | 131.0 |
+| `B0_none` | 101 | 120.0 | 60.0 | 0 | 0 | 0 | 0 | 3 | 0 | 11.2 |
+| `B1_nearest` | **1** | **0.0** | **180.0** | 0 | 1 | 0 | 0 | **0** | 0 | 6.6 |
+| `B2_static_perimeter` | 80 | **0.0** | **180.0** | 7 | 0 | 0 | 0 | **0** | 0 | 16.2 |
+| `B2_random_perimeter` | 97 | 120.0 | 60.0 | 7 | 0 | 0 | 0 | 1 | 0 | 18.3 |
+| `B3_heuristic` | 98 | **0.0** | **180.0** | 2 | 0 | 0 | 0 | 1 | 0 | 18.6 |
+| `WITNESS_full` | 83 | **0.0** | **180.0** | 2 | 3 | 0 | 5 | 2 | 2 | 296.2 |
+| `WITNESS_no_obs` | 83 | **0.0** | **180.0** | 2 | 3 | 0 | 5 | 2 | 2 | 296.3 |
+| `WITNESS_no_prices` | 92 | **0.0** | **180.0** | 2 | 1 | 0 | 1 | 3 | 3 | 391.8 |
+| `WITNESS_no_cvar` | 83 | **0.0** | **180.0** | 2 | 3 | 0 | 5 | 2 | 2 | 291.5 |
+| `WITNESS_tuned` | 74 | **0.0** | **180.0** | 2 | 4 | 0 | 1 | 3 | 4 | 460.8 |
 
 ### `configs/scenario_ablation.yaml` (22×22, `dt_s=60`, `seed=404`, asset value `380.0` — contested dual ignition)
 
 | Policy | Burned | Lost | Saved | Lines | Supp | Obs | Withdraw | Units Lost | Replans | Runtime (ms) |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| `B0_none` | 286 | 380.0 | 0.0 | 0 | 0 | 0 | 0 | 3 | 0 | 19.4 |
-| `B1_nearest` | 290 | 380.0 | 0.0 | 0 | 2 | 0 | 0 | 3 | 0 | 22.3 |
-| `B2_static_perimeter` | **276** | 380.0 | 0.0 | 6 | 0 | 0 | 0 | 3 | 0 | 22.8 |
-| `B2_random_perimeter` | 286 | 380.0 | 0.0 | 2 | 0 | 0 | 0 | 3 | 0 | 29.8 |
-| `B3_heuristic` | 281 | 380.0 | 0.0 | 4 | 0 | 0 | 0 | 3 | 0 | 33.7 |
-| `WITNESS_full` | 281 | 380.0 | 0.0 | 7 | 0 | **1** | **1** | **2** | 3 | 720.4 |
-| `WITNESS_no_obs` | 281 | 380.0 | 0.0 | 7 | 0 | 0 | 1 | **2** | 3 | 706.5 |
-| `WITNESS_tuned` | 284 | 380.0 | 0.0 | 7 | 0 | 0 | **4** | **2** | 3 | 734.8 |
+| `B0_none` | 309 | 380.0 | 0.0 | 0 | 0 | 0 | 0 | 3 | 0 | 22.4 |
+| `B1_nearest` | 307 | 380.0 | 0.0 | 0 | 2 | 0 | 0 | 3 | 0 | 25.3 |
+| `B2_static_perimeter` | **294** | 380.0 | 0.0 | 6 | 0 | 0 | 0 | 3 | 0 | 23.9 |
+| `B2_random_perimeter` | 302 | 380.0 | 0.0 | 2 | 0 | 0 | 0 | 3 | 0 | 29.0 |
+| `B3_heuristic` | 304 | 380.0 | 0.0 | 3 | 0 | 0 | 0 | 3 | 0 | 37.8 |
+| `WITNESS_full` | 306 | 380.0 | 0.0 | 2 | 0 | 0 | 0 | 3 | 3 | 771.2 |
+| `WITNESS_no_obs` | 306 | 380.0 | 0.0 | 2 | 0 | 0 | 0 | 3 | 3 | 742.0 |
+| `WITNESS_no_prices` | 305 | 380.0 | 0.0 | 2 | 0 | 0 | 0 | 3 | 3 | 767.7 |
+| `WITNESS_no_cvar` | 306 | 380.0 | 0.0 | 2 | 0 | 0 | 0 | 3 | 3 | 752.6 |
+| `WITNESS_tuned` | 304 | 380.0 | 0.0 | 1 | 0 | 0 | 5 | 3 | 4 | 962.9 |
 
-Full JSON including `no_prices` and `no_cvar` rows: [results/comparison_all.json](results/comparison_all.json).
+Full JSON including every `withdraw_actions` field: [results/comparison_all.json](results/comparison_all.json).
 
-### S5 Exact Oracle Gap (`results/oracle_gap.md`, 2,000 random small instances, `seed=20261219`)
+### S5 Exact Oracle Gap (`results/oracle_gap.md`, 2,000 random `3×3..8×8` instances, `seed=20261219`)
 
-- Both feasible: **1,437** | Both infeasible: **563** | Feasibility disagreements: **0**
-- Independent verifier failures (cost + BFS fire/asset/exterior separation + global time bound): **`rust_inv=0` / `oracle_inv=0`**
+- Both feasible: **1,387** | Both infeasible: **613** | Feasibility disagreements: **0**
+- Independent verifier failures (cost + BFS fire/asset/exterior separation + global time bound + duplicate/unknown IDs): **`rust_inv=0` / `oracle_inv=0`**
 - Flagged above 0.01% relative gap threshold: **0**
-- Relative gap — median: **`0.0`**, p95: **`1.16e-16`**, worst: **`2.55e-16`** (floating-point precision)
+- Relative gap — median: **`0.0`**, p95: **`1.61e-16`**, worst: **`2.69e-16`** (floating-point precision)
+- Measured runtime — Rust batch: **`0.1242 s`** | Julia/JuMP+HiGHS (`mip_rel_gap=0.0`): **`32.6337 s`**
 
 ### S9 Tuning Harness (`scipy_differential_evolution`, 7 params, disjoint seeds)
 

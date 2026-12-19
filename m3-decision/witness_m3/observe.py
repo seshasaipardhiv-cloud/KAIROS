@@ -20,12 +20,14 @@ from typing import Any
 import numpy as np
 
 
-def _arrival_bucket(t_s: float, horizon_s: float) -> int:
+def _arrival_bucket(t_s: float, horizon_s: float, current_time_s: float = 0.0) -> int:
     if not math.isfinite(t_s):
         return 3
-    if t_s < horizon_s / 3.0:
+    rem_t = max(0.0, t_s - current_time_s)
+    rem_h = max(1e-6, horizon_s - current_time_s)
+    if rem_t < rem_h / 3.0:
         return 0
-    if t_s < (2.0 * horizon_s) / 3.0:
+    if rem_t < (2.0 * rem_h) / 3.0:
         return 1
     return 2
 
@@ -36,6 +38,7 @@ def estimate_observe_regret_reduction(
     loss_matrix: np.ndarray,
     ensemble_arrivals: list[np.ndarray],
     horizon_s: float,
+    current_time_s: float = 0.0,
 ) -> float:
     """Compute exact EVOI(cell) >= 0 given loss_matrix shape (n_actions, M)."""
     n_actions, m = loss_matrix.shape
@@ -48,7 +51,7 @@ def estimate_observe_regret_reduction(
     r, c = cell
     buckets: dict[int, list[int]] = {}
     for idx, arr in enumerate(ensemble_arrivals):
-        b = _arrival_bucket(float(arr[r, c]), horizon_s)
+        b = _arrival_bucket(float(arr[r, c]), horizon_s, current_time_s=current_time_s)
         buckets.setdefault(b, []).append(idx)
 
     if len(buckets) <= 1:
@@ -72,6 +75,7 @@ def rank_observe_cells(
     total_time_s: float,
     horizon_s: float,
     asset_loss_weight: float = 10.0,
+    current_time_s: float = 0.0,
 ) -> list[tuple[tuple[int, int], float]]:
     """Rank candidate observation cells by normalized EVOI regret reduction.
 
@@ -109,6 +113,7 @@ def rank_observe_cells(
                 loss_matrix=norm_mat,
                 ensemble_arrivals=ensemble_arrivals,
                 horizon_s=horizon_s,
+                current_time_s=current_time_s,
             ),
         )
         for cell in candidate_cells

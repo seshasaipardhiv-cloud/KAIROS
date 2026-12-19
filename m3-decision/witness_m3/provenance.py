@@ -11,8 +11,8 @@ ALLOWED_DATA_TAGS = frozenset({"observed", "derived", "forecast", "simulated"})
 
 
 def canonical_json(obj: Any) -> str:
-    """Serialize to deterministic canonical JSON (sorted keys, compact)."""
-    return json.dumps(obj, sort_keys=True, separators=(",", ":"), ensure_ascii=True)
+    """Serialize to deterministic canonical JSON (sorted keys, compact, strict no NaN/Inf)."""
+    return json.dumps(obj, sort_keys=True, separators=(",", ":"), ensure_ascii=True, allow_nan=False)
 
 
 def config_hash(config: dict[str, Any]) -> str:

@@ -52,9 +52,11 @@ def build_cost_raster(
     h, w = state.shape
     cost = np.full((h, w), float(base_cost), dtype=np.float64)
 
-    # Mild slope penalty up to max_slope_deg; strictly impassable above
-    cost += (np.maximum(slope_deg, 0.0) / 30.0) * 0.5
-    impassable = slope_deg > spec.max_slope_deg
+    # Mild slope penalty up to max_slope_deg; strictly impassable above or if non-finite
+    finite_slope = np.isfinite(slope_deg)
+    safe_slope = np.where(finite_slope, np.maximum(slope_deg, 0.0), 0.0)
+    cost += (safe_slope / 30.0) * 0.5
+    impassable = (~finite_slope) | (slope_deg > spec.max_slope_deg)
     cost[impassable] = np.inf
 
     if avoid_burning:
@@ -144,24 +146,31 @@ def next_step_toward(
     *,
     blocked_cells: set[tuple[int, int]] | None = None,
     occupied_cells: set[tuple[int, int]] | None = None,
+    allow_overfly: bool = False,
 ) -> tuple[tuple[int, int], bool]:
     """Advance up to `speed_cells` along the Dijkstra path while honoring `reservations`.
 
     `occupied_cells` lists cells currently occupied by other active units that have not
-    yet vacated them this step, preventing a moving unit from stepping onto a stationary unit.
+    yet vacated them this step. For ground units (`allow_overfly=False`), intermediate
+    cells along a multi-cell stride are also checked so units cannot tunnel through others.
     Returns (chosen_cell, reached_goal).
     """
     other_occ = occupied_cells or set()
+    if int(speed_cells) <= 0:
+        reservations.reserve(step_idx, start, unit_id)
+        return start, start == goal
     path, total_cost = dijkstra_shortest_path(cost_raster, start, goal, blocked_cells=blocked_cells)
     if not math.isfinite(total_cost) or len(path) <= 1:
         reservations.reserve(step_idx, start, unit_id)
         return start, start == goal
 
-    max_idx = min(len(path) - 1, max(1, int(speed_cells)))
+    max_idx = min(len(path) - 1, int(speed_cells))
     # Try furthest reachable cell on the path first, falling back closer toward start
     for idx in range(max_idx, 0, -1):
         cand = path[idx]
-        if cand in other_occ and cand != start:
+        if not allow_overfly and any(path[k] in other_occ and path[k] != start for k in range(1, idx + 1)):
+            continue
+        if allow_overfly and cand in other_occ and cand != start:
             continue
         if reservations.is_available(step_idx, cand, unit_id):
             if reservations.reserve(step_idx, cand, unit_id):

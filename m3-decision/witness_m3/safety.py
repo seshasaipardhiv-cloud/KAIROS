@@ -44,17 +44,24 @@ def load_safety_config(path: str | Path | None = None) -> SafetyConfig:
     bg = raw["byram_gate"]
     ms = raw["margin_of_safety"]
     tactics = {k: tuple(v) for k, v in bg["tactics"].items()}
+    low_kw = float(bg["low_threshold_kw_m"])
+    high_kw = float(bg["high_threshold_kw_m"])
+    frac = float(ms["fraction"])
+    if not (math.isfinite(low_kw) and math.isfinite(high_kw) and 0.0 <= low_kw <= high_kw):
+        raise ValueError(f"Invalid Byram thresholds: low={low_kw}, high={high_kw}")
+    if not (math.isfinite(frac) and 0.0 <= frac < 1.0):
+        raise ValueError(f"margin_of_safety.fraction must be in [0, 1), got {frac}")
     return SafetyConfig(
         cvar_enabled=bool(cv.get("enabled", True)),
         cvar_alpha=float(cv["alpha"]),
         asset_loss_weight=float(cv["asset_loss_weight"]),
         area_loss_weight=float(cv["area_loss_weight"]),
         margin_violation_weight=float(cv["margin_violation_weight"]),
-        byram_low_kw_m=float(bg["low_threshold_kw_m"]),
-        byram_high_kw_m=float(bg["high_threshold_kw_m"]),
+        byram_low_kw_m=low_kw,
+        byram_high_kw_m=high_kw,
         tactics_by_regime=tactics,
         margin_mode=str(ms["mode"]),
-        margin_fraction=float(ms["fraction"]),
+        margin_fraction=frac,
         margin_additive_s=float(ms["additive_buffer_s"]),
     )
 
@@ -70,6 +77,8 @@ def compute_cvar(losses: list[float] | np.ndarray, alpha: float) -> float:
     arr = np.asarray(losses, dtype=np.float64)
     if arr.size == 0:
         raise ValueError("losses must be non-empty")
+    if not np.all(np.isfinite(arr)):
+        raise ValueError("losses must all be finite (no NaN/inf)")
     s = np.sort(arr)
     n = s.size
     tail_mass = (1.0 - alpha) * n
@@ -86,6 +95,8 @@ def compute_cvar(losses: list[float] | np.ndarray, alpha: float) -> float:
 def byram_regime(intensity_kw_m: float, safety: SafetyConfig) -> str:
     """Classify fireline intensity into low / moderate / extreme [VERIFY]."""
     val = float(intensity_kw_m)
+    if not math.isfinite(val):
+        raise ValueError(f"Non-finite fireline intensity: {val}")
     if val < 0.0:
         raise ValueError(f"Negative fireline intensity: {val}")
     if val < safety.byram_low_kw_m:
@@ -126,9 +137,14 @@ def check_margin_of_safety(
 ) -> tuple[bool, float]:
     """Evaluate margin-of-safety rule against p20 arrival time.
 
-    Returns (passes, slack_s).
+    Returns (passes, slack_s). Only positive infinity passes automatically;
+    NaN and -inf fail closed returning (False, -inf).
     """
-    if not math.isfinite(p20_s):
+    if math.isnan(p20_s) or (math.isinf(p20_s) and p20_s < 0.0):
+        return False, -math.inf
+    if math.isnan(t_total_s) or (math.isinf(t_total_s) and t_total_s > 0.0):
+        return False, -math.inf
+    if math.isinf(p20_s) and p20_s > 0.0:
         return True, math.inf
     if safety.margin_mode == "additive":
         limit = p20_s - safety.margin_additive_s
@@ -161,14 +177,20 @@ def score_candidate_line_cvar(
     breached_count = 0
 
     for arr in ensemble_arrivals:
-        # Check whether fire arrives at any candidate line cell before line completion
+        # Check whether fire arrives at any candidate line cell before line completion;
+        # an empty candidate line provides no containment and breaches whenever any cell burns.
         line_breached = False
         max_violation_s = 0.0
-        for r, c in candidate_cells:
-            t_arr = float(arr[r, c])
-            if math.isfinite(t_arr) and t_arr <= total_time_s:
+        if not candidate_cells:
+            if np.any(np.isfinite(arr)):
                 line_breached = True
-                max_violation_s = max(max_violation_s, total_time_s - t_arr)
+                max_violation_s = max(0.0, float(total_time_s))
+        else:
+            for r, c in candidate_cells:
+                t_arr = float(arr[r, c])
+                if math.isfinite(t_arr) and t_arr <= total_time_s:
+                    line_breached = True
+                    max_violation_s = max(max_violation_s, total_time_s - t_arr)
         if line_breached:
             breached_count += 1
 

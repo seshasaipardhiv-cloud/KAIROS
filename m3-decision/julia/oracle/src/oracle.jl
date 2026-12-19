@@ -66,10 +66,11 @@ end
 function build_dual_edges(inst)::Vector{DualEdge}
     rows = Int(inst["rows"])
     cols = Int(inst["cols"])
+    fire_set = Set((Int(f[1]), Int(f[2])) for f in inst["fires"])
     is_barrier = fill(false, rows * cols)
     for b in get(inst, "barriers", [])
         br, bc = Int(b[1]), Int(b[2])
-        if 0 <= br < rows && 0 <= bc < cols
+        if 0 <= br < rows && 0 <= bc < cols && !((br, bc) in fire_set)
             is_barrier[cell_idx0(br, bc, cols)] = true
         end
     end
@@ -108,6 +109,10 @@ function _build_base_model(inst, edges::Vector{DualEdge}; binary::Bool=true, sil
     end
     set_optimizer_attribute(model, "threads", 1)
     set_optimizer_attribute(model, "presolve", "on")
+    if binary
+        set_optimizer_attribute(model, "mip_rel_gap", 0.0)
+        set_optimizer_attribute(model, "mip_abs_gap", 1e-8)
+    end
 
     if binary
         @variable(model, x[1:n_cells], Bin)
@@ -120,15 +125,27 @@ function _build_base_model(inst, edges::Vector{DualEdge}; binary::Bool=true, sil
     fire_cons = Dict{String,ConstraintRef}()
     for f in inst["fires"]
         fr, fc = Int(f[1]), Int(f[2])
-        idx = cell_idx0(fr, fc, cols)
-        fire_cons["$(fr),$(fc)"] = @constraint(model, x[idx] >= 1.0)
+        if !(0 <= fr < rows && 0 <= fc < cols)
+            error("fire ($(fr),$(fc)) out of bounds for $(rows)x$(cols)")
+        end
+        key = "$(fr),$(fc)"
+        if !haskey(fire_cons, key)
+            idx = cell_idx0(fr, fc, cols)
+            fire_cons[key] = @constraint(model, x[idx] >= 1.0)
+        end
     end
 
     asset_cons = Dict{String,ConstraintRef}()
     for a in inst["assets"]
         ar, ac = Int(a[1]), Int(a[2])
-        idx = cell_idx0(ar, ac, cols)
-        asset_cons["$(ar),$(ac)"] = @constraint(model, x[idx] <= 0.0)
+        if !(0 <= ar < rows && 0 <= ac < cols)
+            error("asset ($(ar),$(ac)) out of bounds for $(rows)x$(cols)")
+        end
+        key = "$(ar),$(ac)"
+        if !haskey(asset_cons, key)
+            idx = cell_idx0(ar, ac, cols)
+            asset_cons[key] = @constraint(model, x[idx] <= 0.0)
+        end
     end
 
     edge_cons_map = Dict{Int,Vector{ConstraintRef}}()
@@ -149,8 +166,8 @@ function _build_base_model(inst, edges::Vector{DualEdge}; binary::Bool=true, sil
         edge_cons_map[e.edge_id] = clist
     end
 
-    total_cost_expr = @expression(model, sum(edges[ei].cost_s * y[ei] for ei in 1:n_edges))
-    max_possible_cost = sum(e.cost_s for e in edges)
+    total_cost_expr = @expression(model, sum(edges[ei].cost_s * y[ei] for ei in 1:n_edges; init=0.0))
+    max_possible_cost = sum((e.cost_s for e in edges); init=0.0)
 
     # Coupled global completion-time feasibility constraints (exact big-M).
     # For each non-anchor edge e with finite p20[e]:
@@ -165,7 +182,7 @@ function _build_base_model(inst, edges::Vector{DualEdge}; binary::Bool=true, sil
         tightest_limit = min(tightest_limit, lim)
         indiv_time = travel_s + e.cost_s + egress_s
         if indiv_time > lim
-            @constraint(model, y[ei] <= 0.0)
+            time_cons[e.edge_id] = @constraint(model, y[ei] <= 0.0)
         else
             M = max(0.0, travel_s + max_possible_cost + egress_s - lim)
             time_cons[e.edge_id] = @constraint(
@@ -175,14 +192,11 @@ function _build_base_model(inst, edges::Vector{DualEdge}; binary::Bool=true, sil
         end
     end
 
-    # Unit/global budget constraint (optional if unit_budget_s provided, else tightest finite p20)
+    # Optional explicit unit/global budget constraint (do NOT fabricate a tautological max_possible_cost bound).
     budget_con = nothing
     if haskey(inst, "budget_s") && inst["budget_s"] !== nothing
         b = Float64(inst["budget_s"])
         budget_con = @constraint(model, total_cost_expr <= b)
-    elseif isfinite(tightest_limit) && binary == false
-        # Record soft reference constraint for dual reporting when LP relaxation is feasible
-        budget_con = @constraint(model, total_cost_expr <= max(0.0, max_possible_cost))
     end
 
     @objective(model, Min, total_cost_expr)
@@ -242,20 +256,24 @@ function solve_oracle_lp_duals(inst)
     end
 
     edge_duals = Dict{String,Float64}()
+    flow_edge_duals = Dict{String,Float64}()
+    time_edge_duals = Dict{String,Float64}()
     for e in edges
         d = sum(abs(Float64(dual(c))) for c in get(edge_cons_map, e.edge_id, ConstraintRef[]); init=0.0)
         if d > 1e-9
             edge_duals["$(e.edge_id)"] = d
+            flow_edge_duals["$(e.edge_id)"] = d
         end
     end
     for (eid, c) in time_cons
-        d = abs(Float64(dual(c)))
-        if d > 1e-9
-            edge_duals["time:$(eid)"] = d
+        d = Float64(dual(c))
+        if abs(d) > 1e-9
+            edge_duals["time:$(eid)"] = abs(d)
+            time_edge_duals["$(eid)"] = d
         end
     end
 
-    unit_dual = budget_con !== nothing ? abs(Float64(dual(budget_con))) : 0.0
+    unit_dual = budget_con !== nothing ? Float64(dual(budget_con)) : nothing
 
     return Dict(
         "instance_id" => inst["instance_id"],
@@ -264,7 +282,10 @@ function solve_oracle_lp_duals(inst)
         "lp_obj_s" => Float64(objective_value(model)),
         "cell_duals" => cell_duals,
         "edge_duals" => edge_duals,
-        "unit_budget_dual" => unit_dual,
+        "flow_edge_duals" => flow_edge_duals,
+        "time_edge_duals" => time_edge_duals,
+        "unit_budget_dual" => unit_dual === nothing ? 0.0 : abs(unit_dual),
+        "unit_budget_dual_signed" => unit_dual,
     )
 end
 

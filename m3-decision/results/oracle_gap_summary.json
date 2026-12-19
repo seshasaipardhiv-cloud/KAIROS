@@ -1,9 +1,9 @@
 {
   "abs_gap_median_s": 0.0,
-  "abs_gap_p95_s": 3.552713678800501e-15,
+  "abs_gap_p95_s": 7.105427357601002e-15,
   "abs_gap_worst_s": 2.842170943040401e-14,
-  "both_feasible": 1437,
-  "both_infeasible": 563,
+  "both_feasible": 1387,
+  "both_infeasible": 613,
   "flagged_instances": [],
   "gap_flag_threshold_rel": 0.0001,
   "n_instances": 2000,
@@ -11,7 +11,7 @@
   "oracle_invalid_count": 0,
   "oracle_missed_feasible": [],
   "oracle_missed_feasible_count": 0,
-  "oracle_total_runtime_s": 12.07,
+  "oracle_total_runtime_s": 32.6337,
   "provenance": {
     "config_hash": "oracle-gap-2000-seed-20261219",
     "contract_version": "provisional-0.1",
@@ -22,11 +22,11 @@
     "source": "witness-cut vs JuMP+HiGHS oracle"
   },
   "rel_gap_median": 0.0,
-  "rel_gap_p95": 1.1594072542385579e-16,
-  "rel_gap_worst": 2.551549459592783e-16,
+  "rel_gap_p95": 1.6134031238876025e-16,
+  "rel_gap_worst": 2.6913223266326417e-16,
   "rust_invalid": [],
   "rust_invalid_count": 0,
   "rust_missed_feasible": [],
   "rust_missed_feasible_count": 0,
-  "rust_total_runtime_s": 0.1291
+  "rust_total_runtime_s": 0.1242
 }

@@ -131,10 +131,14 @@ impl UnitModel {
             UnitAction::Tick => {
                 if self.cooldown_remaining > 0 {
                     let cd = self.cooldown_remaining - 1;
-                    let mode = if cd == 0 {
-                        UnitMode::Idle
-                    } else {
+                    let mode = if cd > 0 {
                         UnitMode::Cooldown
+                    } else if self.refill_remaining > 0 {
+                        UnitMode::Refilling
+                    } else if self.active_task.is_some() {
+                        UnitMode::Moving
+                    } else {
+                        UnitMode::Idle
                     };
                     (
                         UnitModel {
@@ -196,8 +200,13 @@ impl UnitModel {
                 )
             }
             UnitAction::Suppress | UnitAction::BuildLine => {
-                // Enforce capacity >= 1 AND cooldown == 0 AND not refilling
-                if self.capacity == 0 || self.cooldown_remaining > 0 || self.refill_remaining > 0 {
+                // Enforce capacity >= 1 AND cooldown == 0 AND not cooling/refilling
+                if self.capacity == 0
+                    || self.cooldown_remaining > 0
+                    || self.refill_remaining > 0
+                    || self.mode == UnitMode::Cooldown
+                    || self.mode == UnitMode::Refilling
+                {
                     return (self, false);
                 }
                 let next_cap = self.capacity - 1;
@@ -218,7 +227,12 @@ impl UnitModel {
                 )
             }
             UnitAction::StartRefill => {
-                if self.refill_remaining > 0 {
+                // Never bypass active cooldown or refill!
+                if self.cooldown_remaining > 0
+                    || self.refill_remaining > 0
+                    || self.mode == UnitMode::Cooldown
+                    || self.mode == UnitMode::Refilling
+                {
                     return (self, false);
                 }
                 if self.refill_steps == 0 {
@@ -297,9 +311,6 @@ mod kani_proofs {
             state: any_cell_state(),
             fuel_milli: kani::any(),
         };
-        if cell.state == CellState::Burned || cell.state == CellState::Barrier {
-            cell.fuel_milli = 0;
-        }
         let mut seen_burned = cell.state == CellState::Burned;
         for _ in 0..5 {
             let ev = any_cell_event();
@@ -353,9 +364,14 @@ mod kani_proofs {
         let (next, accepted) = u.step(action);
         // Capacity never exceeds max_capacity and is always >= 0 (u16)
         assert!(next.capacity <= next.max_capacity);
-        // If cooling down, suppress/build_line must be rejected
-        if u.cooldown_remaining > 0
-            && matches!(action, UnitAction::Suppress | UnitAction::BuildLine)
+        // If cooling down or refilling, suppress/build_line/start_refill must be rejected
+        if (u.cooldown_remaining > 0
+            || u.refill_remaining > 0
+            || matches!(u.mode, UnitMode::Cooldown | UnitMode::Refilling))
+            && matches!(
+                action,
+                UnitAction::Suppress | UnitAction::BuildLine | UnitAction::StartRefill
+            )
         {
             assert!(!accepted);
             assert!(next.capacity == u.capacity);
@@ -371,24 +387,33 @@ mod kani_proofs {
         let max_cap: u16 = kani::any();
         let cap: u16 = kani::any();
         kani::assume(cap <= max_cap);
+        let has_task: bool = kani::any();
         let task_a: u16 = kani::any();
         let task_b: u16 = kani::any();
+        let mode = any_unit_mode();
+        let cd_rem: u8 = kani::any();
+        let rf_rem: u8 = kani::any();
         let u = UnitModel {
-            mode: any_unit_mode(),
+            mode,
             capacity: cap,
             max_capacity: max_cap,
-            cooldown_remaining: kani::any(),
+            cooldown_remaining: cd_rem,
             cooldown_steps: kani::any(),
-            refill_remaining: kani::any(),
+            refill_remaining: rf_rem,
             refill_steps: kani::any(),
-            active_task: Some(task_a),
+            active_task: if has_task { Some(task_a) } else { None },
         };
         let (next, accepted) = u.step(UnitAction::Assign { task_id: task_b });
-        assert!(!accepted);
-        if u.mode != UnitMode::Lost {
-            assert!(next.active_task == Some(task_a));
+        if has_task || mode != UnitMode::Idle || cd_rem > 0 || rf_rem > 0 {
+            assert!(!accepted);
+            if mode != UnitMode::Lost {
+                assert!(next.active_task == u.active_task);
+            } else {
+                assert!(next.active_task.is_none());
+            }
         } else {
-            assert!(next.active_task.is_none());
+            assert!(accepted);
+            assert!(next.active_task == Some(task_b));
         }
     }
 }

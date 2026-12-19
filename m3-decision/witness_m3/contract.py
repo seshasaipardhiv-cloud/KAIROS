@@ -63,17 +63,21 @@ class Trace:
             raise ValueError("arrival_time_s shape/dtype mismatch")
         if self.time_s.shape != (t_plus_1,) or self.time_s.dtype != np.float32:
             raise ValueError("time_s shape/dtype mismatch")
-        if np.any(self.fuel < 0.0):
-            raise ValueError("Invariant violated: negative fuel detected in Trace")
-        if np.any(self.intensity_kw_m < 0.0):
-            raise ValueError("Invariant violated: negative intensity detected in Trace")
+        if np.any(~np.isfinite(self.fuel)) or np.any(self.fuel < 0.0):
+            raise ValueError("Invariant violated: negative or non-finite fuel detected in Trace")
+        if np.any(~np.isfinite(self.intensity_kw_m)) or np.any(self.intensity_kw_m < 0.0):
+            raise ValueError("Invariant violated: negative or non-finite intensity detected in Trace")
+        if np.any(np.isnan(self.arrival_time_s)) or np.any(self.arrival_time_s < 0.0):
+            raise ValueError("Invariant violated: invalid arrival_time_s detected in Trace")
+        if np.any(self.state > int(CellState.BARRIER)):
+            raise ValueError("Invariant violated: invalid CellState code detected in Trace")
+        if np.any(~np.isfinite(self.time_s)) or np.any(np.diff(self.time_s) < 0.0):
+            raise ValueError("Invariant violated: non-monotonic or non-finite time_s in Trace")
         # No reburn check: once BURNED (2), never returns to BURNING (1) or UNBURNED (0)
-        burned_ever = False
         for t in range(1, t_plus_1):
             prev_burned = self.state[t - 1] == CellState.BURNED
             if np.any(prev_burned & (self.state[t] != CellState.BURNED)):
                 raise ValueError(f"Invariant violated: reburn/state change from BURNED at step {t}")
-            burned_ever = burned_ever or bool(np.any(prev_burned))
         prov = self.metadata.get("provenance", {})
         if prov.get("data_tag") not in {"observed", "derived", "forecast", "simulated"}:
             raise ValueError("Trace metadata missing valid provenance.data_tag")
@@ -94,16 +98,16 @@ class Trace:
 
     @classmethod
     def load_npz(cls, path: str | Path) -> "Trace":
-        data = np.load(path, allow_pickle=False)
-        meta = json.loads(str(data["meta_json"].item()))
-        return cls(
-            state=data["state"],
-            fuel=data["fuel"],
-            intensity_kw_m=data["intensity_kw_m"],
-            arrival_time_s=data["arrival_time_s"],
-            time_s=data["time_s"],
-            metadata=meta,
-        )
+        with np.load(path, allow_pickle=False) as data:
+            meta = json.loads(str(data["meta_json"].item()))
+            return cls(
+                state=data["state"].copy(),
+                fuel=data["fuel"].copy(),
+                intensity_kw_m=data["intensity_kw_m"].copy(),
+                arrival_time_s=data["arrival_time_s"].copy(),
+                time_s=data["time_s"].copy(),
+                metadata=meta,
+            )
 
 
 @dataclass
@@ -129,7 +133,9 @@ class ArrivalFields:
         ):
             if arr.shape != (h, w):
                 raise ValueError(f"{name} shape {arr.shape} != {(h, w)}")
-        if np.any(self.burn_prob < 0.0) or np.any(self.burn_prob > 1.0):
-            raise ValueError("burn_prob must lie in [0, 1]")
+            if np.any(np.isnan(arr)):
+                raise ValueError(f"{name} must not contain NaN")
+        if np.any(~np.isfinite(self.burn_prob)) or np.any(self.burn_prob < 0.0) or np.any(self.burn_prob > 1.0):
+            raise ValueError("burn_prob must be finite and lie in [0, 1]")
         if np.any(self.p20 > self.p50) or np.any(self.p50 > self.p80):
             raise ValueError("Quantile monotonicity violated: require p20 <= p50 <= p80")

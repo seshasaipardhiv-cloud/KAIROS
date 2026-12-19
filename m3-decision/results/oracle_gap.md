@@ -8,8 +8,8 @@
 | Metric | Value |
 | --- | --- |
 | Total random instances | 2000 |
-| Both feasible | 1437 |
-| Both infeasible | 563 |
+| Both feasible | 1387 |
+| Both infeasible | 613 |
 | Rust infeasible / Oracle feasible | 0 |
 | Rust feasible / Oracle infeasible | 0 |
 | Independent verification failures (Rust / Oracle) | 0 / 0 |
@@ -20,8 +20,8 @@
 | Absolute gap — median | 0.0 s |
 | Absolute gap — p95 | 0.0 s |
 | Absolute gap — worst | 0.0 s |
-| Rust batch runtime (measured) | 0.1291 s |
-| Julia/JuMP+HiGHS runtime (measured) | 12.07 s |
+| Rust batch runtime (measured) | 0.1242 s |
+| Julia/JuMP+HiGHS runtime (measured) | 32.6337 s |
 
 ## Instances Above Gap Threshold (0)
 

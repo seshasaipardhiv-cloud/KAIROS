@@ -75,6 +75,17 @@ class StubEngine:
                 progress[r, c] = 1.0
                 intensity[r, c] = init_intensity
 
+        init_ws = float(config["weather"]["wind_speed_mps"])
+        init_wd = float(config["weather"]["wind_dir_deg"]) % 360.0
+        if init_wd >= 360.0:
+            init_wd = 0.0
+        for ev in config.get("wind_events", []):
+            if int(ev["step"]) == 0:
+                init_ws = float(ev["wind_speed_mps"])
+                init_wd = float(ev["wind_dir_deg"]) % 360.0
+                if init_wd >= 360.0:
+                    init_wd = 0.0
+
         return EngineState(
             step_idx=0,
             time_s=0.0,
@@ -83,8 +94,8 @@ class StubEngine:
             intensity_kw_m=intensity,
             arrival_time_s=arrival,
             progress=progress,
-            wind_speed_mps=float(config["weather"]["wind_speed_mps"]),
-            wind_dir_deg=float(config["weather"]["wind_dir_deg"]),
+            wind_speed_mps=init_ws,
+            wind_dir_deg=init_wd,
             config=config,
             seed=int(seed),
             rng_state=rng.bit_generator.state,
@@ -97,6 +108,8 @@ class StubEngine:
             if int(ev["step"]) == next_step:
                 ws = float(ev["wind_speed_mps"])
                 wd = float(ev["wind_dir_deg"]) % 360.0
+                if wd >= 360.0:
+                    wd = 0.0
         return ws, wd
 
     def step(self, st: EngineState, actions: list[dict[str, Any]] | None = None) -> EngineState:
@@ -123,7 +136,10 @@ class StubEngine:
         if actions:
             for act in actions:
                 kind = act.get("action")
-                target = act.get("target_cell") or act.get("to_cell")
+                if kind in ("BUILD_LINE", "SUPPRESS"):
+                    target = act.get("target_cell")
+                else:
+                    target = act.get("target_cell") or act.get("to_cell")
                 if target is None:
                     continue
                 tr, tc = int(target[0]), int(target[1])
@@ -136,7 +152,9 @@ class StubEngine:
                 elif kind == "SUPPRESS":
                     if new_state[tr, tc] == CellState.BURNING:
                         eff = float(act.get("suppression_effect", 0.85))
-                        new_fuel[tr, tc] = max(0.0, new_fuel[tr, tc] * (1.0 - eff))
+                        if not math.isfinite(eff) or eff < 0.0:
+                            raise ValueError(f"suppression_effect must be finite and >= 0, got {eff}")
+                        new_fuel[tr, tc] = max(0.0, new_fuel[tr, tc] * (1.0 - min(1.0, eff)))
                         if new_fuel[tr, tc] <= 0.25 * fuel_load:
                             new_state[tr, tc] = CellState.BURNED
                             new_intensity[tr, tc] = 0.0
@@ -152,15 +170,9 @@ class StubEngine:
         burning_mask = new_state == CellState.BURNING
         br_indices = np.argwhere(burning_mask)
 
-        # Accumulate radial spread progress from active burning cells to 8-neighbors
+        # Accumulate radial spread progress from active burning cells to 8-neighbors BEFORE burnout
         progress_delta = np.zeros((h, w), dtype=np.float32)
         for r, c in br_indices:
-            new_fuel[r, c] = max(0.0, new_fuel[r, c] - burn_rate * dt_s)
-            if new_fuel[r, c] <= 1e-6:
-                new_fuel[r, c] = 0.0
-                new_state[r, c] = CellState.BURNED
-                continue
-
             for dr in (-1, 0, 1):
                 for dc in (-1, 0, 1):
                     if dr == 0 and dc == 0:
@@ -179,9 +191,15 @@ class StubEngine:
                     dp = (local_ros * jitter * dt_s) / (dist * cell_size_m)
                     progress_delta[nr, nc] = max(progress_delta[nr, nc], dp)
 
+            new_fuel[r, c] = max(0.0, new_fuel[r, c] - burn_rate * dt_s)
+            if new_fuel[r, c] <= 1e-6:
+                new_fuel[r, c] = 0.0
+                new_state[r, c] = CellState.BURNED
+                continue
+
             # Byram-like synthetic intensity [ASSUMPTION]: I = H * w_consumed * R (kW/m)
             # Scaled to span low/moderate/extreme regimes under stub wind variation
-            local_i = heat_yield * (fuel_load * 0.45) * (base_spread * (1.0 + self.wind_coeff * ws)) * 0.12
+            local_i = heat_yield * (float(new_fuel[r, c]) * 0.45) * (base_spread * (1.0 + self.wind_coeff * ws)) * 0.12
             new_intensity[r, c] = float(max(0.0, local_i))
 
         new_progress += progress_delta
