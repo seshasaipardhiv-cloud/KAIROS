@@ -15,17 +15,12 @@ from scipy.ndimage import distance_transform_edt, uniform_filter
 from ..terrain import topographic_position_index
 
 FORBIDDEN_COORD_PATTERNS = (
-    r"^x$",
-    r"^y$",
-    r"^row(s|_idx)?$",
-    r"^col(s|_idx)?$",
-    r"^lat(itude)?$",
-    r"^lon(gitude)?$",
-    r"^easting$",
-    r"^northing$",
-    r"^coord(_[xy])?$",
-    r"^pixel_[xy]$",
-    r"^grid_[rc]$",
+    r"^(x|y)$",
+    r"^([a-z0-9]+_)?(row|col)(s|_idx|_id)?$",
+    r"^([a-z0-9]+_)?(lat|lon)(gitude|itude)?(_deg|_rad)?$",
+    r"^([a-z0-9]+_)?(easting|northing)(_m)?$",
+    r"^(utm|pos|pixel|grid|cell|centroid|coord)_(x|y|r|c)(_m)?$",
+    r"^(x|y)_(m|km|coord|pos|idx)$",
 )
 
 

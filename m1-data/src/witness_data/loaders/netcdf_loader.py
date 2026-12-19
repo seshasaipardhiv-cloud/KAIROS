@@ -45,7 +45,8 @@ def write_netcdf(
         created_dims: dict[str, int] = {}
         for name, arr in sorted(variables.items()):
             c = np.ascontiguousarray(arr)
-            # NetCDF-3 supports float64/float32/int32/int16/int8/uint8->int16
+            # NetCDF-3 supports float64/float32/int32/int16/int8/uint8->int16 (preserve orig dtype attr)
+            orig_dtype = str(c.dtype)
             if c.dtype == np.uint8:
                 c = c.astype(np.int16)
             elif c.dtype not in (np.float64, np.float32, np.int32, np.int16, np.int8):
@@ -63,6 +64,8 @@ def write_netcdf(
                 dims.append(dname)
             var = nc.createVariable(name, c.dtype.char, tuple(dims))
             var[:] = c
+            if orig_dtype == "uint8":
+                var._orig_dtype = orig_dtype
     return out
 
 
@@ -82,10 +85,13 @@ def read_netcdf(path: str | Path) -> dict[str, Any]:
 
     if magic.startswith((b"CDF\x01", b"CDF\x02")):
         with netcdf_file(str(fp), mode="r", mmap=False) as nc:
-            variables = {
-                name: np.ascontiguousarray(var.data.copy())
-                for name, var in nc.variables.items()
-            }
+            variables: dict[str, np.ndarray] = {}
+            for name, var in nc.variables.items():
+                data = var.data.copy()
+                orig_dt = _decode_attr(var._attributes.get("_orig_dtype", ""))
+                if orig_dt == "uint8":
+                    data = data.astype(np.uint8)
+                variables[name] = np.ascontiguousarray(data)
             meta = {k: _decode_attr(v) for k, v in nc._attributes.items()}
         return {
             "format": "netcdf",

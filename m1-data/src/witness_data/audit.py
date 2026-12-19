@@ -9,10 +9,10 @@ from typing import Any
 
 import numpy as np
 
+from .cleaning import SENTINEL_VALUES
 from .contract import LANDSCAPE_SPEC
 from .hashing import get_code_version, sha256_file, write_json_canonical
 
-SENTINEL_VALUES = (-9999.0, -999.0, -32768.0, 9999.0, 99999.0)
 INVENTORY_COLUMNS = [
     "file",
     "format",
@@ -140,8 +140,8 @@ def _audit_csv(
         sig = tuple(r.get(c, "") for c in fieldnames)
         if sig in seen_exact:
             exact_dups += 1
-        else:
-            seen_exact.add(sig)
+            continue
+        seen_exact.add(sig)
         if time_col is not None:
             k = r.get(time_col, "")
             if k in seen_keys:
@@ -152,16 +152,19 @@ def _audit_csv(
     if total_dups > 0:
         defects.add("duplicates")
 
-    # Compute time range and gaps
+    # Compute time range and gaps (excluding sentinels and non-finite timestamps)
     time_range = ""
     time_issues: list[str] = []
     if time_col is not None and raw_rows:
         t_vals = []
         for r in raw_rows:
             try:
-                t_vals.append(float(r[time_col]))
+                tv = float(r[time_col])
             except (TypeError, ValueError):
-                pass
+                continue
+            if not np.isfinite(tv) or any(np.isclose(tv, sv, rtol=0.0, atol=1e-3) for sv in SENTINEL_VALUES):
+                continue
+            t_vals.append(tv)
         if t_vals:
             t_arr = np.sort(np.unique(np.asarray(t_vals, dtype=np.float64)))
             time_range = f"{t_arr[0]:.4g}..{t_arr[-1]:.4g}"
@@ -170,6 +173,29 @@ def _audit_csv(
                 if np.any(diffs > expected_dt_min * 1.05):
                     defects.add("time_gaps")
                     time_issues.append(f"time_gap_max={float(diffs.max()):.4g}")
+
+    def _infer_csv_dtype(col_name: str) -> str:
+        non_empty = [str(r.get(col_name, "")).strip() for r in raw_rows if str(r.get(col_name, "")).strip() != ""]
+        if not non_empty:
+            return "empty"
+        all_int = True
+        all_float = True
+        for s in non_empty:
+            try:
+                float(s)
+            except ValueError:
+                all_float = False
+                all_int = False
+                break
+            try:
+                int(s)
+            except ValueError:
+                all_int = False
+        if all_int:
+            return "int64"
+        if all_float:
+            return "float64"
+        return "string"
 
     for col in fieldnames:
         issues = list(time_issues)
@@ -204,7 +230,7 @@ def _audit_csv(
                 "layer": col,
                 "shape": f"({len(raw_rows)},)",
                 "columns": ";".join(fieldnames),
-                "dtypes": "float64",
+                "dtypes": _infer_csv_dtype(col),
                 "crs": "",
                 "extent": "",
                 "resolution": "",
@@ -325,7 +351,12 @@ def audit_directory(
         elif fmt == "npz":
             with np.load(fp, allow_pickle=False) as npz:
                 keys = sorted(npz.files)
-                if "landscape" in fp.name.lower() or ("elevation_m" in keys and "fuel_id" in keys):
+                is_landscape_npz = (
+                    "landscape" in fp.name.lower()
+                    or "terrain" in fp.name.lower()
+                    or bool(set(keys) & (set(LANDSCAPE_SPEC.keys()) - {"trust"}))
+                )
+                if is_landscape_npz:
                     missing = sorted(set(LANDSCAPE_SPEC.keys()) - set(keys))
                     if missing:
                         defects_detected.add("missing_layers")

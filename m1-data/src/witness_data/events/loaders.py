@@ -62,6 +62,15 @@ def _parse_event_dict(dataset: str, payload: dict[str, Any]) -> EventRecord:
         [[np.nan if x is None else float(x) for x in row] for row in raw_vals],
         dtype=np.float32,
     )
+    if mask.ndim != 2 or mask.shape != vals.shape:
+        raise ValueError(f"Event '{payload.get('event_id')}' obs_mask/obs_values must be matching 2D arrays")
+    if not np.all((mask == 0) | (mask == 1)):
+        raise ValueError(f"Event '{payload.get('event_id')}' obs_mask must contain only {{0, 1}}")
+    unobs = mask == 0
+    if np.any(unobs) and not np.all(np.isnan(vals[unobs])):
+        raise ValueError(
+            f"Event '{payload.get('event_id')}' has non-NaN obs_values where obs_mask == 0 (never emit no-fire for unobserved)"
+        )
     return EventRecord(
         dataset=str(dataset),
         event_id=str(payload["event_id"]),
@@ -127,7 +136,8 @@ def make_synthetic_event_standins(
         # Use sensor footprint clipped only when needed so tests stay meaningful, keeping native_res_m explicit
         scfg = dict(sensors[sensor_key])
         native_res = float(ds_info.get("native_res_m", scfg["footprint_m"]))
-        scfg["footprint_m"] = float(scfg["footprint_m"])
+        # Keep sensor operator footprint strictly aligned with recorded native_res_m
+        scfg["footprint_m"] = native_res
         scfg["tag"] = "simulated"
 
         cy = rng.uniform(0.3, 0.7) * (rows - 1)

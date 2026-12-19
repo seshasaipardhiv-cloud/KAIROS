@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Static offline enforcement check: ensure m1-data runtime code contains no network/LLM/CDN calls."""
+"""Static offline enforcement check: ensure m1-data code contains no network/LLM/CDN calls."""
 
 from __future__ import annotations
 
@@ -11,10 +11,16 @@ ROOT = Path(__file__).resolve().parents[1]
 FORBIDDEN_IMPORTS = {
     "requests",
     "urllib",
+    "urllib3",
     "http",
     "httpx",
     "aiohttp",
     "socket",
+    "ssl",
+    "websocket",
+    "websockets",
+    "grpc",
+    "xmlrpc",
     "openai",
     "anthropic",
     "boto3",
@@ -23,30 +29,35 @@ FORBIDDEN_IMPORTS = {
 }
 
 
-def check_source_tree(src_dir: Path) -> list[str]:
+def check_source_tree(dirs: Path | list[Path]) -> list[str]:
+    targets = [dirs] if isinstance(dirs, Path) else list(dirs)
     issues: list[str] = []
-    for py_file in sorted(src_dir.rglob("*.py")):
-        tree = ast.parse(py_file.read_text(encoding="utf-8"), filename=str(py_file))
-        for node in ast.walk(tree):
-            if isinstance(node, ast.Import):
-                for alias in node.names:
-                    top = alias.name.split(".")[0]
+    for base in targets:
+        if not base.exists():
+            continue
+        for py_file in sorted(base.rglob("*.py")):
+            tree = ast.parse(py_file.read_text(encoding="utf-8"), filename=str(py_file))
+            for node in ast.walk(tree):
+                if isinstance(node, ast.Import):
+                    for alias in node.names:
+                        top = alias.name.split(".")[0]
+                        if top in FORBIDDEN_IMPORTS:
+                            issues.append(f"{py_file}:{node.lineno}: forbidden import '{alias.name}'")
+                elif isinstance(node, ast.ImportFrom) and node.module:
+                    top = node.module.split(".")[0]
                     if top in FORBIDDEN_IMPORTS:
-                        issues.append(f"{py_file}:{node.lineno}: forbidden import '{alias.name}'")
-            elif isinstance(node, ast.ImportFrom) and node.module:
-                top = node.module.split(".")[0]
-                if top in FORBIDDEN_IMPORTS:
-                    issues.append(f"{py_file}:{node.lineno}: forbidden import from '{node.module}'")
+                        issues.append(f"{py_file}:{node.lineno}: forbidden import from '{node.module}'")
     return issues
 
 
 def main() -> int:
-    issues = check_source_tree(ROOT / "src")
+    scan_dirs = [ROOT / "src", ROOT / "tools", ROOT / "fixtures"]
+    issues = check_source_tree(scan_dirs)
     if issues:
         for msg in issues:
             print(msg, file=sys.stderr)
         return 1
-    print("OK: Zero network/LLM imports found in src/.")
+    print("OK: Zero network/LLM imports found in src/, tools/, and fixtures/.")
     return 0
 
 

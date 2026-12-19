@@ -26,11 +26,20 @@ def scan_paths(paths: list[Path]) -> list[tuple[str, int, str]]:
 
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description="Forbid 'guarantee*' language in model cards and docs.")
-    parser.add_argument("--root", default=str(ROOT / "docs"))
+    parser.add_argument("--root", default=None)
     args = parser.parse_args(argv)
 
-    base = Path(args.root)
-    targets = sorted(base.rglob("*.md")) if base.is_dir() else [base]
+    if args.root is not None:
+        base = Path(args.root)
+        targets = sorted(base.rglob("*.md")) if base.is_dir() else [base]
+    else:
+        targets = sorted(
+            {
+                *list((ROOT / "docs").rglob("*.md")),
+                *[ROOT / name for name in ("README.md", "INTERFACE.md", "REPORT.md", "QUESTIONS.md")],
+                ROOT / "fixtures" / "README.md",
+            }
+        )
     violations = scan_paths(targets)
     if violations:
         print(f"FAIL: Found {len(violations)} forbidden claim(s):", file=sys.stderr)

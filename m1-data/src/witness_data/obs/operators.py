@@ -114,16 +114,25 @@ def observe(
     quality = np.ones((rows_c, cols_c), dtype=np.float32)
     values = coarse.astype(np.float32).copy()
 
+    if external_cloud_mask is not None:
+        ext_cm = np.asarray(external_cloud_mask)
+        if ext_cm.shape != (rows_c, cols_c):
+            raise ValueError(
+                f"external_cloud_mask shape {ext_cm.shape} != expected coarse observation shape {(rows_c, cols_c)}"
+            )
+    else:
+        ext_cm = None
+
     for rc in range(rows_c):
         for cc in range(cols_c):
             cell_id = rc * cols_c + cc
-            # Quality in [0.1, 1.0] unless masked by cloud
+            # [ASSUMPTION] Representative sensor quality score in [0.35, 1.0] when degraded by clouds/noise
             q_rand = uniform01(seed, cell_id, step_id, stream_id=103)
-            q_val = 0.75 + 0.25 * q_rand if cloud_fraction > 0.0 or noise_std > 0.0 else 1.0
+            q_val = 0.35 + 0.65 * q_rand if cloud_fraction > 0.0 or noise_std > 0.0 else 1.0
 
             is_cloud = False
-            if external_cloud_mask is not None:
-                is_cloud = bool(external_cloud_mask[rc, cc])
+            if ext_cm is not None:
+                is_cloud = bool(ext_cm[rc, cc])
             elif cloud_fraction > 0.0:
                 is_cloud = uniform01(seed, cell_id, step_id, stream_id=104) < cloud_fraction
 

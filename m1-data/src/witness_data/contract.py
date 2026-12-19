@@ -168,6 +168,9 @@ def validate_landscape(
             errs.append(f"Landscape.{key}: dtype {arr.dtype} != expected {expected_dtype}")
         if not arr.flags["C_CONTIGUOUS"]:
             errs.append(f"Landscape.{key}: array is not C-contiguous")
+        if key in ("road_mask", "water_mask", "valid_mask"):
+            if not np.all((arr == 0) | (arr == 1)):
+                errs.append(f"Landscape.{key}: mask values must be binary {{0, 1}}")
         if np.issubdtype(arr.dtype, np.floating):
             if key == "canopy_cover":
                 errs.extend(_check_finite_range(f"Landscape.{key}", arr, 0.0, 1.0, allow_nan=allow_nan))
@@ -239,6 +242,9 @@ def validate_weather(
             errs.extend(_check_finite_range(f"Weather.{key}", arr, 0.0, 50.0, allow_nan=allow_nan))
         elif key == "wind_to_deg":
             errs.extend(_check_finite_range(f"Weather.{key}", arr, 0.0, 360.0, allow_nan=allow_nan))
+            finite_wd = arr[np.isfinite(arr)]
+            if finite_wd.size > 0 and float(finite_wd.max()) >= 360.0:
+                errs.append(f"Weather.{key}: max {float(finite_wd.max())} must be strictly < 360.0")
         elif key == "rh_pct":
             errs.extend(_check_finite_range(f"Weather.{key}", arr, 0.0, 100.0, allow_nan=allow_nan))
         elif key == "precip_mm":
@@ -289,22 +295,36 @@ def validate_observation(obs: Observation) -> list[str]:
     errs: list[str] = []
     if not isinstance(obs.sensor, str) or not obs.sensor:
         errs.append("Observation.sensor must be a non-empty string")
+    if not np.isfinite(obs.t_min_acquired):
+        errs.append(f"Observation.t_min_acquired must be finite, got {obs.t_min_acquired}")
+    if not np.isfinite(obs.latency_min) or float(obs.latency_min) < 0.0:
+        errs.append(f"Observation.latency_min must be finite and >= 0, got {obs.latency_min}")
+    if not np.isfinite(obs.footprint_m) or float(obs.footprint_m) <= 0.0:
+        errs.append(f"Observation.footprint_m must be finite and > 0, got {obs.footprint_m}")
     if obs.mask.ndim != 2:
         errs.append("Observation.mask must be 2D")
     if obs.mask.shape != obs.values.shape or obs.mask.shape != obs.quality.shape:
         errs.append("Observation mask/values/quality shapes must match")
     if str(obs.mask.dtype) != "uint8":
         errs.append(f"Observation.mask dtype must be uint8, got {obs.mask.dtype}")
+    elif not np.all((obs.mask == 0) | (obs.mask == 1)):
+        errs.append("Observation.mask values must be binary {0, 1}")
     if str(obs.values.dtype) != "float32":
         errs.append(f"Observation.values dtype must be float32, got {obs.values.dtype}")
     if str(obs.quality.dtype) != "float32":
         errs.append(f"Observation.quality dtype must be float32, got {obs.quality.dtype}")
+    else:
+        errs.extend(_check_finite_range("Observation.quality", obs.quality, 0.0, 1.0, allow_nan=False))
     if obs.mask.shape == obs.values.shape:
         unobserved = obs.mask == 0
+        observed = obs.mask == 1
         if np.any(unobserved):
             # Rule: an unobserved or cloud-masked cell is NEVER a no-fire label (must be NaN, not 0).
             if not np.all(np.isnan(obs.values[unobserved])):
                 errs.append("Observation.values must be NaN wherever mask == 0 (never emit no-fire for unobserved)")
+        if np.any(observed):
+            if not np.all(np.isfinite(obs.values[observed])):
+                errs.append("Observation.values must be finite wherever mask == 1")
     if obs.tag not in VALID_TAGS:
         errs.append(f"Observation.tag '{obs.tag}' not in {VALID_TAGS}")
     if errs:

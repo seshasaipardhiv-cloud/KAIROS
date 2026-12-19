@@ -128,7 +128,12 @@ def _convert_unit(canon: str, vals: np.ndarray, unit_hint: str | None) -> tuple[
 
 
 def _compute_gap_methods(t_grid: np.ndarray, present_mask: np.ndarray, dt_min: float) -> tuple[list[str], np.ndarray]:
-    """Classify each missing timestep by contiguous gap duration: <=1h linear, 1-6h diurnal, >6h imputed_long."""
+    """Classify each missing timestep by actual elapsed gap duration.
+
+    For interior gaps bounded by observations on both sides, k missing steps span
+    (k + 1) * dt_min between adjacent observations; edge gaps use k * dt_min.
+    Rules: <=60 min linear, (60, 360] min diurnal, >360 min imputed_long.
+    """
     n = t_grid.size
     methods = ["observed" if present_mask[i] else "missing" for i in range(n)]
     imputed_long = np.zeros(n, dtype=bool)
@@ -139,7 +144,9 @@ def _compute_gap_methods(t_grid: np.ndarray, present_mask: np.ndarray, dt_min: f
             while i < n and not present_mask[i]:
                 i += 1
             count = i - start
-            gap_min = count * float(dt_min)
+            is_interior = start > 0 and i < n
+            span_steps = count + 1 if is_interior else count
+            gap_min = span_steps * float(dt_min)
             if gap_min <= 60.0 + 1e-6:
                 label = "linear"
             elif gap_min <= 360.0 + 1e-6:
@@ -338,6 +345,8 @@ def clean_weather_rows(
 
     # 6. Align onto uniform dt_min grid
     t_arr = np.asarray(resolved_cols["t_min"], dtype=np.float64)
+    if t_arr.size == 0:
+        raise ValueError("Weather data contains zero valid finite 't_min' timestamps after sentinel cleaning")
     t_start = float(t_arr[0])
     t_end = float(t_arr[-1])
     n_steps = int(round((t_end - t_start) / float(dt_min))) + 1
@@ -346,6 +355,7 @@ def clean_weather_rows(
     aligned: dict[str, np.ndarray] = {k: np.full(n_steps, np.nan, dtype=np.float64) for k in WEATHER_SPEC.keys()}
     aligned["t_min"] = t_grid
     present_row = np.zeros(n_steps, dtype=bool)
+    off_grid_dropped: list[float] = []
     for row_i, tv in enumerate(t_arr):
         g_idx = int(round((tv - t_start) / float(dt_min)))
         if 0 <= g_idx < n_steps and abs((t_start + g_idx * dt_min) - tv) <= max(1e-3, dt_min * 0.1):
@@ -354,14 +364,23 @@ def clean_weather_rows(
                 if key == "t_min":
                     continue
                 aligned[key][g_idx] = resolved_cols[key][row_i]
+        else:
+            off_grid_dropped.append(float(tv))
 
     # 7. Gap rules (<=1h linear, 1-6h diurnal, >6h imputed_long) + precip spread
-    gap_methods, imputed_long = _compute_gap_methods(t_grid, present_row, float(dt_min))
+    row_gap_methods, imputed_long = _compute_gap_methods(t_grid, present_row, float(dt_min))
+    severity_rank = {"observed": 0, "linear": 1, "diurnal": 2, "imputed_long": 3}
+    merged_gap_methods = list(row_gap_methods)
+    per_field_gap_methods: dict[str, list[str]] = {}
     interpolated_cells = 0
     total_data_cells = 0
     for key in ("wind_speed_ms", "wind_to_deg", "temp_c", "rh_pct"):
         total_data_cells += n_steps
         per_field_methods, per_field_long = _compute_gap_methods(t_grid, np.isfinite(aligned[key]), float(dt_min))
+        per_field_gap_methods[key] = per_field_methods
+        for idx in range(n_steps):
+            if severity_rank.get(per_field_methods[idx], 0) > severity_rank.get(merged_gap_methods[idx], 0):
+                merged_gap_methods[idx] = per_field_methods[idx]
         # Merge per-field long-gap flag
         imputed_long |= per_field_long
         filled, n_imp = _fill_series_with_rules(
@@ -401,10 +420,13 @@ def clean_weather_rows(
         "interpolated_cells": int(interpolated_cells),
         "interpolated_fraction": float(interpolated_cells / max(total_data_cells, 1)),
         "long_gap_steps": int(np.sum(imputed_long)),
+        "off_grid_rows_dropped": len(off_grid_dropped),
+        "off_grid_timestamps": off_grid_dropped,
         "schema_matches": {k: {"canonical": v.canonical, "confidence": v.confidence, "unit_hint": v.unit_hint} for k, v in col_matches.items()},
     }
     flags = {
-        "gap_method": gap_methods,
+        "gap_method": merged_gap_methods,
+        "per_field_gap_method": per_field_gap_methods,
         "imputed_long": imputed_long,
         "observed_row": present_row,
     }
@@ -544,8 +566,13 @@ def clean_landscape(
 
     # Recompute slope/aspect AFTER regridding with Horn 3x3 (clip slope to [0, 85 deg])
     slope_dst, aspect_dst = horn_slope_aspect(elev_dst, dst_res_m)
-    if "slope_rad" in work and np.nanmax(work["slope_rad"]) > 85.0:
-        unit_fixes.append("slope_rad:recomputed_horn_replaced_suspected_percent")
+    if "slope_rad" in work:
+        slope_raw = work["slope_rad"]
+        slope_fin = slope_raw[np.isfinite(slope_raw)]
+        if slope_fin.size > 0 and float(np.max(slope_fin)) > 85.0:
+            unit_fixes.append("slope_rad:recomputed_horn_replaced_suspected_percent")
+        else:
+            unit_fixes.append("slope_rad:recomputed_horn_post_regrid")
     slope_dst = np.clip(slope_dst, 0.0, MAX_SLOPE_RAD).astype(np.float32)
 
     def _regrid_or_fuel_default(key: str, default_val: float) -> np.ndarray:

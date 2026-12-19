@@ -218,9 +218,10 @@ def read_geotiff(path: str | Path) -> dict[str, Any]:
     arr = np.frombuffer(buf, dtype=np_dt.newbyteorder(endian)).reshape((rows, cols))
     arr = np.ascontiguousarray(arr.astype(np_dt, copy=True))
 
-    res_x = 1.0
+    res_x, res_y = 1.0, 1.0
     if 33550 in tags and len(tags[33550]) >= 2:
         res_x = float(tags[33550][0])
+        res_y = float(tags[33550][1])
     origin_x, origin_y = 0.0, 0.0
     if 33922 in tags and len(tags[33922]) >= 5:
         origin_x = float(tags[33922][3])
@@ -250,6 +251,7 @@ def read_geotiff(path: str | Path) -> dict[str, Any]:
         "shape": arr.shape,
         "crs": crs,
         "res_m": res_x,
+        "res_y_m": res_y,
         "origin_x": origin_x,
         "origin_y": origin_y,
         "nodata": nodata,

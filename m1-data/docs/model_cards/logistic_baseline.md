@@ -16,23 +16,27 @@ Not intended for autonomous operational dispatch without domain review and real-
 
 | Metric | Value |
 | --- | --- |
-| `brier_after_cal` | `0.149876` |
-| `brier_before_cal` | `0.142821` |
-| `ece_after_cal` | `0.034783` |
-| `ece_before_cal` | `0.025929` |
-| `n_events` | `4` |
-| `n_samples` | `10752` |
-| `pr_auc` | `0.867861` |
-| `roc_auc` | `0.877293` |
+| `brier_after_cal` | `0.144767` |
+| `brier_before_cal` | `0.13997` |
+| `cutoff_step` | `12` |
+| `ece_after_cal` | `0.0552` |
+| `ece_before_cal` | `0.047122` |
+| `n_dev_events` | `3` |
+| `n_dev_samples` | `8064` |
+| `n_test_events` | `1` |
+| `n_test_samples` | `2688` |
+| `pr_auc` | `0.879641` |
+| `roc_auc` | `0.885251` |
+| `weather_step` | `6` |
 
 ## Split-Conformal Risk Control (Event-Disjoint)
 
 | Metric | Value |
 | --- | --- |
 | Target `alpha` | `0.1` |
-| Probability threshold | `0.423611` |
-| Empirical miss rate | `0.226459` |
-| Flagged area fraction | `0.481771` |
+| Probability threshold | `0.337127` |
+| Empirical miss rate | `0.0` |
+| Flagged area fraction | `0.957217` |
 
 Miss rate is reported strictly alongside flagged area fraction. Under distribution shift
 between calibration and deployment events, empirical miss rates may exceed `alpha`.
@@ -50,4 +54,4 @@ between calibration and deployment events, empirical miss rates may exceed `alph
 
 ## Notes
 
-Trained and evaluated strictly on offline synthetic events (`tag=simulated`). Identical whole-event CV folds used for logistic baseline and gradient boosting comparison.
+Trained and calibrated strictly on offline synthetic dev events (`tag=simulated`). Event `syn_ev_3` was strictly held out prior to model training, calibration, and split-conformal evaluation. Identical whole-event CV folds used for baseline vs GBDT.

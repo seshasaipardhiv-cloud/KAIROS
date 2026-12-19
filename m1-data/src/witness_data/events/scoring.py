@@ -60,6 +60,20 @@ def score_event_track_a(
             f"label_res_m={event.label_res_m} < native_res_m={event.native_res_m}"
         )
 
+    # Cross-check event label grid shape against expected coarse shape implied by native_res_m
+    fine_arr = np.asarray(prediction_fine_mask)
+    if fine_arr.ndim != 2:
+        raise ValueError(f"Expected 2D prediction_fine_mask, got {fine_arr.ndim}D")
+    expected_factor = max(1, int(round(float(event.native_res_m) / float(fine_cell_m))))
+    max_rows_c = int(np.ceil(fine_arr.shape[0] / expected_factor))
+    max_cols_c = int(np.ceil(fine_arr.shape[1] / expected_factor))
+    if event.obs_values.shape[0] > max_rows_c or event.obs_values.shape[1] > max_cols_c:
+        raise ValueError(
+            f"Rejected likely upsampled label for event '{event.event_id}': "
+            f"obs_values shape {event.obs_values.shape} is finer than expected max {(max_rows_c, max_cols_c)} "
+            f"at native_res_m={event.native_res_m}m (fine_cell_m={fine_cell_m}m)"
+        )
+
     # Apply the sensor observation operator with ZERO cloud/noise added to prediction so we compare
     # the predicted footprint-aggregated active fraction directly against observed valid cells.
     pred_sensor_cfg = dict(event.sensor_cfg)
@@ -101,7 +115,7 @@ def score_event_track_a(
     y_pred = (pred_prob >= float(threshold)).astype(np.int32)
 
     if np.unique(y_true).size < 2:
-        pr_auc = 1.0 if np.array_equal(y_true, y_pred) else 0.0
+        pr_auc = float("nan")
     else:
         pr_auc = float(average_precision_score(y_true, pred_prob))
 
@@ -121,7 +135,7 @@ def score_event_track_a(
         "tag": event.tag,
         "n_observed_cells": n_obs,
         "n_masked_excluded": n_masked,
-        "pr_auc": round(pr_auc, 6),
+        "pr_auc": round(pr_auc, 6) if np.isfinite(pr_auc) else float("nan"),
         "iou": round(iou, 6),
         "dice": round(dice, 6),
         "brier": round(brier, 6),
@@ -153,10 +167,17 @@ def split_events_forward_in_time(
     events: list[EventRecord],
     test_fraction: float = 0.25,
 ) -> tuple[list[EventRecord], list[EventRecord]]:
-    """Strict chronological forward-in-time split (train strictly <= test start)."""
+    """Strict chronological forward-in-time split on distinct timestamps (max train < min test)."""
     if not events:
         return [], []
-    ordered = sorted(events, key=lambda e: (e.t_min, e.event_id))
-    n_test = max(1, int(round(len(ordered) * float(test_fraction))))
-    cut = max(1, len(ordered) - n_test) if len(ordered) > 1 else 1
-    return ordered[:cut], ordered[cut:]
+    unique_t = sorted({float(e.t_min) for e in events})
+    if len(unique_t) < 2:
+        raise ValueError(
+            f"split_events_forward_in_time requires at least 2 distinct timestamps, got {len(unique_t)}"
+        )
+    n_test_t = max(1, int(round(len(unique_t) * float(test_fraction))))
+    cut_t_idx = max(1, min(len(unique_t) - 1, len(unique_t) - n_test_t))
+    t_cut = unique_t[cut_t_idx]
+    train = sorted([e for e in events if float(e.t_min) < t_cut], key=lambda e: (e.t_min, e.event_id))
+    test = sorted([e for e in events if float(e.t_min) >= t_cut], key=lambda e: (e.t_min, e.event_id))
+    return train, test

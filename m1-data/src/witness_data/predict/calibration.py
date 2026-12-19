@@ -26,6 +26,25 @@ def _logit(p: np.ndarray) -> np.ndarray:
     return np.log(pc / (1.0 - pc))
 
 
+def fit_calibrator(raw_probs: np.ndarray, y_true: np.ndarray, method: str = "isotonic", seed: int = 0):
+    """Fit a probability calibrator strictly on the supplied calibration/training split."""
+    rp = np.clip(np.asarray(raw_probs, dtype=np.float64), 0.0, 1.0)
+    yt = np.asarray(y_true, dtype=np.int32)
+    method_key = method.strip().lower()
+    if method_key not in ("isotonic", "platt"):
+        raise ValueError(f"Unsupported calibration method '{method}'; choose 'isotonic' or 'platt'")
+    if np.unique(yt).size < 2:
+        const_val = float(np.mean(yt))
+        return lambda p: np.full(np.asarray(p).shape, const_val, dtype=np.float64)
+    if method_key == "isotonic":
+        iso = IsotonicRegression(y_min=0.0, y_max=1.0, out_of_bounds="clip")
+        iso.fit(rp, yt)
+        return lambda p: np.clip(iso.predict(np.clip(np.asarray(p, dtype=np.float64), 0.0, 1.0)), 0.0, 1.0)
+    lr = LogisticRegression(max_iter=500, random_state=int(seed))
+    lr.fit(_logit(rp).reshape(-1, 1), yt)
+    return lambda p: np.clip(lr.predict_proba(_logit(p).reshape(-1, 1))[:, 1], 0.0, 1.0)
+
+
 def calibrate_in_fold(
     raw_probs: np.ndarray,
     y_true: np.ndarray,
@@ -51,19 +70,24 @@ def calibrate_in_fold(
         y_tr = yt[tr]
         p_tr = rp[tr]
         p_va = rp[va]
-        if np.unique(y_tr).size < 2:
-            cal[va] = float(np.mean(y_tr))
+        fin_tr = np.isfinite(p_tr)
+        fin_va = np.isfinite(p_va)
+        if not np.any(fin_va):
+            continue
+        if not np.any(fin_tr) or np.unique(y_tr[fin_tr]).size < 2:
+            fill_v = float(np.mean(y_tr[fin_tr])) if np.any(fin_tr) else float(np.mean(y_tr))
+            cal[va[fin_va]] = fill_v
         elif method_key == "isotonic":
             iso = IsotonicRegression(y_min=0.0, y_max=1.0, out_of_bounds="clip")
-            iso.fit(p_tr, y_tr)
-            cal[va] = iso.predict(p_va)
+            iso.fit(p_tr[fin_tr], y_tr[fin_tr])
+            cal[va[fin_va]] = iso.predict(p_va[fin_va])
         else:
             lr = LogisticRegression(max_iter=500, random_state=f_idx)
-            lr.fit(_logit(p_tr).reshape(-1, 1), y_tr)
-            cal[va] = lr.predict_proba(_logit(p_va).reshape(-1, 1))[:, 1]
+            lr.fit(_logit(p_tr[fin_tr]).reshape(-1, 1), y_tr[fin_tr])
+            cal[va[fin_va]] = lr.predict_proba(_logit(p_va[fin_va]).reshape(-1, 1))[:, 1]
 
-    covered = np.isfinite(cal)
-    cal_final = np.clip(np.nan_to_num(cal, nan=0.5), 0.0, 1.0)
+    covered = np.isfinite(cal) & np.isfinite(rp)
+    cal_final = np.where(np.isfinite(cal), np.clip(cal, 0.0, 1.0), np.nan)
     brier_before = float(brier_score_loss(yt[covered], rp[covered])) if np.any(covered) else float("nan")
     brier_after = float(brier_score_loss(yt[covered], cal_final[covered])) if np.any(covered) else float("nan")
     ece_before, _ = compute_calibration(yt[covered], rp[covered]) if np.any(covered) else (float("nan"), [])
@@ -115,11 +139,16 @@ def split_conformal_risk_control(
     if n_pos == 0:
         raise ValueError("Calibration split has zero positive examples")
 
-    level = min(1.0, math.ceil((n_pos + 1) * (1.0 - float(alpha))) / float(n_pos))
+    raw_rank = int(math.ceil((n_pos + 1) * (1.0 - float(alpha))))
     sorted_s = np.sort(pos_scores)
-    q_idx = min(n_pos - 1, max(0, int(math.ceil(level * n_pos)) - 1))
-    q_hat = float(sorted_s[q_idx])
-    threshold = float(np.clip(1.0 - q_hat, 0.0, 1.0))
+    if raw_rank > n_pos:
+        # Standard finite-sample conservative conformal rule: q_hat = +inf (flag all cells, threshold=0.0)
+        q_hat = 1.0
+        threshold = 0.0
+    else:
+        q_idx = max(0, raw_rank - 1)
+        q_hat = float(sorted_s[q_idx])
+        threshold = float(np.clip(1.0 - q_hat, 0.0, 1.0))
 
     flagged = tp >= threshold
     flagged_area_fraction = float(np.mean(flagged)) if flagged.size > 0 else 0.0

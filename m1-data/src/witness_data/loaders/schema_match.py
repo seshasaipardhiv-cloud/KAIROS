@@ -12,7 +12,9 @@ from ..config import DEFAULT_CONFIG_DIR, load_yaml
 
 
 class SchemaMatchError(ValueError):
-    """Raised when a raw column/layer cannot be mapped above min_confidence."""
+    """Raised when a raw column/layer cannot be mapped above min_confidence
+    or when two distinct raw columns collide on the same canonical field.
+    """
 
 
 @dataclass(frozen=True)
@@ -32,29 +34,29 @@ def _normalize(name: str) -> str:
 
 def _infer_unit_hint(raw_norm: str, canonical: str, unit_rules: dict[str, Any]) -> str | None:
     if canonical == "wind_to_deg":
-        if "from" in raw_norm:
+        if re.search(r"(^|_)from($|_)", raw_norm):
             return "from_deg"
-        if "to" in raw_norm:
+        if re.search(r"(^|_)to($|_)", raw_norm):
             return "to_deg"
         return None
     if canonical == "temp_c":
-        if re.search(r"(^|_)f($|_)|fahrenheit", raw_norm):
+        if re.search(r"(^|_)f($|_)|(^|_)fahrenheit($|_)", raw_norm):
             return "F"
-        if re.search(r"(^|_)k($|_)|kelvin", raw_norm):
+        if re.search(r"(^|_)k($|_)|(^|_)kelvin($|_)", raw_norm):
             return "K"
-        if re.search(r"(^|_)c($|_)|celsius", raw_norm):
+        if re.search(r"(^|_)c($|_)|(^|_)celsius($|_)", raw_norm):
             return "C"
     if canonical == "rh_pct":
-        if "frac" in raw_norm or "ratio" in raw_norm:
+        if re.search(r"(^|_)frac(tion)?($|_)|(^|_)ratio($|_)", raw_norm):
             return "frac"
-        if "pct" in raw_norm or "percent" in raw_norm:
+        if re.search(r"(^|_)pct($|_)|(^|_)percent($|_)", raw_norm):
             return "pct"
     if canonical == "slope_rad":
-        if "pct" in raw_norm or "percent" in raw_norm:
+        if re.search(r"(^|_)pct($|_)|(^|_)percent($|_)", raw_norm):
             return "pct"
-        if "deg" in raw_norm:
+        if re.search(r"(^|_)deg(rees)?($|_)", raw_norm):
             return "deg"
-        if "rad" in raw_norm:
+        if re.search(r"(^|_)rad(ians)?($|_)", raw_norm):
             return "rad"
     if canonical == "wind_speed_ms":
         for tok in ("kmh", "kph", "mph", "kt", "ms"):
@@ -66,16 +68,16 @@ def _infer_unit_hint(raw_norm: str, canonical: str, unit_rules: dict[str, Any]) 
         if re.search(r"(^|_)mm($|_)", raw_norm):
             return "mm"
     if canonical == "elevation_m":
-        if re.search(r"(^|_)ft($|_)|feet", raw_norm):
+        if re.search(r"(^|_)ft($|_)|(^|_)feet($|_)", raw_norm):
             return "ft"
-        if re.search(r"(^|_)m($|_)|meter", raw_norm):
+        if re.search(r"(^|_)m($|_)|(^|_)meters?($|_)", raw_norm):
             return "m"
     if canonical == "t_min":
-        if re.search(r"(^|_)s(ec)?($|_)", raw_norm):
+        if re.search(r"(^|_)s(ec(onds)?)?($|_)", raw_norm):
             return "s"
-        if re.search(r"(^|_)h(r|our)?($|_)", raw_norm):
+        if re.search(r"(^|_)h(r|ours?)?($|_)", raw_norm):
             return "h"
-        if re.search(r"(^|_)min($|_)", raw_norm):
+        if re.search(r"(^|_)min(utes)?($|_)", raw_norm):
             return "min"
     for unit_key in unit_rules:
         uk = _normalize(str(unit_key))
@@ -164,6 +166,7 @@ class SchemaMatcher:
         threshold = self.min_confidence if min_confidence is None else float(min_confidence)
         results: dict[str, MatchResult] = {}
         failures: list[str] = []
+        canon_owners: dict[str, list[str]] = {}
         for name in raw_names:
             res = self.score_name(name)
             if res.confidence < threshold or not res.canonical:
@@ -172,8 +175,15 @@ class SchemaMatcher:
                 )
             else:
                 results[name] = res
+                canon_owners.setdefault(res.canonical, []).append(name)
         if failures:
             raise SchemaMatchError(
                 "Halting due to low-confidence schema match(es): " + "; ".join(failures)
+            )
+        collisions = {k: v for k, v in canon_owners.items() if len(v) > 1}
+        if collisions:
+            detail = "; ".join(f"'{canon}' <- {cols}" for canon, cols in sorted(collisions.items()))
+            raise SchemaMatchError(
+                f"Halting due to ambiguous duplicate canonical mapping(s): {detail}"
             )
         return results

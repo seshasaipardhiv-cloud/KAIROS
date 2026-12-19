@@ -139,7 +139,7 @@ def train_and_evaluate_cv(
         covered = np.isfinite(oof)
         overall = _safe_binary_metrics(y_arr[covered], oof[covered]) if np.any(covered) else {}
         results[mkey] = {
-            "oof_prob": np.ascontiguousarray(np.nan_to_num(oof, nan=0.5), dtype=np.float32),
+            "oof_prob": np.ascontiguousarray(oof, dtype=np.float32),
             "covered_mask": covered,
             "fold_metrics": fold_metrics,
             **overall,

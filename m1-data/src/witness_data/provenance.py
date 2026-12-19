@@ -86,7 +86,7 @@ SELECT
     l.code_version,
     l.checksum,
     COUNT(DISTINCT e.input_layer) AS upstream_count,
-    COUNT(DISTINCT c.row_idx * 1000000 + c.col_idx) AS tracked_cells
+    COUNT(DISTINCT c.row_idx || ':' || c.col_idx) AS tracked_cells
 FROM layers l
 LEFT JOIN lineage e ON l.layer_name = e.output_layer
 LEFT JOIN cell_lineage c ON l.layer_name = c.layer_name
@@ -194,7 +194,10 @@ class ProvenanceStore:
         qflags = np.full(rows * cols, quality_flag, dtype=object)
         if overrides:
             for (r, c), (ov_method, ov_flag) in overrides.items():
-                idx = int(r) * cols + int(c)
+                ri, ci = int(r), int(c)
+                if not (0 <= ri < rows and 0 <= ci < cols):
+                    raise IndexError(f"Override coordinate ({ri}, {ci}) out of bounds for shape ({rows}, {cols})")
+                idx = ri * cols + ci
                 methods[idx] = ov_method
                 qflags[idx] = ov_flag
 

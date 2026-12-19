@@ -24,6 +24,7 @@ TRACEABILITY_ROWS: list[dict[str, str]] = [
     {"core_dataset": "Exposure / WUI", "array_name": "asset_value", "artifact_file": "Landscape.npz", "consuming_module": "m3-decision", "tag": "derived"},
     {"core_dataset": "Domain Validity", "array_name": "valid_mask", "artifact_file": "Landscape.npz", "consuming_module": "m2-physics", "tag": "derived"},
     {"core_dataset": "Multi-Source Disagreement", "array_name": "trust", "artifact_file": "Landscape.npz", "consuming_module": "m4-platform", "tag": "derived"},
+    {"core_dataset": "Meteorology Time Series", "array_name": "t_min", "artifact_file": "Weather.npz", "consuming_module": "m2-physics", "tag": "derived"},
     {"core_dataset": "Meteorology Time Series", "array_name": "wind_speed_ms", "artifact_file": "Weather.npz", "consuming_module": "m2-physics", "tag": "derived"},
     {"core_dataset": "Meteorology Time Series", "array_name": "wind_to_deg", "artifact_file": "Weather.npz", "consuming_module": "m2-physics", "tag": "derived"},
     {"core_dataset": "Meteorology Time Series", "array_name": "temp_c", "artifact_file": "Weather.npz", "consuming_module": "m2-physics", "tag": "derived"},

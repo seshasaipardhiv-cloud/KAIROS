@@ -15,7 +15,14 @@ if str(ROOT / "src") not in sys.path:
     sys.path.insert(0, str(ROOT / "src"))
 
 from witness_data.audit import audit_directory
-from witness_data.cleaning import clean_landscape, clean_weather_rows, regrid_area_weighted, fill_nan_nearest, replace_sentinels_with_nan
+from witness_data.cleaning import (
+    SENTINEL_VALUES,
+    clean_landscape,
+    clean_weather_rows,
+    fill_nan_nearest,
+    regrid_area_weighted,
+    replace_sentinels_with_nan,
+)
 from witness_data.config import load_pipeline_config
 from witness_data.contract import (
     LANDSCAPE_SPEC,
@@ -97,7 +104,7 @@ def run_pipeline(config_path: str | Path, raw_dir: str | Path, out_dir: str | Pa
                 raw_total += 1
                 try:
                     fv = float(v)
-                    if not np.isfinite(fv) or abs(fv + 9999.0) < 1e-3:
+                    if not np.isfinite(fv) or any(np.isclose(fv, sv, rtol=0.0, atol=1e-3) for sv in SENTINEL_VALUES):
                         raw_bad += 1
                 except (TypeError, ValueError):
                     raw_bad += 1
@@ -166,22 +173,41 @@ def run_pipeline(config_path: str | Path, raw_dir: str | Path, out_dir: str | Pa
     assert_valid(validate_scenario(scenario), "Scenario.json")
     write_json_canonical(out / "Scenario.json", scenario)
 
-    # 6. DuckDB provenance store
+    # 6. DuckDB provenance store (tracks landscape, optional coarse DEM, weather, and cell-level sentinel overrides)
     db_path = out / "provenance.duckdb"
     if db_path.exists():
         db_path.unlink()
     raw_land_sha = sha256_file(land_src)
+    ts_str = str(l_meta["elevation_m"]["timestamp"])
+    elev_overrides: dict[tuple[int, int], tuple[str, str]] = {}
+    if "elevation_m" in raw_land and raw_land["elevation_m"].shape == grid.shape:
+        elev_raw_nan, _ = replace_sentinels_with_nan(raw_land["elevation_m"])
+        for rr, cc in np.argwhere(~np.isfinite(elev_raw_nan)):
+            elev_overrides[(int(rr), int(cc))] = ("nearest_fill", "sentinel_replaced")
+
     with ProvenanceStore(db_path) as store:
         store.register_layer(
             layer_name=land_src.name,
             source=f"file://{land_src.name}",
             native_res_m=grid.cell_m,
             native_crs=grid.crs,
-            timestamp="2026-06-01T00:00:00Z",
+            timestamp=ts_str,
             quality="raw_input",
             tag="simulated",
             checksum=raw_land_sha,
         )
+        if coarse_npy.is_file():
+            c_meta = c_loaded.get("meta", {})
+            store.register_layer(
+                layer_name=coarse_npy.name,
+                source=f"file://{coarse_npy.name}",
+                native_res_m=float(c_meta.get("res_m", grid.cell_m * 2.0)),
+                native_crs=str(c_meta.get("crs", grid.crs)),
+                timestamp=ts_str,
+                quality="raw_coarse_estimate",
+                tag=str(c_meta.get("tag", "simulated")),
+                checksum=sha256_file(coarse_npy),
+            )
         for k, arr in sorted(cleaned_land.items()):
             cs = sha256_array(arr)
             store.register_layer(
@@ -189,12 +215,38 @@ def run_pipeline(config_path: str | Path, raw_dir: str | Path, out_dir: str | Pa
                 source="witness_m1.cleaning",
                 native_res_m=grid.cell_m,
                 native_crs=grid.crs,
-                timestamp="2026-06-01T00:00:00Z",
+                timestamp=ts_str,
                 quality="cleaned_contract_valid",
                 tag="derived",
                 checksum=cs,
             )
             store.record_lineage(k, land_src.name, "clean_and_regrid", {"dst_res_m": grid.cell_m})
+            if k == "trust" and coarse_npy.is_file():
+                store.record_lineage("trust", coarse_npy.name, "disagreement_trust", {"dst_res_m": grid.cell_m})
+        wea_src_path = wea_csv if wea_csv.is_file() else wea_npz
+        store.register_layer(
+            layer_name=wea_src_name,
+            source=f"file://{wea_src_name}",
+            native_res_m=grid.cell_m,
+            native_crs=grid.crs,
+            timestamp=ts_str,
+            quality="raw_input",
+            tag="simulated",
+            checksum=sha256_file(wea_src_path),
+        )
+        for k, arr in sorted(cleaned_wea.items()):
+            layer_key = f"weather.{k}"
+            store.register_layer(
+                layer_name=layer_key,
+                source="witness_m1.cleaning",
+                native_res_m=grid.cell_m,
+                native_crs=grid.crs,
+                timestamp=ts_str,
+                quality="cleaned_contract_valid",
+                tag="derived",
+                checksum=sha256_array(arr),
+            )
+            store.record_lineage(layer_key, wea_src_name, "clean_weather", {"dt_min": grid.dt_min})
         store.register_grid_cell_lineage(
             layer_name="elevation_m",
             values=cleaned_land["elevation_m"],
@@ -204,6 +256,7 @@ def run_pipeline(config_path: str | Path, raw_dir: str | Path, out_dir: str | Pa
             quality_flag="ok",
             tag="derived",
             checksum=sha256_array(cleaned_land["elevation_m"]),
+            overrides=elev_overrides or None,
         )
 
     # 7. Quality report + dataset traceability CSV
