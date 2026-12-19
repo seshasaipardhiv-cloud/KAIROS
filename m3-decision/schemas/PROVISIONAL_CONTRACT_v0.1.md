@@ -132,6 +132,7 @@ Contains:
   - `line_cells_built` (int)
   - `cells_suppressed` (int)
   - `observe_actions` (int)
+  - `withdraw_actions` (int)
   - `units_lost` (int)
   - `replan_count` (int)
   - `containment_time_s` (`float | null`)

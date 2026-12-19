@@ -51,13 +51,16 @@ def _act_toward_target(
 ) -> dict[str, Any]:
     dt_s = float(st.config["time"]["dt_s"])
     h, w = st.state.shape
-    is_aerial = unit.spec.max_slope_deg >= 89.0
+    is_aerial = unit.spec.is_aerial
     cost = build_cost_raster(st.state, slope_deg, unit.spec, roads=roads, avoid_burning=True)
 
     # Refill if capacity exhausted
     if unit.capacity < 1.0 and (unit.spec.can_suppress or unit.spec.can_build_line):
         depot = _nearest_depot(unit.cell, depots)
-        if depot is not None and unit.cell != depot:
+        if depot is None:
+            reservations.reserve(step_idx, unit.cell, unit.unit_id)
+            return unit.idle("no_depot_available", dt_s)
+        if unit.cell != depot:
             nxt, _ = next_step_toward(
                 cost, unit.cell, depot, unit.spec.speed_cells_per_step, step_idx, unit.unit_id, reservations,
                 occupied_cells=occupied_others, allow_overfly=is_aerial,
@@ -92,7 +95,16 @@ def _act_toward_target(
                 and reservations.is_available(step_idx, nb, unit.unit_id)
             ]
             if escape:
-                nxt = escape[0]
+                burning = np.argwhere(st.state == CellState.BURNING)
+                if len(burning) > 0:
+                    nxt = max(
+                        escape,
+                        key=lambda cell: min(
+                            abs(cell[0] - int(b[0])) + abs(cell[1] - int(b[1])) for b in burning
+                        ),
+                    )
+                else:
+                    nxt = escape[0]
                 if reservations.reserve(step_idx, nxt, unit.unit_id):
                     return unit.move_to(nxt, f"{reason}_step_off", dt_s)
             reservations.reserve(step_idx, unit.cell, unit.unit_id)
@@ -143,6 +155,20 @@ def _pre_tick_units(
             active_units.append(u)
     remaining_positions = {u.cell for u in active_units}
     return status_actions, active_units, remaining_positions
+
+
+def _build_pos_counts(active_units: list[Unit]) -> dict[tuple[int, int], int]:
+    counts: dict[tuple[int, int], int] = {}
+    for u in active_units:
+        counts[u.cell] = counts.get(u.cell, 0) + 1
+    return counts
+
+
+def _pop_pos(counts: dict[tuple[int, int], int], cell: tuple[int, int]) -> None:
+    if counts.get(cell, 0) <= 1:
+        counts.pop(cell, None)
+    else:
+        counts[cell] -= 1
 
 
 class _BasePolicy:
@@ -201,10 +227,11 @@ class B1NearestBurningPolicy(_BasePolicy):
     ) -> list[dict[str, Any]]:
         dt_s = float(engine_state.config["time"]["dt_s"])
         burning = [tuple(map(int, p)) for p in np.argwhere(engine_state.state == CellState.BURNING)]
-        actions_map, active_units, rem_pos = _pre_tick_units(step_idx, units, engine_state, reservations)
+        actions_map, active_units, _ = _pre_tick_units(step_idx, units, engine_state, reservations)
+        pos_counts = _build_pos_counts(active_units)
         claimed_targets: set[tuple[int, int]] = set()
         for u in active_units:
-            rem_pos.discard(u.cell)
+            _pop_pos(pos_counts, u.cell)
             if not u.spec.can_suppress or not burning:
                 reservations.reserve(step_idx, u.cell, u.unit_id)
                 actions_map[u.unit_id] = u.idle("b1_no_target", dt_s)
@@ -215,7 +242,7 @@ class B1NearestBurningPolicy(_BasePolicy):
             actions_map[u.unit_id] = _act_toward_target(
                 u, target, "suppress", "b1_nearest_burning",
                 step_idx, engine_state, slope_deg, self.roads, self.depots, reservations,
-                occupied_others=rem_pos,
+                occupied_others=set(pos_counts),
             )
         return [actions_map[u.unit_id] for u in units]
 
@@ -257,10 +284,11 @@ class B2PerimeterPolicy(_BasePolicy):
     ) -> list[dict[str, Any]]:
         dt_s = float(engine_state.config["time"]["dt_s"])
         remaining = [c for c in self._perimeter if engine_state.state[c[0], c[1]] == CellState.UNBURNED]
-        actions_map, active_units, rem_pos = _pre_tick_units(step_idx, units, engine_state, reservations)
+        actions_map, active_units, _ = _pre_tick_units(step_idx, units, engine_state, reservations)
+        pos_counts = _build_pos_counts(active_units)
         claimed: set[tuple[int, int]] = set()
         for u in active_units:
-            rem_pos.discard(u.cell)
+            _pop_pos(pos_counts, u.cell)
             if not u.spec.can_build_line or not remaining:
                 reservations.reserve(step_idx, u.cell, u.unit_id)
                 actions_map[u.unit_id] = u.idle("b2_perimeter_complete", dt_s)
@@ -274,7 +302,7 @@ class B2PerimeterPolicy(_BasePolicy):
             actions_map[u.unit_id] = _act_toward_target(
                 u, target, "build_line", self.name,
                 step_idx, engine_state, slope_deg, self.roads, self.depots, reservations,
-                occupied_others=rem_pos,
+                occupied_others=set(pos_counts),
             )
         return [actions_map[u.unit_id] for u in units]
 
@@ -331,10 +359,11 @@ class B3HumanHeuristicPolicy(_BasePolicy):
                     tasks.append((200.0 + cross * 5.0, "build_line", nb, "b3_flank_anchor"))
 
         tasks.sort(key=lambda t: (-t[0], t[2][0], t[2][1]))
-        actions_map, active_units, rem_pos = _pre_tick_units(step_idx, units, engine_state, reservations)
+        actions_map, active_units, _ = _pre_tick_units(step_idx, units, engine_state, reservations)
+        pos_counts = _build_pos_counts(active_units)
         claimed: set[tuple[int, int]] = set()
         for u in active_units:
-            rem_pos.discard(u.cell)
+            _pop_pos(pos_counts, u.cell)
             chosen = None
             for _, mode, target, reason in tasks:
                 if target in claimed:
@@ -354,6 +383,6 @@ class B3HumanHeuristicPolicy(_BasePolicy):
                 actions_map[u.unit_id] = _act_toward_target(
                     u, target, mode, reason,
                     step_idx, engine_state, slope_deg, self.roads, self.depots, reservations,
-                    occupied_others=rem_pos,
+                    occupied_others=set(pos_counts),
                 )
         return [actions_map[u.unit_id] for u in units]

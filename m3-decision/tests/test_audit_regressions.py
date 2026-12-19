@@ -396,6 +396,281 @@ class TestAuditRegressions(unittest.TestCase):
         with self.assertRaises(ValueError):
             assert_seeds_disjoint([], [1, 2])
 
+    def test_b01_active_fire_p20_zero_cut_feasible(self) -> None:
+        p20 = [120.0] * 9
+        p20[4] = 0.0  # burning cell (1, 1)
+        inst = {
+            "instance_id": "b01_active_fire",
+            "rows": 3,
+            "cols": 3,
+            "fires": [[1, 1]],
+            "assets": [[0, 0]],
+            "barriers": [],
+            "cell_build_time_s": [10.0] * 9,
+            "p20_s": p20,
+            "travel_s": 10.0,
+            "egress_s": 10.0,
+            "boundary_is_anchor": False,
+            "safety_margin_fraction": 0.15,
+        }
+        sol = solve_cut_with_rust(inst)
+        self.assertTrue(sol["feasible"])
+        self.assertEqual(sol["min_active_p20_s"], 120.0)
+        self.assertAlmostEqual(sol["total_cost_s"], 40.0, places=5)
+
+    def test_b02_extract_line_closes_diagonals_and_protects_assets(self) -> None:
+        from collections import deque
+        state = np.zeros((5, 5), dtype=np.uint8)
+        state[2, 2] = CellState.BURNING
+        af = ArrivalFields(
+            p20=np.full((5, 5), 1000.0, dtype=np.float32),
+            p50=np.full((5, 5), 1000.0, dtype=np.float32),
+            p80=np.full((5, 5), 1000.0, dtype=np.float32),
+            burn_prob=np.ones((5, 5), dtype=np.float32),
+            metadata={},
+        )
+        inst = build_cut_instance(
+            instance_id="b02_diag",
+            state=state,
+            arrival=af,
+            assets=[{"id": "a", "cell": [0, 0], "value": 100.0}],
+            cell_build_time_s=10.0,
+            travel_s=0.0,
+            egress_s=0.0,
+            boundary_is_anchor=False,
+        )
+        sol = solve_cut_with_rust(inst)
+        line = set(extract_line_target_cells(sol, state, protected_assets={(0, 0)}))
+        self.assertNotIn((0, 0), line)
+        # 8-connected BFS from (2, 2) must NOT reach asset (0, 0)
+        q = deque([(2, 2)])
+        vis = {(2, 2)}
+        while q:
+            r, c = q.popleft()
+            for dr in (-1, 0, 1):
+                for dc in (-1, 0, 1):
+                    if dr == 0 and dc == 0:
+                        continue
+                    nr, nc = r + dr, c + dc
+                    if 0 <= nr < 5 and 0 <= nc < 5 and (nr, nc) not in vis and (nr, nc) not in line:
+                        vis.add((nr, nc))
+                        q.append((nr, nc))
+        self.assertNotIn((0, 0), vis)
+
+    def test_b03_b04_b05_b10_b11_regressions(self) -> None:
+        from witness_m3.assignment import estimate_contention_prices
+        from witness_m3.baselines import B1NearestBurningPolicy
+
+        # B-04: duplicate start cells must NOT raise Reservation violation in B1
+        cfg_dup = dict(self.cfg_s)
+        cfg_dup["ignitions"] = [[10, 14]]
+        cfg_dup["barriers"] = []
+        cfg_dup["units"] = [
+            {"id": "c1", "type": "hand_crew", "cell": [10, 12]},
+            {"id": "c3", "type": "hand_crew", "cell": [10, 11]},
+            {"id": "c2", "type": "hand_crew", "cell": [10, 12]},
+        ]
+        ep = run_episode(cfg_dup, seed=1, policy=B1NearestBurningPolicy())
+        self.assertGreater(len(ep.actions_log["steps"]), 0)
+
+        # B-05: ground unit must NOT tunnel through already-reserved intermediate cell
+        res = ReservationTable()
+        res.reserve(0, (0, 1), "unit_A")
+        nxt, _ = next_step_toward(
+            np.ones((1, 5)), (0, 0), (0, 2), 2, 0, "eng_1", res, occupied_cells=set(), allow_overfly=False
+        )
+        self.assertEqual(nxt, (0, 0))
+
+        # B-10: no depot means exhausted unit holds instead of teleport-refilling
+        st = StubEngine().init(self.cfg_s, 1)
+        u = Unit("c_empty", self.specs["hand_crew"], (10, 10), capacity=0.0)
+        act = _act_toward_target(
+            u, (10, 12), "suppress", "t", 0, st, np.zeros_like(st.fuel), [], [], ReservationTable()
+        )
+        self.assertEqual(act["action"], "IDLE")
+        self.assertEqual(act["reason"], "no_depot_available")
+
+        # B-11: contention penalties penalize crowded clusters instead of rewarding them
+        u_mid = Unit("u_mid", self.specs["hand_crew"], (5, 5))
+        t_crowd = [
+            DispatchTask("a", "suppress", (5, 4), 10.0, "head_suppress"),
+            DispatchTask("b", "suppress", (5, 3), 10.0, "head_suppress"),
+        ]
+        t_iso = DispatchTask("iso", "suppress", (5, 6), 10.0, "head_suppress")
+        pens = estimate_contention_prices(t_crowd + [t_iso])
+        self.assertGreater(pens[(5, 4)], pens[(5, 6)])
+        assigned = assign_units_hungarian(
+            [u_mid], t_crowd + [t_iso], use_dual_prices=True, dual_price_weight=5.0, contention_penalties=pens
+        )
+        self.assertEqual(assigned["u_mid"].task_id, "iso")
+
+    def test_b06_b07_b08_b12_b15_b17_b18_b19_b20_b21_b22_b23(self) -> None:
+        from witness_m3.config import validate_scenario
+        from witness_m3.contract import Trace
+        from witness_m3.metrics import compute_metrics
+
+        # B-07: diagonal bypass to asset triggers breach_prob=1.0
+        arr = np.full((5, 5), np.inf, dtype=np.float32)
+        arr[2, 2] = 0.0
+        arr[1, 1] = 10.0
+        arr[0, 0] = 20.0
+        sc = score_candidate_line_cvar(
+            candidate_cells=[(1, 0), (0, 1)],
+            total_time_s=100.0,
+            ensemble_arrivals=[arr],
+            assets=[{"id": "a", "cell": [0, 0], "value": 100.0}],
+            dt_s=60.0,
+            safety=self.safety,
+        )
+        self.assertEqual(sc["breach_prob"], 1.0)
+        self.assertGreater(sc["mean_loss"], 100.0)
+
+        # B-08: _compute_obs_residual skips BARRIER cells
+        st = StubEngine().init(self.cfg_s, 101)
+        st.state[10, 8] = CellState.BARRIER
+        st.time_s = 60.0
+        pol = WitnessPolicy(ensemble_size=2)
+        pol.reset(self.cfg_s, 101, [])
+        p50 = np.zeros_like(st.fuel)
+        pol._arrival = ArrivalFields(p20=p50, p50=p50, p80=p50, burn_prob=np.ones_like(st.fuel), metadata={})
+        self.assertEqual(pol._compute_obs_residual((10, 8), st, radius=0), 0.0)
+
+        # B-12: bulldozed asset counted as lost, not saved
+        st_ab = StubEngine().init(self.cfg_s, 1)
+        ar, ac = self.cfg_s["assets"][0]["cell"]
+        st_ab2 = StubEngine().init(self.cfg_s, 1)
+        st_ab2.state[ar, ac] = CellState.BARRIER
+        tr_ab = Trace(
+            state=np.stack([st_ab.state, st_ab2.state]),
+            fuel=np.stack([st_ab.fuel, st_ab2.fuel]),
+            intensity_kw_m=np.stack([st_ab.intensity_kw_m, st_ab2.intensity_kw_m]),
+            arrival_time_s=st_ab.arrival_time_s,
+            time_s=np.array([0.0, 60.0], dtype=np.float32),
+            metadata={"provenance": {"data_tag": "simulated"}},
+        )
+        m_ab = compute_metrics(config=self.cfg_s, seed=1, policy_name="t", trace=tr_ab, units=[], runtime_ms=1.0)
+        self.assertGreaterEqual(m_ab["metrics"]["asset_value_lost"], float(self.cfg_s["assets"][0]["value"]))
+
+        # B-15: strict real-number checks reject bool/str/None cleanly with ValueError
+        scen = build_contract_scenario(self.cfg_s)
+        for bad_val in (True, None, "10.0"):
+            sc_b = dict(scen)
+            sc_b["config"] = dict(scen["config"])
+            sc_b["config"]["grid"] = dict(scen["config"]["grid"], cell_m=bad_val)
+            with self.assertRaises(ValueError):
+                validate_contract_scenario(sc_b)
+        with self.assertRaises(ValueError):
+            validate_contract_metrics({
+                "burned_ha": "12.5", "t_contain_min": None, "water_units": 0.0,
+                "line_cells": 0, "travel_km": 0.0, "assets_lost": 0.0, "J": 1.0, "run_hash": "a" * 64,
+            })
+
+        # B-17: compute_cvar exact at extreme alpha
+        self.assertAlmostEqual(compute_cvar([100.0], 1.0 - 1e-15), 100.0, places=9)
+
+        # B-18: Unit.withdraw raises on LOST unit
+        u_lost = Unit("ul", self.specs["hand_crew"], (5, 5), state=UnitState.LOST)
+        with self.assertRaises(ValueError):
+            u_lost.withdraw((9, 9), "retreat", 60.0)
+
+        # B-19: cooldown reports COOLDOWN during its tick and clears to IDLE on next tick
+        u_cd = Unit("uc", self.specs["hand_crew"], (0, 0))
+        u_cd.suppress((0, 1), "t", 60.0)
+        act_cd = u_cd.tick_status(CellState.UNBURNED, 60.0)
+        self.assertEqual(act_cd["state"], "COOLDOWN")
+        self.assertEqual(u_cd.cooldown_remaining, 0)
+        self.assertIsNone(u_cd.tick_status(CellState.UNBURNED, 60.0))
+        self.assertEqual(u_cd.state, UnitState.IDLE)
+
+        # B-20: validate_scenario rejects NaN slope_patch and bad wind_events
+        cfg_bad = dict(self.cfg_s)
+        cfg_bad["slope_patches"] = [{"r0": 99, "c0": 99, "r1": 1, "c1": 1, "slope_deg": float("nan")}]
+        with self.assertRaises(ValueError):
+            validate_scenario(cfg_bad)
+        cfg_bad2 = dict(self.cfg_s)
+        cfg_bad2["wind_events"] = [{"step": -1, "wind_speed_mps": -5.0, "wind_dir_deg": 400.0}]
+        with self.assertRaises(ValueError):
+            validate_scenario(cfg_bad2)
+
+        # B-21: Trace.validate rejects fuel increase and BARRIER->UNBURNED
+        s0 = np.zeros((2, 2), dtype=np.uint8)
+        s1 = s0.copy()
+        s0[0, 0] = CellState.BARRIER
+        tr_bad = Trace(
+            state=np.stack([s0, s1]),
+            fuel=np.stack([np.ones((2, 2), dtype=np.float32), np.full((2, 2), 2.0, dtype=np.float32)]),
+            intensity_kw_m=np.zeros((2, 2, 2), dtype=np.float32),
+            arrival_time_s=np.full((2, 2), np.inf, dtype=np.float32),
+            time_s=np.array([0.0, 60.0], dtype=np.float32),
+            metadata={"provenance": {"data_tag": "simulated"}},
+        )
+        with self.assertRaises(ValueError):
+            tr_bad.validate()
+
+        # B-22: contract_engine.init rejects mismatched shape and drop skips NON_BURNABLE
+        ls, _ = build_contract_landscape(self.cfg_s)
+        wx = build_contract_weather(self.cfg_s)
+        sc_mm = build_contract_scenario(self.cfg_s)
+        sc_mm["config"]["grid"]["rows"] = 99
+        with self.assertRaises(ValueError):
+            c_init(ls, wx, sc_mm)
+        sc_ok = build_contract_scenario(self.cfg_s)
+        st_c0 = c_init(ls, wx, sc_ok)
+        st_c1, evs = c_step(st_c0, [{"unit_id": 0, "kind": "drop", "cells": [[8, 10]], "amount": 2.0}], 0)
+        self.assertEqual(float(st_c1["moist_boost"][8, 10]), 0.0)
+        self.assertFalse(any(e["type"] == "drop" for e in evs))
+
+        # B-23: StubEngine step 0 vs step 1 uses identical intensity formula (no jump)
+        eng = StubEngine()
+        e0 = eng.init(self.cfg_s, 101)
+        e1 = eng.step(e0)
+        r0, c0 = self.cfg_s["ignitions"][0]
+        self.assertLessEqual(float(e1.intensity_kw_m[r0, c0]), float(e0.intensity_kw_m[r0, c0]) + 1e-4)
+
+    def test_b06_observe_transits_before_sensing(self) -> None:
+        from witness_m3.replan import PlanSnapshot
+
+        cfg_ab = load_scenario(CONFIGS_DIR / "scenario_ablation.yaml")
+        cfg_obs = dict(cfg_ab)
+        cfg_obs["assets"] = [cfg_ab["assets"][0]]
+        st = StubEngine().init(cfg_obs, seed=cfg_obs["seed"])
+        h, w = st.state.shape
+        ar, ac = cfg_obs["assets"][0]["cell"]
+        members = []
+        for m in range(6):
+            arr = np.full((h, w), np.inf, dtype=np.float32)
+            arr[ar, ac] = 200.0
+            for dr, dc in ((-1, 0), (1, 0), (0, -1), (0, 1)):
+                if 0 <= ar + dr < h and 0 <= ac + dc < w:
+                    arr[ar + dr, ac + dc] = 10.0
+            if m < 3:
+                arr[4, 5] = 10.0
+            else:
+                arr[6, 4] = 10.0
+            members.append(arr)
+        af = ArrivalFields(
+            p20=np.min(np.stack(members), axis=0),
+            p50=np.median(np.stack(members), axis=0),
+            p80=np.max(np.stack(members), axis=0),
+            burn_prob=np.mean(np.isfinite(np.stack(members)), axis=0).astype(np.float32),
+            metadata={"provenance": {"data_tag": "simulated"}},
+            members=members,
+        )
+        # Put UAV far away (> observe_radius_cells=5) — must MOVE toward target, NOT teleport-OBSERVE
+        uav = Unit("uav_far", self.specs["scout_uav"], (20, 20))
+        pol = WitnessPolicy(name="obs_far", use_observe=True, ensemble_size=6)
+        pol.reset(cfg_obs, cfg_obs["seed"], [uav])
+        pol._arrival = af
+        pol._planned_line = [(4, 5)]
+        pol._snapshot = PlanSnapshot(
+            step_idx=0, wind_speed_mps=st.wind_speed_mps, wind_dir_deg=st.wind_dir_deg,
+            burning_mask=(st.state == CellState.BURNING).copy(), units_lost=0,
+            scar_mask=(st.state == CellState.BURNING).copy(),
+        )
+        act = pol.decide_step(0, st, [uav], np.zeros((h, w), dtype=np.float32), ReservationTable())[0]
+        self.assertEqual(act["action"], "MOVE")
+        self.assertEqual(act["reason"], "transit_to_observe")
+
 
 if __name__ == "__main__":
     unittest.main()

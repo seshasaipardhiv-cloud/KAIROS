@@ -9,14 +9,14 @@ from typing import Any
 import numpy as np
 
 from .assignment import DispatchTask, assign_units_hungarian, estimate_contention_prices
-from .baselines import _BasePolicy, _act_toward_target, _neighbors4, _pre_tick_units
+from .baselines import _BasePolicy, _act_toward_target, _build_pos_counts, _neighbors4, _pop_pos, _pre_tick_units
 from .config import CONFIGS_DIR, load_yaml
 from .contract import ArrivalFields, CellState
 from .cut_bridge import RUST_BIN, build_cut_instance, extract_line_target_cells, solve_cut_with_rust
 from .observe import rank_observe_cells
 from .pathing import ReservationTable, build_cost_raster, next_step_toward
 from .replan import PlanSnapshot, ReplanThresholds, evaluate_replan_triggers
-from .safety import is_tactic_allowed, load_safety_config, score_candidate_line_cvar
+from .safety import check_margin_of_safety, is_tactic_allowed, load_safety_config, score_candidate_line_cvar
 from .stubs.arrival import StubArrivalFields
 from .stubs.engine import EngineState
 from .units import Unit, UnitState
@@ -88,7 +88,7 @@ class WitnessPolicy(_BasePolicy):
             wind_shift_deg=float(rt["wind_shift_deg"]),
             wind_speed_change_frac=float(rt["wind_speed_change_frac"]),
             obs_residual_threshold=float(rt["obs_residual_threshold"]),
-            cooldown_steps=int(round(self.params.get("replan_cooldown_steps", 2))),
+            cooldown_steps=max(0, int(round(self.params.get("replan_cooldown_steps", 2)))),
         )
         self._snapshot: PlanSnapshot | None = None
         self._arrival: ArrivalFields | None = None
@@ -106,7 +106,7 @@ class WitnessPolicy(_BasePolicy):
         self._obs_residual = 0.0
         self.replan_history = []
 
-    def _compute_plan(self, step_idx: int, st: EngineState) -> None:
+    def _compute_plan(self, step_idx: int, st: EngineState, units: list[Unit] | None = None) -> None:
         dt_s = float(st.config["time"]["dt_s"])
         gen = StubArrivalFields(ensemble_size=self.ensemble_size)
         af = gen.generate(
@@ -114,6 +114,7 @@ class WitnessPolicy(_BasePolicy):
             seed=self.seed + 1000 + step_idx,
             current_state=st.state,
             current_time_s=st.time_s,
+            current_step_idx=step_idx,
             base_wind_speed_mps=st.wind_speed_mps,
             base_wind_dir_deg=st.wind_dir_deg,
         )
@@ -121,52 +122,74 @@ class WitnessPolicy(_BasePolicy):
 
         line_cells: list[tuple[int, int]] = []
         if RUST_BIN.is_file() and np.any(st.state == CellState.BURNING):
-            # Convert absolute ArrivalFields (time_s + rel) to remaining-time horizon
-            # so Rust checks travel_s + build_s + egress_s <= (p20 - st.time_s) * (1 - margin).
-            rem_p20 = np.where(
-                np.isfinite(af.p20),
-                np.maximum(0.0, af.p20 - np.float32(st.time_s)),
-                np.inf,
-            ).astype(np.float32)
+            # Convert absolute ArrivalFields consistently across p20/p50/p80/members to remaining time
+            t_now = np.float32(st.time_s)
+            def _to_rel(arr: np.ndarray) -> np.ndarray:
+                return np.where(np.isfinite(arr), np.maximum(0.0, arr - t_now), np.inf).astype(np.float32)
+
+            rel_members = [_to_rel(m) for m in af.members] if af.members else None
             af_rel = ArrivalFields(
-                p20=rem_p20,
-                p50=af.p50,
-                p80=af.p80,
+                p20=_to_rel(af.p20),
+                p50=_to_rel(af.p50),
+                p80=_to_rel(af.p80),
                 burn_prob=af.burn_prob,
                 metadata=af.metadata,
-                members=af.members,
+                members=rel_members,
             )
+            builders = [
+                u for u in (units or [])
+                if u.state != UnitState.LOST and u.spec.can_build_line and u.capacity >= 1.0
+            ]
+            n_builders = max(1, len(builders))
+            cell_build_s = (
+                min(float(u.spec.line_build_cost_s) for u in builders) if builders else dt_s
+            )
+            burning_pts = np.argwhere(st.state == CellState.BURNING)
+            if builders and len(burning_pts) > 0:
+                min_steps = min(
+                    abs(u.cell[0] - int(b[0])) + abs(u.cell[1] - int(b[1]))
+                    for u in builders
+                    for b in burning_pts
+                )
+                fastest = max(1, max(u.spec.speed_cells_per_step for u in builders))
+                travel_s = (max(0, min_steps - 1) / float(fastest)) * dt_s
+            else:
+                travel_s = dt_s
+            margin_frac = min(0.95, max(0.0, float(self.params["safety_margin_fraction"])))
             inst = build_cut_instance(
                 instance_id=f"plan_step_{step_idx}",
                 state=st.state,
                 arrival=af_rel,
                 assets=st.config.get("assets", []),
-                cell_build_time_s=dt_s,
-                travel_s=dt_s,
+                cell_build_time_s=cell_build_s,
+                travel_s=travel_s,
                 egress_s=dt_s,
                 boundary_is_anchor=False,
-                safety_margin_fraction=min(0.95, max(0.0, float(self.params["safety_margin_fraction"]))),
+                safety_margin_fraction=margin_frac,
             )
             sol = solve_cut_with_rust(inst)
-            cand_primary = extract_line_target_cells(sol, st.state)
+            protected_assets = {
+                (int(a["cell"][0]), int(a["cell"][1])) for a in st.config.get("assets", [])
+            }
+            cand_primary = extract_line_target_cells(sol, st.state, protected_assets=protected_assets)
             # Alternative candidate: tight unburned buffer ring around active burning cells
-            cand_ring = self._fallback_ring(st.state)
+            cand_ring = [c for c in self._fallback_ring(st.state) if c not in protected_assets]
             candidates = [c for c in (cand_primary, cand_ring) if c]
-            if candidates and af.members:
+            if candidates and rel_members:
                 cw = float(self.params["cvar_weight"])
                 scored = []
                 for cand in candidates:
+                    est_rel_time = travel_s + cell_build_s * max(1, math.ceil(len(cand) / float(n_builders)))
                     res = score_candidate_line_cvar(
                         candidate_cells=cand,
-                        total_time_s=st.time_s + dt_s * max(1, len(cand)),
-                        ensemble_arrivals=af.members,
+                        total_time_s=est_rel_time,
+                        ensemble_arrivals=rel_members,
                         assets=st.config.get("assets", []),
                         dt_s=dt_s,
                         safety=self.safety,
                         use_cvar=self.use_cvar,
                     )
                     # Apply cvar_weight strictly to the tail-risk premium (cvar - mean)
-                    # so cvar_weight genuinely trades expected loss vs upper-tail CVaR risk.
                     if self.use_cvar:
                         combined = res["mean_loss"] + cw * (res["cvar_loss"] - res["mean_loss"])
                     else:
@@ -203,8 +226,8 @@ class WitnessPolicy(_BasePolicy):
         disagree = 0
         for r in range(max(0, tr - radius), min(h, tr + radius + 1)):
             for c in range(max(0, tc - radius), min(w, tc + radius + 1)):
-                # Skip already-BURNED scar cells (StubArrivalFields only re-seeds active BURNING fronts)
-                if st.state[r, c] == CellState.BURNED:
+                # Skip already-BURNED scars and BARRIER cells (built lines/terrain barriers explain non-burning)
+                if st.state[r, c] in (CellState.BURNED, CellState.BARRIER):
                     continue
                 checked += 1
                 pred_burning = float(self._arrival.p50[r, c]) <= st.time_s
@@ -225,11 +248,9 @@ class WitnessPolicy(_BasePolicy):
         horizon_s = float(engine_state.config["time"]["horizon_steps"]) * dt_s
 
         # Advance passive status FIRST (LOST, COOLDOWN, REFILLING) so unit_loss replans fire immediately on the death tick
-        actions_map, active_units, rem_pos = _pre_tick_units(step_idx, units, engine_state, reservations)
+        actions_map, active_units, _ = _pre_tick_units(step_idx, units, engine_state, reservations)
         # Track active positions as a multiset so duplicate start cells never erase another unit's occupancy
-        pos_counts: dict[tuple[int, int], int] = {}
-        for u in active_units:
-            pos_counts[u.cell] = pos_counts.get(u.cell, 0) + 1
+        pos_counts = _build_pos_counts(active_units)
 
         units_lost = sum(1 for u in units if u.state == UnitState.LOST)
         should_replan, reasons = evaluate_replan_triggers(
@@ -243,7 +264,7 @@ class WitnessPolicy(_BasePolicy):
             thresholds=self.replan_thresholds,
         )
         if should_replan:
-            self._compute_plan(step_idx, engine_state)
+            self._compute_plan(step_idx, engine_state, units=units)
             if self._snapshot is not None:
                 self.replan_count += 1
             self._last_replan_reasons = reasons
@@ -257,13 +278,12 @@ class WitnessPolicy(_BasePolicy):
                 scar_mask=((engine_state.state == CellState.BURNING) | (engine_state.state == CellState.BURNED)).copy(),
             )
 
-        # 0. Tactical safety WITHDRAW for ground units facing imminent arrival (p20) or extreme Byram intensity
+        # 0. Tactical safety WITHDRAW for ground units facing imminent arrival (p20 via safety.py) or extreme Byram intensity
         still_active: list[Unit] = []
-        margin_s = dt_s * (1.0 + max(0.0, float(self.params.get("safety_margin_fraction", 0.15))))
-        byram_buf = float(self.params.get("byram_buffer_fraction", 0.05))
+        margin_frac = min(0.95, max(0.0, float(self.params.get("safety_margin_fraction", self.safety.margin_fraction))))
+        byram_buf = max(0.0, float(self.params.get("byram_buffer_fraction", 0.05)))
         for u in active_units:
-            is_aerial = u.spec.max_slope_deg >= 89.0
-            if is_aerial:
+            if u.spec.is_aerial:
                 still_active.append(u)
                 continue
             local_i = _local_fireline_intensity(engine_state.intensity_kw_m, u.cell)
@@ -275,19 +295,18 @@ class WitnessPolicy(_BasePolicy):
             imminent_p20 = False
             if self._arrival is not None:
                 p20_here = float(self._arrival.p20[u.cell[0], u.cell[1]])
-                if math.isfinite(p20_here) and p20_here <= engine_state.time_s + margin_s:
+                p20_rem = p20_here - engine_state.time_s if math.isfinite(p20_here) else p20_here
+                ok_margin, _ = check_margin_of_safety(dt_s, p20_rem, self.safety, override_fraction=margin_frac)
+                if not ok_margin:
                     imminent_p20 = True
             # Retreat if extreme Byram forbids line building, OR adjacent fire threatens an out-of-capacity unit,
-            # OR p20 predicts overrun within the next step+margin.
+            # OR margin-of-safety fails against p20 near active fire.
             need_withdraw = extreme or (adj_burning and u.capacity < 1.0) or (imminent_p20 and adj_burning)
             if not need_withdraw:
                 still_active.append(u)
                 continue
 
-            if pos_counts.get(u.cell, 0) <= 1:
-                pos_counts.pop(u.cell, None)
-            else:
-                pos_counts[u.cell] -= 1
+            _pop_pos(pos_counts, u.cell)
             retreat_cell = self._choose_retreat_cell(u, step_idx, engine_state, slope_deg, reservations, set(pos_counts))
             reason = "withdraw_extreme_byram" if extreme else ("withdraw_p20_imminent" if imminent_p20 else "withdraw_empty_near_fire")
             actions_map[u.unit_id] = u.withdraw(retreat_cell, reason, dt_s)
@@ -301,10 +320,7 @@ class WitnessPolicy(_BasePolicy):
                 and (u.spec.can_suppress or u.spec.can_build_line)
                 and self.depots
             ):
-                if pos_counts.get(u.cell, 0) <= 1:
-                    pos_counts.pop(u.cell, None)
-                else:
-                    pos_counts[u.cell] -= 1
+                _pop_pos(pos_counts, u.cell)
                 actions_map[u.unit_id] = _act_toward_target(
                     u,
                     u.cell,
@@ -327,7 +343,7 @@ class WitnessPolicy(_BasePolicy):
         rad = math.radians(engine_state.wind_dir_deg)
         wx, wy = math.sin(rad), -math.cos(rad)
 
-        # 1. Planned containment-line cells (filtered by Byram gate AND imminent p20 to prevent death loops)
+        # 1. Planned containment-line cells (filtered by Byram gate AND check_margin_of_safety on p20)
         for idx, cell in enumerate(self._planned_line):
             if engine_state.state[cell[0], cell[1]] != CellState.UNBURNED:
                 continue
@@ -336,7 +352,9 @@ class WitnessPolicy(_BasePolicy):
                 continue
             if self._arrival is not None:
                 p20_cell = float(self._arrival.p20[cell[0], cell[1]])
-                if math.isfinite(p20_cell) and p20_cell <= engine_state.time_s + margin_s:
+                p20_rem = p20_cell - engine_state.time_s if math.isfinite(p20_cell) else p20_cell
+                ok_margin, _ = check_margin_of_safety(dt_s, p20_rem, self.safety, override_fraction=margin_frac)
+                if not ok_margin:
                     continue
             # Prioritize segments closest to assets or downwind
             asset_boost = 0.0
@@ -383,13 +401,18 @@ class WitnessPolicy(_BasePolicy):
                 ring_cells = self._fallback_ring(engine_state.state)
                 planned_unburned = [c for c in self._planned_line if engine_state.state[c[0], c[1]] == CellState.UNBURNED]
                 obs_candidates = list(dict.fromkeys(planned_unburned[:6] + ring_cells[:6]))[:8]
-                # Compare genuinely distinct deduplicated tactical lines
+                # Compare genuinely distinct deduplicated tactical lines (8-connected asset buffer)
                 asset_buffer_set: dict[tuple[int, int], None] = {}
                 h_g, w_g = engine_state.state.shape
                 for a in self.config.get("assets", []):
-                    for nb in _neighbors4((int(a["cell"][0]), int(a["cell"][1])), h_g, w_g):
-                        if engine_state.state[nb[0], nb[1]] == CellState.UNBURNED:
-                            asset_buffer_set[nb] = None
+                    ar, ac = int(a["cell"][0]), int(a["cell"][1])
+                    for dr in (-1, 0, 1):
+                        for dc in (-1, 0, 1):
+                            if dr == 0 and dc == 0:
+                                continue
+                            nr, nc = ar + dr, ac + dc
+                            if 0 <= nr < h_g and 0 <= nc < w_g and engine_state.state[nr, nc] == CellState.UNBURNED:
+                                asset_buffer_set[(nr, nc)] = None
                 asset_buffer = list(asset_buffer_set)
                 alt_lines = [ln for ln in (planned_unburned, ring_cells, asset_buffer) if ln]
                 if obs_candidates and len(alt_lines) >= 2:
@@ -417,40 +440,66 @@ class WitnessPolicy(_BasePolicy):
                                 )
                             )
 
-        # Contention shadow prices: prefer external LP dual fixture if provided
+        # Shadow prices (positive value bonuses) vs local contention penalties (discourage clustering)
         if self.external_shadow_prices is not None:
-            prices = self.external_shadow_prices
+            value_prices = self.external_shadow_prices
+            contention_pens: dict[tuple[int, int], float] | None = None
         else:
-            prices = estimate_contention_prices(tasks)
+            value_prices = None
+            contention_pens = estimate_contention_prices(tasks)
+
+        # Build terrain-aware Dijkstra cost rasters so unreachable targets are never assigned
+        cost_rasters = {
+            u.unit_id: build_cost_raster(
+                engine_state.state, slope_deg, u.spec, roads=self.roads, avoid_burning=True
+            )
+            for u in active_units
+        }
 
         assigned = assign_units_hungarian(
             active_units,
             tasks,
             use_dual_prices=self.use_dual_prices,
             dual_price_weight=float(self.params.get("dual_price_weight", 0.5)),
-            cell_shadow_prices=prices,
+            cell_shadow_prices=value_prices,
+            contention_penalties=contention_pens,
+            cost_rasters=cost_rasters,
             head_attack_bias=float(self.params.get("head_attack_bias", 1.5)),
             asset_priority_weight=float(self.params.get("asset_priority_weight", 2.0)),
         )
 
         for u in active_units:
-            if pos_counts.get(u.cell, 0) <= 1:
-                pos_counts.pop(u.cell, None)
-            else:
-                pos_counts[u.cell] -= 1
+            _pop_pos(pos_counts, u.cell)
             task = assigned.get(u.unit_id)
             if task is None:
                 reservations.reserve(step_idx, u.cell, u.unit_id)
                 actions_map[u.unit_id] = u.idle("witness_no_task", dt_s)
                 continue
             if task.mode == "observe":
-                reservations.reserve(step_idx, u.cell, u.unit_id)
-                act = u.observe(task.target, task.reason, dt_s)
-                self._obs_residual = max(
-                    self._obs_residual,
-                    self._compute_obs_residual(task.target, engine_state, u.spec.observe_radius_cells),
-                )
-                actions_map[u.unit_id] = act
+                dist_obs = abs(u.cell[0] - task.target[0]) + abs(u.cell[1] - task.target[1])
+                if dist_obs <= u.spec.observe_radius_cells:
+                    reservations.reserve(step_idx, u.cell, u.unit_id)
+                    act = u.observe(task.target, task.reason, dt_s)
+                    self._obs_residual = max(
+                        self._obs_residual,
+                        self._compute_obs_residual(task.target, engine_state, u.spec.observe_radius_cells),
+                    )
+                    actions_map[u.unit_id] = act
+                else:
+                    # Transit into sensor range before executing OBSERVE (no map-wide teleport sensing)
+                    actions_map[u.unit_id] = _act_toward_target(
+                        u,
+                        task.target,
+                        "observe",
+                        "transit_to_observe",
+                        step_idx,
+                        engine_state,
+                        slope_deg,
+                        self.roads,
+                        self.depots,
+                        reservations,
+                        occupied_others=set(pos_counts),
+                    )
             else:
                 actions_map[u.unit_id] = _act_toward_target(
                     u,

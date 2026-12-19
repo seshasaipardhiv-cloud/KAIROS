@@ -9,7 +9,10 @@ use witness_cut::{try_solve_containment_cut, CutInstance};
 
 fn run() -> Result<(), String> {
     let args: Vec<String> = env::args().collect();
-    let input = if args.len() >= 2 && args[1] != "-" {
+    if args.len() > 2 {
+        return Err(format!("expected at most 1 argument (input path or '-'), got {}", args.len() - 1));
+    }
+    let input = if args.len() == 2 && args[1] != "-" {
         fs::read_to_string(&args[1])
             .map_err(|e| format!("failed to read input JSON file '{}': {e}", args[1]))?
     } else {
@@ -21,7 +24,7 @@ fn run() -> Result<(), String> {
     };
 
     // Support either a single CutInstance or a JSON array (batch mode for fast oracle gap runs).
-    let trimmed = input.trim_start();
+    let trimmed = input.strip_prefix('\u{feff}').unwrap_or(&input).trim_start();
     if trimmed.starts_with('[') {
         let instances: Vec<CutInstance> =
             serde_json::from_str(trimmed).map_err(|e| format!("failed to parse JSON array: {e}"))?;

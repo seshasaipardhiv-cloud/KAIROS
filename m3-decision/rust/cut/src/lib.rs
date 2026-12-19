@@ -21,6 +21,12 @@ pub const FEAS_EPS: f64 = 1e-6;
 pub const FLOW_EPS: f64 = 1e-12;
 
 fn validate_instance(inst: &CutInstance) -> Result<(), String> {
+    if inst.rows == 0 || inst.cols == 0 {
+        return Err(format!(
+            "grid dimensions must be >= 1, got {}x{}",
+            inst.rows, inst.cols
+        ));
+    }
     let n = inst
         .rows
         .checked_mul(inst.cols)
@@ -196,7 +202,7 @@ pub fn build_dual_edges(inst: &CutInstance) -> Vec<DualEdge> {
         for c in 0..cols {
             let a = if r > 0 { Some([r - 1, c]) } else { None };
             let b = if r < rows { Some([r, c]) } else { None };
-            let (cost_s, p20_opt, is_anchor) = edge_cost_and_p20(inst, &is_barrier, a, b);
+            let (cost_s, p20_opt, is_anchor) = edge_cost_and_p20(inst, &fire_set, &is_barrier, a, b);
             edges.push(DualEdge {
                 edge_id: eid,
                 u: [r, c],
@@ -217,7 +223,7 @@ pub fn build_dual_edges(inst: &CutInstance) -> Vec<DualEdge> {
         for c in 0..=cols {
             let a = if c > 0 { Some([r, c - 1]) } else { None };
             let b = if c < cols { Some([r, c]) } else { None };
-            let (cost_s, p20_opt, is_anchor) = edge_cost_and_p20(inst, &is_barrier, a, b);
+            let (cost_s, p20_opt, is_anchor) = edge_cost_and_p20(inst, &fire_set, &is_barrier, a, b);
             edges.push(DualEdge {
                 edge_id: eid,
                 u: [r, c],
@@ -237,6 +243,7 @@ pub fn build_dual_edges(inst: &CutInstance) -> Vec<DualEdge> {
 
 fn edge_cost_and_p20(
     inst: &CutInstance,
+    fire_set: &HashSet<[usize; 2]>,
     is_barrier: &[bool],
     a: Option<[usize; 2]>,
     b: Option<[usize; 2]>,
@@ -246,7 +253,17 @@ fn edge_cost_and_p20(
         (Some([ar, ac]), Some([br, bc])) => {
             let ia = cell_idx(ar, ac, cols);
             let ib = cell_idx(br, bc, cols);
-            let p20 = effective_p20(inst, ia).min(effective_p20(inst, ib));
+            let a_fire = fire_set.contains(&[ar, ac]);
+            let b_fire = fire_set.contains(&[br, bc]);
+            // On an edge bordering an active fire cell (whose p20 is 0.0), the containment line
+            // is breached only when fire arrives at the unburned side.
+            let p20 = if a_fire && !b_fire {
+                effective_p20(inst, ib)
+            } else if b_fire && !a_fire {
+                effective_p20(inst, ia)
+            } else {
+                effective_p20(inst, ia).min(effective_p20(inst, ib))
+            };
             let p20_opt = if p20.is_finite() { Some(p20) } else { None };
             if is_barrier[ia] || is_barrier[ib] {
                 (0.0, p20_opt, true)
@@ -321,7 +338,7 @@ impl Dinic {
         q.push_back(s);
         while let Some(u) = q.pop_front() {
             for e in &self.adj[u] {
-                if e.cap > 1e-12 && self.level[e.to] < 0 {
+                if e.cap > FLOW_EPS && self.level[e.to] < 0 {
                     self.level[e.to] = self.level[u] + 1;
                     q.push_back(e.to);
                 }
@@ -331,16 +348,19 @@ impl Dinic {
     }
 
     fn dfs(&mut self, u: usize, t: usize, pushed: f64) -> f64 {
-        if u == t || pushed <= 1e-12 {
+        if u == t {
             return pushed;
+        }
+        if pushed <= FLOW_EPS {
+            return 0.0;
         }
         while self.iter[u] < self.adj[u].len() {
             let idx = self.iter[u];
             let to = self.adj[u][idx].to;
             let cap = self.adj[u][idx].cap;
-            if cap > 1e-12 && self.level[to] == self.level[u] + 1 {
+            if cap > FLOW_EPS && self.level[to] == self.level[u] + 1 {
                 let tr = self.dfs(to, t, pushed.min(cap));
-                if tr > 1e-12 {
+                if tr > FLOW_EPS {
                     self.adj[u][idx].cap -= tr;
                     let rev = self.adj[u][idx].rev;
                     self.adj[to][rev].cap += tr;
@@ -358,7 +378,7 @@ impl Dinic {
             self.iter.fill(0);
             loop {
                 let pushed = self.dfs(s, t, f64::INFINITY);
-                if pushed <= 1e-12 {
+                if pushed <= FLOW_EPS {
                     break;
                 }
                 total += pushed;
@@ -374,7 +394,7 @@ impl Dinic {
         q.push_back(s);
         while let Some(u) = q.pop_front() {
             for e in &self.adj[u] {
-                if e.cap > 1e-12 && !vis[e.to] {
+                if e.cap > FLOW_EPS && !vis[e.to] {
                     vis[e.to] = true;
                     q.push_back(e.to);
                 }
@@ -452,7 +472,7 @@ pub fn shortest_dual_cycle_around_cell(
         dist[start] = 0.0;
         heap.push(HeapNode { cost: 0.0, node: start });
         while let Some(HeapNode { cost, node }) = heap.pop() {
-            if cost > dist[node] + 1e-12 {
+            if cost > dist[node] + FLOW_EPS {
                 continue;
             }
             if node == goal {
@@ -464,7 +484,7 @@ pub fn shortest_dual_cycle_around_cell(
             }
             for &(nxt, w) in &adj[node] {
                 let nc = cost + w;
-                if nc + 1e-12 < dist[nxt] {
+                if nc + FLOW_EPS < dist[nxt] {
                     dist[nxt] = nc;
                     heap.push(HeapNode { cost: nc, node: nxt });
                 }

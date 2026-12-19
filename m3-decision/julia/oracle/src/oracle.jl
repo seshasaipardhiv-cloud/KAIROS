@@ -32,7 +32,67 @@ function _eff_p20(p20_vec, idx1::Int)::Float64
     return Float64(val)
 end
 
-function _edge_cost_p20(inst, is_barrier::Vector{Bool}, a, b)
+function _validate_instance(inst)
+    rows = Int(inst["rows"])
+    cols = Int(inst["cols"])
+    if rows <= 0 || cols <= 0
+        error("grid dimensions must be >= 1, got $(rows)x$(cols)")
+    end
+    n = rows * cols
+    build = inst["cell_build_time_s"]
+    p20_vec = inst["p20_s"]
+    if length(build) != n
+        error("cell_build_time_s length $(length(build)) != rows*cols ($(n))")
+    end
+    if length(p20_vec) != n
+        error("p20_s length $(length(p20_vec)) != rows*cols ($(n))")
+    end
+    for i in 1:n
+        c = Float64(build[i])
+        if !isfinite(c) || c < 0.0
+            error("cell_build_time_s[$(i)] must be finite and >= 0, got $(c)")
+        end
+        p = p20_vec[i]
+        if p !== nothing
+            pv = Float64(p)
+            if !isfinite(pv) || pv < 0.0
+                error("p20_s[$(i)] must be finite and >= 0 (or nothing), got $(pv)")
+            end
+        end
+    end
+    travel_s = Float64(get(inst, "travel_s", 0.0))
+    egress_s = Float64(get(inst, "egress_s", 0.0))
+    margin = Float64(get(inst, "safety_margin_fraction", 0.0))
+    if !isfinite(travel_s) || travel_s < 0.0
+        error("travel_s must be finite and >= 0, got $(travel_s)")
+    end
+    if !isfinite(egress_s) || egress_s < 0.0
+        error("egress_s must be finite and >= 0, got $(egress_s)")
+    end
+    if !isfinite(margin) || margin < 0.0 || margin >= 1.0
+        error("safety_margin_fraction must be in [0, 1), got $(margin)")
+    end
+    for f in inst["fires"]
+        fr, fc = Int(f[1]), Int(f[2])
+        if !(0 <= fr < rows && 0 <= fc < cols)
+            error("fire ($(fr),$(fc)) out of bounds for $(rows)x$(cols)")
+        end
+    end
+    for a in inst["assets"]
+        ar, ac = Int(a[1]), Int(a[2])
+        if !(0 <= ar < rows && 0 <= ac < cols)
+            error("asset ($(ar),$(ac)) out of bounds for $(rows)x$(cols)")
+        end
+    end
+    for b in get(inst, "barriers", [])
+        br, bc = Int(b[1]), Int(b[2])
+        if !(0 <= br < rows && 0 <= bc < cols)
+            error("barrier ($(br),$(bc)) out of bounds for $(rows)x$(cols)")
+        end
+    end
+end
+
+function _edge_cost_p20(inst, fire_set::Set{Tuple{Int,Int}}, is_barrier::Vector{Bool}, a, b)
     cols = Int(inst["cols"])
     build = inst["cell_build_time_s"]
     p20_vec = inst["p20_s"]
@@ -41,7 +101,17 @@ function _edge_cost_p20(inst, is_barrier::Vector{Bool}, a, b)
     if a !== nothing && b !== nothing
         ia = cell_idx0(a[1], a[2], cols)
         ib = cell_idx0(b[1], b[2], cols)
-        p20 = min(_eff_p20(p20_vec, ia), _eff_p20(p20_vec, ib))
+        a_fire = (a[1], a[2]) in fire_set
+        b_fire = (b[1], b[2]) in fire_set
+        # Match Rust planner: on edges bordering an active fire cell (p20 = 0.0),
+        # deadline is determined by the unburned side.
+        if a_fire && !b_fire
+            p20 = _eff_p20(p20_vec, ib)
+        elseif b_fire && !a_fire
+            p20 = _eff_p20(p20_vec, ia)
+        else
+            p20 = min(_eff_p20(p20_vec, ia), _eff_p20(p20_vec, ib))
+        end
         p20_opt = isfinite(p20) ? p20 : nothing
         if is_barrier[ia] || is_barrier[ib]
             return 0.0, p20_opt, true
@@ -64,6 +134,7 @@ function _edge_cost_p20(inst, is_barrier::Vector{Bool}, a, b)
 end
 
 function build_dual_edges(inst)::Vector{DualEdge}
+    _validate_instance(inst)
     rows = Int(inst["rows"])
     cols = Int(inst["cols"])
     fire_set = Set((Int(f[1]), Int(f[2])) for f in inst["fires"])
@@ -80,14 +151,14 @@ function build_dual_edges(inst)::Vector{DualEdge}
     for r in 0:rows, c in 0:(cols - 1)
         a = r > 0 ? (r - 1, c) : nothing
         b = r < rows ? (r, c) : nothing
-        cost_s, p20_opt, is_anchor = _edge_cost_p20(inst, is_barrier, a, b)
+        cost_s, p20_opt, is_anchor = _edge_cost_p20(inst, fire_set, is_barrier, a, b)
         push!(edges, DualEdge(eid, (r, c), (r, c + 1), a, b, cost_s, p20_opt, is_anchor))
         eid += 1
     end
     for r in 0:(rows - 1), c in 0:cols
         a = c > 0 ? (r, c - 1) : nothing
         b = c < cols ? (r, c) : nothing
-        cost_s, p20_opt, is_anchor = _edge_cost_p20(inst, is_barrier, a, b)
+        cost_s, p20_opt, is_anchor = _edge_cost_p20(inst, fire_set, is_barrier, a, b)
         push!(edges, DualEdge(eid, (r, c), (r + 1, c), a, b, cost_s, p20_opt, is_anchor))
         eid += 1
     end
@@ -243,7 +314,10 @@ function solve_oracle_lp_duals(inst)
             "lp_obj_s" => nothing,
             "cell_duals" => Dict{String,Float64}(),
             "edge_duals" => Dict{String,Float64}(),
+            "flow_edge_duals" => Dict{String,Float64}(),
+            "time_edge_duals" => Dict{String,Float64}(),
             "unit_budget_dual" => 0.0,
+            "unit_budget_dual_signed" => nothing,
         )
     end
 

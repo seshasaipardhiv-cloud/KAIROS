@@ -49,6 +49,10 @@ def build_cost_raster(
     base_cost: float = 1.0,
 ) -> np.ndarray:
     """Return (H, W) traversal cost raster with np.inf for blocked/impassable cells."""
+    if not (math.isfinite(base_cost) and base_cost > 0.0):
+        raise ValueError(f"base_cost must be finite and > 0, got {base_cost}")
+    if not (math.isfinite(road_cost) and road_cost > 0.0):
+        raise ValueError(f"road_cost must be finite and > 0, got {road_cost}")
     h, w = state.shape
     cost = np.full((h, w), float(base_cost), dtype=np.float64)
 
@@ -63,8 +67,8 @@ def build_cost_raster(
         cost[state == CellState.BURNING] = np.inf
 
     # Ground units cannot traverse barriers (water/rock/built containment lines);
-    # aerial scouts (max_slope_deg >= 89) fly over them freely.
-    if spec.max_slope_deg < 89.0:
+    # aerial scouts fly over them freely.
+    if not spec.is_aerial:
         cost[state == CellState.BARRIER] = np.inf
 
     for r, c in roads:
@@ -168,9 +172,15 @@ def next_step_toward(
     # Try furthest reachable cell on the path first, falling back closer toward start
     for idx in range(max_idx, 0, -1):
         cand = path[idx]
-        if not allow_overfly and any(path[k] in other_occ and path[k] != start for k in range(1, idx + 1)):
-            continue
-        if allow_overfly and cand in other_occ and cand != start:
+        if not allow_overfly:
+            # Ground units cannot tunnel through either unmoved occupants OR already-reserved cells.
+            if any(
+                path[k] != start
+                and (path[k] in other_occ or not reservations.is_available(step_idx, path[k], unit_id))
+                for k in range(1, idx + 1)
+            ):
+                continue
+        elif cand in other_occ and cand != start:
             continue
         if reservations.is_available(step_idx, cand, unit_id):
             if reservations.reserve(step_idx, cand, unit_id):

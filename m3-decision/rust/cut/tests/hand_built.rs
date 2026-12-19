@@ -257,3 +257,77 @@ fn regression_r03_validation_and_edge_cases() {
     assert!(sol_huge.feasible);
     assert!((sol_huge.total_cost_s - 8e11).abs() < 1e2);
 }
+
+#[test]
+fn regression_b01_active_fire_p20_zero_uses_unburned_side_deadline() {
+    // Active fire at (1, 1) has p20 = 0.0, while all neighbors have p20 = 120.0.
+    // The tight containment cut around (1, 1) has cost 40.0 <= 120.0 and MUST be feasible.
+    let mut p20 = vec![Some(120.0); 9];
+    p20[4] = Some(0.0); // cell (1, 1)
+    let inst = CutInstance {
+        instance_id: "active_fire_p20_zero".to_string(),
+        rows: 3,
+        cols: 3,
+        fires: vec![[1, 1]],
+        assets: vec![[0, 0]],
+        barriers: vec![],
+        cell_build_time_s: vec![10.0; 9],
+        p20_s: p20,
+        travel_s: 10.0,
+        egress_s: 10.0,
+        boundary_is_anchor: false,
+        safety_margin_fraction: 0.15,
+    };
+    let sol = solve_containment_cut(&inst);
+    assert!(sol.feasible, "expected feasible cut around p20=0 fire, got {}", sol.method);
+    assert!(!sol.is_partial);
+    assert!((sol.total_cost_s - 40.0).abs() < 1e-6);
+    assert_eq!(sol.min_active_p20_s, Some(120.0));
+}
+
+#[test]
+fn regression_b24_rejects_zero_dimensions() {
+    use witness_cut::try_solve_containment_cut;
+    let zero = CutInstance {
+        instance_id: "zero_grid".to_string(),
+        rows: 0,
+        cols: 0,
+        fires: vec![],
+        assets: vec![],
+        barriers: vec![],
+        cell_build_time_s: vec![],
+        p20_s: vec![],
+        travel_s: 0.0,
+        egress_s: 0.0,
+        boundary_is_anchor: false,
+        safety_margin_fraction: 0.0,
+    };
+    assert!(try_solve_containment_cut(&zero).is_err());
+}
+
+#[test]
+fn regression_b34_state_model_recovers_malformed_cooldown_refill_on_tick() {
+    use witness_cut::state_model::{UnitAction, UnitMode, UnitModel};
+    let stuck_cd = UnitModel {
+        mode: UnitMode::Cooldown,
+        capacity: 4,
+        max_capacity: 6,
+        cooldown_remaining: 0,
+        cooldown_steps: 1,
+        refill_remaining: 0,
+        refill_steps: 2,
+        active_task: None,
+    };
+    let (next_cd, ok) = stuck_cd.step(UnitAction::Tick);
+    assert!(ok);
+    assert_eq!(next_cd.mode, UnitMode::Idle);
+
+    let stuck_rf = UnitModel {
+        mode: UnitMode::Refilling,
+        ..stuck_cd
+    };
+    let (next_rf, ok2) = stuck_rf.step(UnitAction::Tick);
+    assert!(ok2);
+    assert_eq!(next_rf.mode, UnitMode::Idle);
+    assert_eq!(next_rf.capacity, 4); // never invents capacity
+}

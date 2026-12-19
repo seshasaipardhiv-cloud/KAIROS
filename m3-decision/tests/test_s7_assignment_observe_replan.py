@@ -187,7 +187,7 @@ class TestS7AssignmentObserveReplan(unittest.TestCase):
             members=members,
         )
         from witness_m3.replan import PlanSnapshot
-        uav = Unit("uav_test", self.specs["scout_uav"], (10, 10))
+        uav = Unit("uav_test", self.specs["scout_uav"], (7, 7))
         pol_on = WitnessPolicy(name="obs_on", use_observe=True, ensemble_size=6)
         pol_off = WitnessPolicy(name="obs_off", use_observe=False, ensemble_size=6)
         for pol in (pol_on, pol_off):

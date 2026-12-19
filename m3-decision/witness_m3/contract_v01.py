@@ -18,14 +18,16 @@ import hashlib
 import json
 import math
 from pathlib import Path
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 import numpy as np
 
 from .config import build_slope_raster
 from .contract import ArrivalFields, CellState
 from .provenance import config_hash
-from .simulator import EpisodeResult
+
+if TYPE_CHECKING:
+    from .simulator import EpisodeResult
 
 # §5 SimState canonical i8 state codes
 CONTRACT_STATE_UNBURNED = 0
@@ -61,6 +63,10 @@ INTERNAL_ACTION_TO_KIND: dict[str, str] = {
 
 def _is_strict_int(val: Any) -> bool:
     return isinstance(val, (int, np.integer)) and not isinstance(val, bool)
+
+
+def _is_real_number(val: Any) -> bool:
+    return isinstance(val, (int, float, np.integer, np.floating)) and not isinstance(val, bool)
 
 
 def _is_hex_sha256(val: Any) -> bool:
@@ -551,7 +557,7 @@ def validate_contract_landscape(
             raise ValueError(f"Landscape[{k}] must be finite (no NaN/inf)")
         if k in ("canopy_cover", "trust") and (np.any(arr < 0.0) or np.any(arr > 1.0)):
             raise ValueError(f"Landscape[{k}] must lie in [0, 1]")
-        if k in ("fuel_load_kgm2", "m_dead", "asset_value") and np.any(arr < 0.0):
+        if k in ("fuel_load_kgm2", "m_dead", "asset_value", "slope_rad") and np.any(arr < 0.0):
             raise ValueError(f"Landscape[{k}] must be non-negative")
         if k in ("road_mask", "water_mask", "valid_mask") and np.any((arr != 0) & (arr != 1)):
             raise ValueError(f"Landscape[{k}] must contain only {{0, 1}}")
@@ -560,6 +566,9 @@ def validate_contract_landscape(
         for mk in ("source", "native_res_m", "timestamp", "quality"):
             if mk not in meta[k]:
                 raise ValueError(f"landscape_meta[{k}] missing required key {mk!r}")
+        res_m = meta[k]["native_res_m"]
+        if not _is_real_number(res_m) or not math.isfinite(float(res_m)) or float(res_m) <= 0.0:
+            raise ValueError(f"landscape_meta[{k}].native_res_m must be finite and > 0, got {res_m!r}")
 
 
 def validate_contract_weather(weather: dict[str, np.ndarray]) -> None:
@@ -612,10 +621,16 @@ def validate_contract_scenario(scenario: dict[str, Any]) -> None:
     rows, cols = grid.get("rows"), grid.get("cols")
     if not _is_strict_int(rows) or not _is_strict_int(cols) or rows <= 0 or cols <= 0:
         raise ValueError(f"Scenario grid rows/cols must be positive ints, got {(rows, cols)}")
-    if float(grid.get("cell_m", 0.0)) <= 0.0 or not math.isfinite(float(grid["cell_m"])):
-        raise ValueError("Scenario grid.cell_m must be finite and > 0")
-    if float(grid.get("dt_min", 0.0)) <= 0.0 or not math.isfinite(float(grid["dt_min"])):
-        raise ValueError("Scenario grid.dt_min must be finite and > 0")
+    cell_m = grid.get("cell_m")
+    if not _is_real_number(cell_m) or not math.isfinite(float(cell_m)) or float(cell_m) <= 0.0:
+        raise ValueError(f"Scenario grid.cell_m must be finite and > 0, got {cell_m!r}")
+    dt_min = grid.get("dt_min")
+    if not _is_real_number(dt_min) or not math.isfinite(float(dt_min)) or float(dt_min) <= 0.0:
+        raise ValueError(f"Scenario grid.dt_min must be finite and > 0, got {dt_min!r}")
+    if not isinstance(scenario["ignitions"], list):
+        raise ValueError("Scenario ignitions must be a list")
+    if not isinstance(scenario["units"], list):
+        raise ValueError("Scenario units must be a list")
     for ign in scenario["ignitions"]:
         for k in ("row", "col", "t_min"):
             if k not in ign:
@@ -623,9 +638,9 @@ def validate_contract_scenario(scenario: dict[str, Any]) -> None:
         r, c = ign["row"], ign["col"]
         if not _is_strict_int(r) or not _is_strict_int(c) or not (0 <= r < rows and 0 <= c < cols):
             raise ValueError(f"Scenario ignition {(r, c)} out of bounds for {(rows, cols)}")
-        t_ign = float(ign["t_min"])
-        if isinstance(ign["t_min"], bool) or not math.isfinite(t_ign) or t_ign < 0.0:
-            raise ValueError(f"Scenario ignition t_min must be finite and >= 0, got {ign['t_min']!r}")
+        t_raw = ign["t_min"]
+        if not _is_real_number(t_raw) or not math.isfinite(float(t_raw)) or float(t_raw) < 0.0:
+            raise ValueError(f"Scenario ignition t_min must be finite and >= 0, got {t_raw!r}")
 
 
 def validate_contract_actions(actions: list[dict[str, Any]]) -> None:
@@ -647,8 +662,8 @@ def validate_contract_actions(actions: list[dict[str, Any]]) -> None:
                 or not _is_strict_int(rc[1])
             ):
                 raise ValueError(f"Each cell in action.cells must be [int, int], got {rc!r}")
-        if isinstance(act["amount"], bool):
-            raise ValueError("amount must be numeric, not bool")
+        if not _is_real_number(act["amount"]):
+            raise ValueError(f"amount must be real numeric (not bool/str), got {act['amount']!r}")
         amt = float(act["amount"])
         if not math.isfinite(amt):
             raise ValueError(f"amount must be finite, got {act['amount']!r}")
@@ -715,8 +730,8 @@ def validate_contract_metrics(payload: dict[str, Any]) -> None:
             raise ValueError(f"Metrics.json missing key {k!r}")
     for k in ("burned_ha", "water_units", "travel_km", "assets_lost", "J"):
         v = payload[k]
-        if isinstance(v, bool):
-            raise ValueError(f"Metrics[{k}] must be numeric, not bool")
+        if not _is_real_number(v):
+            raise ValueError(f"Metrics[{k}] must be real numeric (not bool/str), got {v!r}")
         fv = float(v)
         if not math.isfinite(fv):
             raise ValueError(f"Metrics[{k}] must be finite, got {v!r}")
@@ -724,7 +739,7 @@ def validate_contract_metrics(payload: dict[str, Any]) -> None:
             raise ValueError(f"Metrics[{k}] must be >= 0, got {v!r}")
     tc = payload["t_contain_min"]
     if tc is not None:
-        if isinstance(tc, bool) or not math.isfinite(float(tc)) or float(tc) < 0.0:
+        if not _is_real_number(tc) or not math.isfinite(float(tc)) or float(tc) < 0.0:
             raise ValueError(f"t_contain_min must be finite non-negative numeric or null, got {tc!r}")
     if not _is_strict_int(payload["line_cells"]) or payload["line_cells"] < 0:
         raise ValueError("line_cells must be non-negative int (not bool)")

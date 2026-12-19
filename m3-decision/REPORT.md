@@ -26,7 +26,7 @@
 2. **HIGH — `ReservationTable` collision:** Fixed a real `RuntimeError: Reservation violation at step 11: uav_1 and doz_1 on (12, 6)` using two-phase `_pre_tick_units` + `occupied_cells` guarding in `next_step_toward` and checked `reserve()` return values.
 3. **HIGH — False `new_ignition` replanning:** Fixed `replan.py` to detect genuine disconnected ignitions via 8-connected components of `(BURNING | BURNED)` scar masks instead of stale `burning_mask` dilation.
 4. **HIGH — Byram gate bypassed on `BUILD_LINE`:** Fixed `policy.py` to check max intensity across target cell + 8 neighbors (`_local_fireline_intensity`).
-5. **HIGH — No tactical safety retreat:** Added `Unit.withdraw()` and `WITHDRAW` retreat logic in `policy.py` when ground crews face extreme Byram intensity (`>= 1730 kW/m`), imminent `p20` overrun, or empty capacity near active fire. Reduced crew losses from `3/3` to `2/3` on `scenario_ablation.yaml`.
+5. **HIGH — No tactical safety retreat:** Added `Unit.withdraw()` and `WITHDRAW` retreat logic in `policy.py` when ground crews face extreme Byram intensity (`>= 1730 kW/m`), imminent `p20` overrun, or empty capacity near active fire. Reduced crew losses from `3/3` to `1/3` on `scenario_small.yaml` (`WITNESS_full`) and `3/3` to `2/3` on `scenario_ablation.yaml` (`WITNESS_tuned`).
 6. **MEDIUM — Ground barrier traversal & exact replay:** Blocked `BARRIER` cells for ground units (aerial scouts pass freely), simplified `is_aerial` check, and added full `run_episode` `Actions.json` exact-replay test.
 7. **MEDIUM — Oracle dual export & independent verifier:** Fixed `edge_duals` in `oracle.jl` to sum both inequality duals via `edge_cons_map`. Added independent BFS fire/asset/exterior separation + cost + global-time verifier in `run_oracle_gap.jl` (`rust_inv=0 / oracle_inv=0`).
 8. **MEDIUM — Kani proof generalization:** Generalized all unit fields in `prove_cooldown_respected_and_capacity_nonnegative` and `prove_no_double_tasking` to fully symbolic inputs.
@@ -39,6 +39,14 @@
     - **`C-01`–`C-05` & `S-01` (P1):** Mapped static barriers to `CONTRACT_STATE_NON_BURNABLE (4)` and built lines to `CONTAINED (3)`; required `amount > 0` threshold in `contract_engine.direct_attack` and separated `drop` moist/suppression; rejected float/`NaN` masks in `apply_observation_mask`; hardened all `validate_contract_*` + `Trace.validate()` + `ArrivalFields.validate()` + `canonical_json(allow_nan=False)`; guarded delayed OOB ignitions; fixed `StubArrivalFields` to never resurrect phantom fires on all-`BURNED` states and propagate perturbations into `wind_events`.
     - **`K-01`/`K-02` & `J-01`/`J-02` (P1):** Blocked `StartRefill` cooldown bypass and fixed `Tick`/`Suppress`/`BuildLine` mode checks in `state_model.rs` with strengthened Kani proofs (`3/3`, `0` failures) and `proptest` (`11/11` Rust tests); removed tautological `max_possible_cost` `budget_con` in `oracle.jl`, set `mip_rel_gap = 0.0`, separated flow vs time duals, deduplicated/bounds-checked constraints, and tightened `run_oracle_gap.jl` verifier (duplicates, unknown IDs, signed negative gaps, non-zero exit).
     - Added 21 regression tests in `tests/test_audit_regressions.py` (`61/61` Python tests passing) and `withdraw_actions` in `metrics.py` so every table column matches `results/comparison_all.json`.
+11. **THIRD-PASS FULL-BRANCH AUDIT (`B-01`–`B-37` across Rust, Julia, Python, schemas, and docs):**
+    - **`B-01` (P0):** Fixed `edge_cost_and_p20` in both `rust/cut/src/lib.rs` and `julia/oracle/src/oracle.jl` so dual edges separating an active fire cell (`p20 = 0.0`) from an unburned cell use the **unburned side's `p20`** instead of poisoning every fire-border edge to `0.0`.
+    - **`B-02` (P0):** Sealed diagonal L-bend corners in `cut_bridge.extract_line_target_cells` (`close_diagonals=True`) and excluded protected `asset` cells so extracted lines block 8-connected fire spread without bulldozing assets.
+    - **`B-03` (P0):** Shifted future `wind_events` by `-step_idx`, dropped elapsed events, and clamped remaining `horizon_steps` in `StubArrivalFields.generate` (plus `current_state.shape` validation).
+    - **`B-04` (P0):** Replaced `rem_pos: set` with multiset `pos_counts` (`_build_pos_counts` / `_pop_pos`) in `baselines.py` so duplicate start cells never crash `B1`/`B2`/`B3` with `Reservation violation`.
+    - **`B-05`–`B-16` (P1):** Blocked intermediate `reservations` tunneling in `pathing.py`; enforced `observe_radius_cells` transit-before-sensing in `policy.py`; added 8-connected bypass & pre-completion asset-hit checks in `safety.py`/`observe.py` (plus 8-connected `asset_buffer` in EVOI); skipped `BARRIER` cells in `_compute_obs_residual`; kept `af_rel` time bases consistent across `p20`/`p50`/`p80`/`members`, used builder-based `cell_build_time_s`/`travel_s`, and routed `policy.py` margins through `check_margin_of_safety()`; blocked off-depot refill when `depots == []`; separated positive LP value duals from `contention_penalties` and wired Dijkstra `cost_rasters` into `assign_units_hungarian`; counted bulldozed assets as lost in `metrics.py`; added `withdraw_actions` to `schemas/metrics.schema.json` & `PROVISIONAL_CONTRACT_v0.1.md`; tightened `contract_v01.py` with `_is_real_number` (rejecting `bool`/`str`/`None`), `slope_rad >= 0`, `native_res_m > 0`, and moved `EpisodeResult` import under `TYPE_CHECKING` to break the circular import; fixed `REPORT.md` table claims.
+    - **`B-17`–`B-37` (P2/P3):** Fixed `compute_cvar` extreme-`alpha` clamp; guarded `Unit.withdraw()` on `LOST`; added explicit `is_aerial` to `units.yaml`/`UnitSpec`; hardened `validate_scenario`, `build_slope_raster` (`np.maximum`), `Trace.validate()` (fuel/barrier monotonicity), `ArrivalFields.validate()` (non-negative + `members`), `contract_engine.init` shape/weather checks + `drop` skip on `NON_BURNABLE`/`BURNED`, `StubEngine` shared intensity helper + counter-based RNG, `rust/cut` `0×0` rejection + `FLOW_EPS` + CLI arg/BOM guards + `state_model.rs` stuck-mode recovery, `oracle.jl` `_validate_instance` + consistent non-optimal dict schema, `run_oracle_gap.jl` stress coverage (`p20=0`, `p20=null`, `margin>0`) + exact `FEAS_EPS` + non-zero exit on disagreements; re-tuned `configs/tuned_policy.yaml` on `scenario_containable.yaml`.
+    - Added regression tests covering `B-01`–`B-34` (`66/66` Python, `14/14` Rust, `3/3` Kani / `0/49` failed, `2,000/2,000` Julia oracle gap with `0` disagreements).
 
 ## 3. Measured Results (Offline, Deterministic, Current Code)
 
@@ -46,61 +54,61 @@
 
 | Policy | Burned | Lost | Saved | Lines | Supp | Obs | Withdraw | Units Lost | Replans | Runtime (ms) |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| `B0_none` | 323 | 160.0 | 0.0 | 0 | 0 | 0 | 0 | 3 | 0 | 22.7 |
-| `B1_nearest` | 322 | 160.0 | 0.0 | 0 | 3 | 0 | 0 | 3 | 0 | 25.4 |
-| `B2_static_perimeter` | 317 | 160.0 | 0.0 | 3 | 0 | 0 | 0 | 3 | 0 | 24.4 |
-| `B2_random_perimeter` | 324 | 160.0 | 0.0 | 2 | 0 | 0 | 0 | 3 | 0 | 25.2 |
-| `B3_heuristic` | 315 | 160.0 | 0.0 | 2 | 2 | 0 | 0 | 3 | 0 | 32.9 |
-| `WITNESS_full` | **313** | 160.0 | 0.0 | 2 | 0 | **1** | 0 | **2** | 3 | 703.8 |
-| `WITNESS_no_obs` | **313** | 160.0 | 0.0 | 2 | 0 | 0 | 0 | **2** | 3 | 697.0 |
-| `WITNESS_no_prices` | **313** | 160.0 | 0.0 | 2 | 0 | 1 | 0 | **2** | 3 | 705.2 |
-| `WITNESS_no_cvar` | **313** | 160.0 | 0.0 | 2 | 0 | 1 | 0 | **2** | 3 | 722.6 |
-| `WITNESS_tuned` | **313** | 160.0 | 0.0 | 2 | 0 | 0 | 0 | **2** | 3 | 706.8 |
+| `B0_none` | 325 | 160.0 | 0.0 | 0 | 0 | 0 | 0 | 3 | 0 | 25.2 |
+| `B1_nearest` | 325 | 160.0 | 0.0 | 0 | 3 | 0 | 0 | 3 | 0 | 27.0 |
+| `B2_static_perimeter` | **315** | 160.0 | 0.0 | 4 | 0 | 0 | 0 | 3 | 0 | 26.3 |
+| `B2_random_perimeter` | 323 | 160.0 | 0.0 | 2 | 0 | 0 | 0 | 3 | 0 | 26.3 |
+| `B3_heuristic` | 319 | 160.0 | 0.0 | 3 | 2 | 0 | 0 | 3 | 0 | 33.8 |
+| `WITNESS_full` | 325 | 160.0 | 0.0 | 0 | 0 | 0 | 10 | **1** | 2 | 647.9 |
+| `WITNESS_no_obs` | 325 | 160.0 | 0.0 | 0 | 0 | 0 | 10 | **1** | 2 | 641.8 |
+| `WITNESS_no_prices` | 325 | 160.0 | 0.0 | 0 | 0 | 0 | 10 | **1** | 2 | 682.9 |
+| `WITNESS_no_cvar` | 325 | 160.0 | 0.0 | 0 | 0 | 0 | 10 | **1** | 2 | 663.5 |
+| `WITNESS_tuned` | 322 | 160.0 | 0.0 | 1 | 0 | 0 | 0 | 3 | 4 | 934.1 |
 
 ### `configs/scenario_containable.yaml` (16×16, `dt_s=60`, `seed=303`, asset value `180.0` — balanced)
 
 | Policy | Burned | Lost | Saved | Lines | Supp | Obs | Withdraw | Units Lost | Replans | Runtime (ms) |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| `B0_none` | 101 | 120.0 | 60.0 | 0 | 0 | 0 | 0 | 3 | 0 | 11.2 |
+| `B0_none` | 101 | 120.0 | 60.0 | 0 | 0 | 0 | 0 | 3 | 0 | 12.1 |
 | `B1_nearest` | **1** | **0.0** | **180.0** | 0 | 1 | 0 | 0 | **0** | 0 | 6.6 |
-| `B2_static_perimeter` | 80 | **0.0** | **180.0** | 7 | 0 | 0 | 0 | **0** | 0 | 16.2 |
-| `B2_random_perimeter` | 97 | 120.0 | 60.0 | 7 | 0 | 0 | 0 | 1 | 0 | 18.3 |
-| `B3_heuristic` | 98 | **0.0** | **180.0** | 2 | 0 | 0 | 0 | 1 | 0 | 18.6 |
-| `WITNESS_full` | 83 | **0.0** | **180.0** | 2 | 3 | 0 | 5 | 2 | 2 | 296.2 |
-| `WITNESS_no_obs` | 83 | **0.0** | **180.0** | 2 | 3 | 0 | 5 | 2 | 2 | 296.3 |
-| `WITNESS_no_prices` | 92 | **0.0** | **180.0** | 2 | 1 | 0 | 1 | 3 | 3 | 391.8 |
-| `WITNESS_no_cvar` | 83 | **0.0** | **180.0** | 2 | 3 | 0 | 5 | 2 | 2 | 291.5 |
-| `WITNESS_tuned` | 74 | **0.0** | **180.0** | 2 | 4 | 0 | 1 | 3 | 4 | 460.8 |
+| `B2_static_perimeter` | 80 | **0.0** | **180.0** | 7 | 0 | 0 | 0 | **0** | 0 | 16.8 |
+| `B2_random_perimeter` | 95 | 120.0 | 60.0 | 3 | 0 | 0 | 0 | 1 | 0 | 17.5 |
+| `B3_heuristic` | 98 | **0.0** | **180.0** | 2 | 0 | 0 | 0 | 1 | 0 | 18.9 |
+| `WITNESS_full` | 84 | **0.0** | **180.0** | 3 | 2 | 0 | 10 | 2 | 2 | 390.6 |
+| `WITNESS_no_obs` | 84 | **0.0** | **180.0** | 3 | 2 | 0 | 10 | 2 | 2 | 409.8 |
+| `WITNESS_no_prices` | 84 | **0.0** | **180.0** | 3 | 2 | 0 | 10 | 2 | 2 | 397.4 |
+| `WITNESS_no_cvar` | 90 | **0.0** | **180.0** | 3 | 2 | 0 | 9 | 2 | 2 | 486.1 |
+| `WITNESS_tuned` | 85 | **0.0** | **180.0** | 3 | 2 | 0 | 3 | 2 | 2 | 365.2 |
 
 ### `configs/scenario_ablation.yaml` (22×22, `dt_s=60`, `seed=404`, asset value `380.0` — contested dual ignition)
 
 | Policy | Burned | Lost | Saved | Lines | Supp | Obs | Withdraw | Units Lost | Replans | Runtime (ms) |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| `B0_none` | 309 | 380.0 | 0.0 | 0 | 0 | 0 | 0 | 3 | 0 | 22.4 |
-| `B1_nearest` | 307 | 380.0 | 0.0 | 0 | 2 | 0 | 0 | 3 | 0 | 25.3 |
-| `B2_static_perimeter` | **294** | 380.0 | 0.0 | 6 | 0 | 0 | 0 | 3 | 0 | 23.9 |
-| `B2_random_perimeter` | 302 | 380.0 | 0.0 | 2 | 0 | 0 | 0 | 3 | 0 | 29.0 |
-| `B3_heuristic` | 304 | 380.0 | 0.0 | 3 | 0 | 0 | 0 | 3 | 0 | 37.8 |
-| `WITNESS_full` | 306 | 380.0 | 0.0 | 2 | 0 | 0 | 0 | 3 | 3 | 771.2 |
-| `WITNESS_no_obs` | 306 | 380.0 | 0.0 | 2 | 0 | 0 | 0 | 3 | 3 | 742.0 |
-| `WITNESS_no_prices` | 305 | 380.0 | 0.0 | 2 | 0 | 0 | 0 | 3 | 3 | 767.7 |
-| `WITNESS_no_cvar` | 306 | 380.0 | 0.0 | 2 | 0 | 0 | 0 | 3 | 3 | 752.6 |
-| `WITNESS_tuned` | 304 | 380.0 | 0.0 | 1 | 0 | 0 | 5 | 3 | 4 | 962.9 |
+| `B0_none` | 307 | 380.0 | 0.0 | 0 | 0 | 0 | 0 | 3 | 0 | 24.0 |
+| `B1_nearest` | 307 | 380.0 | 0.0 | 0 | 2 | 0 | 0 | 3 | 0 | 26.5 |
+| `B2_static_perimeter` | **295** | 380.0 | 0.0 | 8 | 0 | 0 | 0 | **2** | 0 | 26.6 |
+| `B2_random_perimeter` | 305 | 380.0 | 0.0 | 2 | 0 | 0 | 0 | 3 | 0 | 31.4 |
+| `B3_heuristic` | 303 | 380.0 | 0.0 | 3 | 0 | 0 | 0 | **2** | 0 | 38.5 |
+| `WITNESS_full` | 305 | 380.0 | 0.0 | 2 | 1 | 0 | 1 | 3 | 4 | 1073.5 |
+| `WITNESS_no_obs` | 305 | 380.0 | 0.0 | 2 | 1 | 0 | 1 | 3 | 4 | 1088.5 |
+| `WITNESS_no_prices` | 305 | 380.0 | 0.0 | 2 | 1 | 0 | 1 | 3 | 4 | 1086.7 |
+| `WITNESS_no_cvar` | 305 | 380.0 | 0.0 | 2 | 1 | 0 | 1 | 3 | 4 | 1109.2 |
+| `WITNESS_tuned` | 307 | 380.0 | 0.0 | 1 | 0 | 0 | 6 | **2** | 3 | 841.4 |
 
 Full JSON including every `withdraw_actions` field: [results/comparison_all.json](results/comparison_all.json).
 
-### S5 Exact Oracle Gap (`results/oracle_gap.md`, 2,000 random `3×3..8×8` instances, `seed=20261219`)
+### S5 Exact Oracle Gap (`results/oracle_gap.md`, 2,000 random `3×3..8×8` instances, `seed=20261219`, including `p20=0.0` fire cells, `p20=null`, and `safety_margin_fraction > 0`)
 
-- Both feasible: **1,387** | Both infeasible: **613** | Feasibility disagreements: **0**
+- Both feasible: **1,284** | Both infeasible: **716** | Feasibility disagreements: **0**
 - Independent verifier failures (cost + BFS fire/asset/exterior separation + global time bound + duplicate/unknown IDs): **`rust_inv=0` / `oracle_inv=0`**
 - Flagged above 0.01% relative gap threshold: **0**
-- Relative gap — median: **`0.0`**, p95: **`1.61e-16`**, worst: **`2.69e-16`** (floating-point precision)
-- Measured runtime — Rust batch: **`0.1242 s`** | Julia/JuMP+HiGHS (`mip_rel_gap=0.0`): **`32.6337 s`**
+- Relative gap — median: **`0.0`**, p95: **`1.66e-16`**, worst: **`2.38e-16`** (floating-point precision)
+- Measured runtime — Rust batch: **`0.1884 s`** | Julia/JuMP+HiGHS (`mip_rel_gap=0.0`): **`30.5781 s`**
 
-### S9 Tuning Harness (`scipy_differential_evolution`, 7 params, disjoint seeds)
+### S9 Tuning Harness (`scipy_differential_evolution`, 7 params, disjoint seeds, `scenario_containable.yaml`)
 
-- Tuning seeds: `[1001, 1002, 1003, 1004]` — 14 evaluations — best mean loss: **`1118.25`**
-- Held-out evaluation seeds (disjoint): `[9001, 9002, 9003, 9004]` — mean loss: **`1120.25`**
+- Tuning seeds: `[1001, 1002, 1003, 1004]` — best mean loss: **`89.0`**
+- Held-out evaluation seeds (disjoint): `[9001, 9002, 9003, 9004]` — mean loss: **`90.75`**
 - Disjointness verified automatically by `tests/test_s9_tuning_disjoint.py` and `tests/test_conformance.py`.
 
 ## 4. Verified vs. Fuzzed Invariants (S8)

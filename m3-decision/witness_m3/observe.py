@@ -94,6 +94,12 @@ def rank_observe_cells(
                 math.isfinite(float(arr[r, c])) and float(arr[r, c]) <= total_time_s
                 for r, c in line_cells
             )
+            if not breached:
+                breached = any(
+                    math.isfinite(float(arr[int(asset["cell"][0]), int(asset["cell"][1])]))
+                    and float(arr[int(asset["cell"][0]), int(asset["cell"][1])]) <= total_time_s
+                    for asset in assets
+                )
             asset_loss = 0.0
             if breached:
                 for asset in assets:

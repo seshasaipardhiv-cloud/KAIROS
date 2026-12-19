@@ -60,27 +60,40 @@ def assign_units_hungarian(
     use_dual_prices: bool = True,
     dual_price_weight: float = 0.5,
     cell_shadow_prices: dict[tuple[int, int], float] | None = None,
+    contention_penalties: dict[tuple[int, int], float] | None = None,
+    cost_rasters: dict[str, np.ndarray] | None = None,
     head_attack_bias: float = 1.0,
     asset_priority_weight: float = 1.0,
 ) -> dict[str, DispatchTask]:
     """Solve minimum-cost assignment of eligible units to tasks using Hungarian algorithm.
 
+    - `cell_shadow_prices`: positive **value** shadow prices (e.g. LP fire duals) -> subtracted from cost.
+    - `contention_penalties`: local crowding penalties -> added to cost so crowded neighborhoods
+      are discouraged rather than rewarded.
+    - `cost_rasters`: optional per-unit Dijkstra cost rasters (`unit_id -> (H, W) float`);
+      when provided, unreachable targets (`inf`) are skipped cleanly.
     Returns mapping `{unit_id: DispatchTask}`.
     """
     if not units or not tasks:
         return {}
 
+    from .pathing import dijkstra_shortest_path
+
     prices = cell_shadow_prices or {}
+    penalties = contention_penalties or {}
+    rasters = cost_rasters or {}
     BIG_COST = 1e6
     n_u = len(units)
     n_t = len(tasks)
     # Append n_u dummy idle columns at tiny positive cost (1e-9) so break-even 0.0 tasks still assign,
-    # while strictly net-negative tasks (travel_cost > value + dual_bonus) leave the unit unassigned.
+    # while strictly net-negative tasks (travel_cost > value + dual_bonus - contention_pen) leave the unit unassigned.
     cost_mat = np.full((n_u, n_t + n_u), BIG_COST, dtype=np.float64)
     for i in range(n_u):
         cost_mat[i, n_t + i] = 1e-9
 
+    dijkstra_cache: dict[tuple[str, tuple[int, int]], float] = {}
     for i, u in enumerate(units):
+        raster = rasters.get(u.unit_id)
         for j, t in enumerate(tasks):
             if t.mode == "suppress" and not u.spec.can_suppress:
                 continue
@@ -91,7 +104,28 @@ def assign_units_hungarian(
             if t.mode in ("suppress", "build_line") and u.capacity < 1.0:
                 continue
 
-            dist = float(abs(u.cell[0] - t.target[0]) + abs(u.cell[1] - t.target[1]))
+            if raster is not None:
+                key = (u.unit_id, t.target)
+                if key not in dijkstra_cache:
+                    # Allow reaching a burning target via its cheapest finite 4-neighbor
+                    h_r, w_r = raster.shape
+                    tr, tc = t.target
+                    if math.isfinite(float(raster[tr, tc])):
+                        _, d_val = dijkstra_shortest_path(raster, u.cell, t.target)
+                    else:
+                        best_d = math.inf
+                        for dr, dc in ((-1, 0), (1, 0), (0, -1), (0, 1)):
+                            nr, nc = tr + dr, tc + dc
+                            if 0 <= nr < h_r and 0 <= nc < w_r and math.isfinite(float(raster[nr, nc])):
+                                _, nd = dijkstra_shortest_path(raster, u.cell, (nr, nc))
+                                best_d = min(best_d, nd)
+                        d_val = best_d
+                    dijkstra_cache[key] = d_val
+                dist = dijkstra_cache[key]
+                if not math.isfinite(dist):
+                    continue
+            else:
+                dist = float(abs(u.cell[0] - t.target[0]) + abs(u.cell[1] - t.target[1]))
             travel_cost = dist / max(1.0, float(u.spec.speed_cells_per_step))
 
             value = float(t.base_value)
@@ -101,12 +135,14 @@ def assign_units_hungarian(
                 value *= head_attack_bias
 
             dual_bonus = 0.0
+            contention_pen = 0.0
             if use_dual_prices:
                 sp = max(float(t.shadow_price), float(prices.get(t.target, 0.0)))
                 dual_bonus = float(dual_price_weight) * sp
+                contention_pen = float(dual_price_weight) * float(penalties.get(t.target, 0.0))
 
-            # Minimize (travel_cost - effective_value - dual_bonus)
-            c_val = travel_cost - value - dual_bonus
+            # Minimize (travel_cost + contention_pen - effective_value - dual_bonus)
+            c_val = travel_cost + contention_pen - value - dual_bonus
             if not math.isfinite(c_val):
                 c_val = BIG_COST
             cost_mat[i, j] = c_val
