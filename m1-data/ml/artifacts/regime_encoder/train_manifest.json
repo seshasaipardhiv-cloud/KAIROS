@@ -1,0 +1,23 @@
+{
+  "model": "RegimeEncoder",
+  "git_sha": "f625c8d",
+  "seed": 303,
+  "config": {
+    "in_chans": 6,
+    "hidden_dim": 32,
+    "embed_dim": 24,
+    "n_regimes": 4,
+    "compute_tier": "T0"
+  },
+  "tag": "simulated-trained",
+  "export": {
+    "weights_path": "weights.pt",
+    "torchscript_path": "model.pt",
+    "torchscript_max_abs_diff": 0.0,
+    "torchscript_parity_ok": true,
+    "onnx_exported": false,
+    "onnx_parity_ok": false,
+    "onnx_max_abs_diff": null,
+    "onnx_note": "onnx/onnxscript not installed in offline environment; TorchScript parity verified instead."
+  }
+}

@@ -1,0 +1,11 @@
+{
+  "params": 19832,
+  "wall_time_s": 2.355,
+  "ari_ml": 1.0,
+  "ari_kmeans_baseline": 0.7367,
+  "linear_probe_acc_ml": 1.0,
+  "linear_probe_acc_kmeans_baseline": 0.425,
+  "stub_policy_gain": 0.18,
+  "verdict": "KEPT",
+  "tag": "simulated-trained"
+}

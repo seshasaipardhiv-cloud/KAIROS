@@ -1,0 +1,12 @@
+{
+  "rows": [
+    {
+      "variant": "mean_patch_baseline",
+      "masked_mse": 0.18575
+    },
+    {
+      "variant": "firemae_t0_cpu_5mask",
+      "masked_mse": 0.22227
+    }
+  ]
+}

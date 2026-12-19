@@ -1,0 +1,16 @@
+{
+  "name": "firemae-T1",
+  "compute_tier": "T1",
+  "in_chans": 8,
+  "patch_t": 3,
+  "patch_h": 8,
+  "patch_w": 8,
+  "embed_dim": 512,
+  "depth": 12,
+  "num_heads": 8,
+  "decoder_dim": 256,
+  "decoder_depth": 4,
+  "mlp_ratio": 4.0,
+  "target_param_range": "30M-100M",
+  "tag": "simulated-trained"
+}

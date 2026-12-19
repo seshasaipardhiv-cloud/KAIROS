@@ -1,0 +1,44 @@
+{
+  "records": [
+    {
+      "model": "FireMAE",
+      "data_size": 16,
+      "compute": "T0-cpu",
+      "metric": {
+        "val_masked_mse": 0.40693
+      },
+      "split": "val",
+      "seed": 117
+    },
+    {
+      "model": "FireMAE",
+      "data_size": 32,
+      "compute": "T0-cpu",
+      "metric": {
+        "val_masked_mse": 0.27572
+      },
+      "split": "val",
+      "seed": 133
+    },
+    {
+      "model": "FireMAE",
+      "data_size": 48,
+      "compute": "T0-cpu",
+      "metric": {
+        "val_masked_mse": 0.24567
+      },
+      "split": "val",
+      "seed": 149
+    },
+    {
+      "model": "FireMAE",
+      "data_size": 64,
+      "compute": "T0-cpu",
+      "metric": {
+        "val_masked_mse": 0.2293
+      },
+      "split": "val",
+      "seed": 165
+    }
+  ]
+}

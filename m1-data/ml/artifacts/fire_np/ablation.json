@@ -1,0 +1,17 @@
+{
+  "rows": [
+    {
+      "variant": "constant_1.0",
+      "mae_k16": 0.2872
+    },
+    {
+      "variant": "gbm_context",
+      "mae_k16": 0.1625
+    },
+    {
+      "variant": "fire_np_attentive",
+      "mae_k16": 0.1613,
+      "cov90": 0.8742
+    }
+  ]
+}
