@@ -7,9 +7,11 @@
   "flagged_instances": [],
   "gap_flag_threshold_rel": 0.0001,
   "n_instances": 2000,
+  "oracle_invalid": [],
+  "oracle_invalid_count": 0,
   "oracle_missed_feasible": [],
   "oracle_missed_feasible_count": 0,
-  "oracle_total_runtime_s": 11.1223,
+  "oracle_total_runtime_s": 12.07,
   "provenance": {
     "config_hash": "oracle-gap-2000-seed-20261219",
     "contract_version": "provisional-0.1",
@@ -22,7 +24,9 @@
   "rel_gap_median": 0.0,
   "rel_gap_p95": 1.1594072542385579e-16,
   "rel_gap_worst": 2.551549459592783e-16,
+  "rust_invalid": [],
+  "rust_invalid_count": 0,
   "rust_missed_feasible": [],
   "rust_missed_feasible_count": 0,
-  "rust_total_runtime_s": 0.0618
+  "rust_total_runtime_s": 0.1291
 }

@@ -3,15 +3,15 @@ eval_seeds_disjoint:
 - 9002
 - 9003
 - 9004
-held_out_eval_mean_loss: 1108.25
+held_out_eval_mean_loss: 1120.25
 optimizer: scipy_differential_evolution
 params:
-  asset_priority_weight: 0.9634985238749474
-  byram_buffer_fraction: 0.07263399655970271
-  cvar_weight: 2.4217537491769545
-  dual_price_weight: 1.684538489797758
-  head_attack_bias: 1.5936735377693754
-  observe_regret_threshold: 0.1046686628414614
+  asset_priority_weight: 1.294806876727932
+  byram_buffer_fraction: 0.10936735377693754
+  cvar_weight: 1.6942658019223233
+  dual_price_weight: 0.7662226513659866
+  head_attack_bias: 2.84426500456964
+  observe_regret_threshold: 0.177612840686858
   replan_cooldown_steps: 2.0
   safety_margin_fraction: 0.13541312674324402
 provenance:
@@ -29,7 +29,7 @@ toggles:
   use_cvar: true
   use_dual_prices: true
   use_observe: true
-tuning_best_mean_loss: 1106.5
+tuning_best_mean_loss: 1118.25
 tuning_seeds:
 - 1001
 - 1002

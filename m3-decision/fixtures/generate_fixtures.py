@@ -34,6 +34,15 @@ def sha256_file(path: Path) -> str:
     return h.hexdigest()
 
 
+def deterministic_metrics_sha256(metrics_payload: dict) -> str:
+    """Hash canonical metrics JSON excluding wall-clock runtime_ms."""
+    clean = json.loads(json.dumps(metrics_payload))
+    clean.get("metrics", {}).pop("runtime_ms", None)
+    return hashlib.sha256(
+        json.dumps(clean, sort_keys=True, separators=(",", ":")).encode("utf-8")
+    ).hexdigest()
+
+
 def generate_all(out_dir: Path | None = None, *, write_manifest: bool = True) -> dict:
     cfg = load_scenario(CONFIGS_DIR / "scenario_small.yaml")
     target = out_dir if out_dir is not None else M3_ROOT / "fixtures" / "generated"
@@ -96,11 +105,13 @@ def generate_all(out_dir: Path | None = None, *, write_manifest: bool = True) ->
                 "path": str(b3_metrics_path.relative_to(M3_ROOT)) if out_dir is None else b3_metrics_path.name,
                 "data_tag": "simulated",
                 "sha256": sha256_file(b3_metrics_path),
+                "deterministic_content_sha256": deterministic_metrics_sha256(ep_b3.metrics),
             },
             "b0_metrics_small.json": {
                 "path": str(b0_metrics_path.relative_to(M3_ROOT)) if out_dir is None else b0_metrics_path.name,
                 "data_tag": "simulated",
                 "sha256": sha256_file(b0_metrics_path),
+                "deterministic_content_sha256": deterministic_metrics_sha256(ep_b0.metrics),
             },
         },
     }

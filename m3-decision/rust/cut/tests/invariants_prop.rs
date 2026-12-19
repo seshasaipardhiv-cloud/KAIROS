@@ -1,5 +1,6 @@
 use proptest::prelude::*;
 use witness_cut::state_model::{Cell, CellEvent, CellState, UnitAction, UnitMode, UnitModel};
+use witness_cut::{build_dual_edges, shortest_dual_cycle_around_cell, solve_containment_cut, CutInstance};
 
 fn arb_cell_event() -> impl Strategy<Value = CellEvent> {
     prop_oneof![
@@ -77,5 +78,38 @@ proptest! {
             }
             u = next;
         }
+    }
+
+    #[test]
+    fn prop_dual_cycle_matches_mincut_non_power_of_two_grids(
+        rows in 2usize..=6usize,
+        cols in 2usize..=6usize,
+        cost_seed in prop::collection::vec(1u8..15u8, 36),
+    ) {
+        let n = rows * cols;
+        let cell_build_time_s: Vec<f64> = cost_seed.iter().take(n).map(|&v| v as f64).collect();
+        let fire = [rows / 2, cols / 2];
+        let inst = CutInstance {
+            instance_id: format!("prop_{}x{}", rows, cols),
+            rows,
+            cols,
+            fires: vec![fire],
+            assets: vec![],
+            barriers: vec![],
+            cell_build_time_s,
+            p20_s: vec![Some(10_000.0); n],
+            travel_s: 0.0,
+            egress_s: 0.0,
+            boundary_is_anchor: false,
+            safety_margin_fraction: 0.0,
+        };
+        let edges = build_dual_edges(&inst);
+        let cycle_cost = shortest_dual_cycle_around_cell(rows, cols, &edges, fire).unwrap();
+        let sol = solve_containment_cut(&inst);
+        prop_assert!(sol.feasible);
+        prop_assert!(
+            (cycle_cost - sol.total_cost_s).abs() < 1e-6,
+            "Mismatch on {}x{}: cycle={} mincut={}", rows, cols, cycle_cost, sol.total_cost_s
+        );
     }
 }

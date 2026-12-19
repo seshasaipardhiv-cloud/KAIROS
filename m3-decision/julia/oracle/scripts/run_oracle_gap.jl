@@ -79,6 +79,71 @@ function percentile(xs::Vector{Float64}, q::Float64)::Float64
     return s[pos]
 end
 
+function verify_cut_solution(inst, edges, cut_edge_ids::Vector{Int}, reported_cost::Float64)::Tuple{Bool,String}
+    rows = Int(inst["rows"])
+    cols = Int(inst["cols"])
+    cut_set = Set(cut_edge_ids)
+    # 1. Recompute cost independently from dual edge definitions
+    recomputed = sum(e.cost_s for e in edges if e.edge_id in cut_set; init=0.0)
+    if abs(recomputed - reported_cost) > 1e-4
+        return false, "cost_mismatch: recomputed=$(recomputed) vs reported=$(reported_cost)"
+    end
+    # 2. Verify fire-asset + exterior separation by BFS avoiding cut edges
+    adj = [Int[] for _ in 1:(rows * cols + 1)]
+    ext = rows * cols + 1
+    for e in edges
+        if e.edge_id in cut_set
+            continue
+        end
+        na = e.primal_a === nothing ? ext : (e.primal_a[1] * cols + e.primal_a[2] + 1)
+        nb = e.primal_b === nothing ? ext : (e.primal_b[1] * cols + e.primal_b[2] + 1)
+        push!(adj[na], nb)
+        push!(adj[nb], na)
+    end
+    vis = fill(false, rows * cols + 1)
+    q = Int[]
+    for f in inst["fires"]
+        fn = Int(f[1]) * cols + Int(f[2]) + 1
+        if !vis[fn]
+            vis[fn] = true
+            push!(q, fn)
+        end
+    end
+    head = 1
+    while head <= length(q)
+        u = q[head]; head += 1
+        for v in adj[u]
+            if !vis[v]
+                vis[v] = true
+                push!(q, v)
+            end
+        end
+    end
+    if vis[ext]
+        return false, "fire_reaches_exterior"
+    end
+    for a in inst["assets"]
+        an = Int(a[1]) * cols + Int(a[2]) + 1
+        if vis[an]
+            return false, "fire_reaches_asset"
+        end
+    end
+    # 3. Verify global time feasibility on every active non-anchor edge
+    travel_s = Float64(get(inst, "travel_s", 0.0))
+    egress_s = Float64(get(inst, "egress_s", 0.0))
+    margin = Float64(get(inst, "safety_margin_fraction", 0.0))
+    total_time = travel_s + recomputed + egress_s
+    for e in edges
+        if (e.edge_id in cut_set) && !e.is_anchor && e.cost_s > 1e-12 && e.p20_s !== nothing
+            lim = e.p20_s * (1.0 - margin)
+            if total_time > lim + 1e-5
+                return false, "time_violation: edge=$(e.edge_id) total=$(total_time) lim=$(lim)"
+            end
+        end
+    end
+    return true, "ok"
+end
+
 function main()
     m3_root = normpath(joinpath(@__DIR__, "..", "..", ".."))
     rust_bin = joinpath(m3_root, "rust", "target", "release", "witness-cut")
@@ -109,12 +174,30 @@ function main()
     abs_gaps = Float64[]
     flagged = Dict[]
 
+    rust_invalid = String[]
+    oracle_invalid = String[]
+
     t_oracle = @elapsed begin
         for (i, inst) in enumerate(instances)
             o = solve_oracle_mip(inst)
             r = rust_sols[i]
             rf = Bool(r["feasible"])
             of = Bool(o["feasible"])
+            edges = build_dual_edges(inst)
+            if rf
+                r_ids = Int[Int(e["edge_id"]) for e in r["cut_edges"]]
+                ok, msg = verify_cut_solution(inst, edges, r_ids, Float64(r["total_cost_s"]))
+                if !ok
+                    push!(rust_invalid, "$(inst["instance_id"]): $(msg)")
+                end
+            end
+            if of
+                o_ids = Int[Int(id) for id in o["cut_edge_ids"]]
+                ok, msg = verify_cut_solution(inst, edges, o_ids, Float64(o["total_cost_s"]))
+                if !ok
+                    push!(oracle_invalid, "$(inst["instance_id"]): $(msg)")
+                end
+            end
             if rf && of
                 both_feasible += 1
                 rc = Float64(r["total_cost_s"])
@@ -200,6 +283,10 @@ function main()
         "both_infeasible" => both_infeasible,
         "rust_missed_feasible_count" => length(rust_missed_feasible),
         "oracle_missed_feasible_count" => length(oracle_missed_feasible),
+        "rust_invalid_count" => length(rust_invalid),
+        "oracle_invalid_count" => length(oracle_invalid),
+        "rust_invalid" => rust_invalid,
+        "oracle_invalid" => oracle_invalid,
         "rel_gap_median" => med_rel,
         "rel_gap_p95" => p95_rel,
         "rel_gap_worst" => max_rel,
@@ -243,6 +330,7 @@ function main()
         println(io, "| Both infeasible | $(both_infeasible) |")
         println(io, "| Rust infeasible / Oracle feasible | $(length(rust_missed_feasible)) |")
         println(io, "| Rust feasible / Oracle infeasible | $(length(oracle_missed_feasible)) |")
+        println(io, "| Independent verification failures (Rust / Oracle) | $(length(rust_invalid)) / $(length(oracle_invalid)) |")
         println(io, "| Stated relative gap threshold | $(GAP_FLAG_THRESHOLD_REL * 100)% |")
         println(io, "| Relative gap — median | $(round(med_rel * 100, digits=4))% |")
         println(io, "| Relative gap — p95 | $(round(p95_rel * 100, digits=4))% |")
@@ -288,7 +376,7 @@ function main()
         end
     end
 
-    println("ORACLE_GAP_DONE n=$(N_INSTANCES) both_feas=$(both_feasible) both_infeas=$(both_infeasible) flagged=$(length(flagged)) rust_missed=$(length(rust_missed_feasible)) oracle_missed=$(length(oracle_missed_feasible)) med_rel=$(med_rel) p95_rel=$(p95_rel) max_rel=$(max_rel)")
+    println("ORACLE_GAP_DONE n=$(N_INSTANCES) both_feas=$(both_feasible) both_infeas=$(both_infeasible) flagged=$(length(flagged)) rust_missed=$(length(rust_missed_feasible)) oracle_missed=$(length(oracle_missed_feasible)) rust_inv=$(length(rust_invalid)) oracle_inv=$(length(oracle_invalid)) med_rel=$(med_rel) p95_rel=$(p95_rel) max_rel=$(max_rel)")
 end
 
 main()

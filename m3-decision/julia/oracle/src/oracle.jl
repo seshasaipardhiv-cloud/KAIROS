@@ -131,21 +131,22 @@ function _build_base_model(inst, edges::Vector{DualEdge}; binary::Bool=true, sil
         asset_cons["$(ar),$(ac)"] = @constraint(model, x[idx] <= 0.0)
     end
 
-    edge_cons_ab = ConstraintRef[]
-    edge_cons_ba = ConstraintRef[]
+    edge_cons_map = Dict{Int,Vector{ConstraintRef}}()
     for (ei, e) in enumerate(edges)
+        clist = ConstraintRef[]
         if e.primal_a !== nothing && e.primal_b !== nothing
             ia = cell_idx0(e.primal_a[1], e.primal_a[2], cols)
             ib = cell_idx0(e.primal_b[1], e.primal_b[2], cols)
-            push!(edge_cons_ab, @constraint(model, y[ei] >= x[ia] - x[ib]))
-            push!(edge_cons_ba, @constraint(model, y[ei] >= x[ib] - x[ia]))
+            push!(clist, @constraint(model, y[ei] >= x[ia] - x[ib]))
+            push!(clist, @constraint(model, y[ei] >= x[ib] - x[ia]))
         elseif e.primal_a !== nothing
             ia = cell_idx0(e.primal_a[1], e.primal_a[2], cols)
-            push!(edge_cons_ab, @constraint(model, y[ei] >= x[ia]))
+            push!(clist, @constraint(model, y[ei] >= x[ia]))
         elseif e.primal_b !== nothing
             ib = cell_idx0(e.primal_b[1], e.primal_b[2], cols)
-            push!(edge_cons_ab, @constraint(model, y[ei] >= x[ib]))
+            push!(clist, @constraint(model, y[ei] >= x[ib]))
         end
+        edge_cons_map[e.edge_id] = clist
     end
 
     total_cost_expr = @expression(model, sum(edges[ei].cost_s * y[ei] for ei in 1:n_edges))
@@ -185,12 +186,12 @@ function _build_base_model(inst, edges::Vector{DualEdge}; binary::Bool=true, sil
     end
 
     @objective(model, Min, total_cost_expr)
-    return model, x, y, fire_cons, asset_cons, edge_cons_ab, edge_cons_ba, time_cons, budget_con
+    return model, x, y, fire_cons, asset_cons, edge_cons_map, time_cons, budget_con
 end
 
 function solve_oracle_mip(inst)
     edges = build_dual_edges(inst)
-    model, x, y, _, _, _, _, _, _ = _build_base_model(inst, edges; binary=true, silent=true)
+    model, x, y, _, _, _, _, _ = _build_base_model(inst, edges; binary=true, silent=true)
     optimize!(model)
     status = termination_status(model)
     if status == OPTIMAL || status == LOCALLY_SOLVED
@@ -216,7 +217,7 @@ end
 
 function solve_oracle_lp_duals(inst)
     edges = build_dual_edges(inst)
-    model, x, y, fire_cons, asset_cons, edge_cons_ab, edge_cons_ba, time_cons, budget_con =
+    model, x, y, fire_cons, asset_cons, edge_cons_map, time_cons, budget_con =
         _build_base_model(inst, edges; binary=false, silent=true)
     optimize!(model)
     status = termination_status(model)
@@ -241,12 +242,10 @@ function solve_oracle_lp_duals(inst)
     end
 
     edge_duals = Dict{String,Float64}()
-    for (ei, e) in enumerate(edges)
-        if ei <= length(edge_cons_ab)
-            d = abs(Float64(dual(edge_cons_ab[ei])))
-            if d > 1e-9
-                edge_duals["$(e.edge_id)"] = d
-            end
+    for e in edges
+        d = sum(abs(Float64(dual(c))) for c in get(edge_cons_map, e.edge_id, ConstraintRef[]); init=0.0)
+        if d > 1e-9
+            edge_duals["$(e.edge_id)"] = d
         end
     end
     for (eid, c) in time_cons

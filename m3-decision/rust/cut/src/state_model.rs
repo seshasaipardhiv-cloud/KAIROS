@@ -316,6 +316,18 @@ mod kani_proofs {
         }
     }
 
+    fn any_unit_mode() -> UnitMode {
+        let tag: u8 = kani::any();
+        match tag % 6 {
+            0 => UnitMode::Idle,
+            1 => UnitMode::Moving,
+            2 => UnitMode::Suppressing,
+            3 => UnitMode::Cooldown,
+            4 => UnitMode::Refilling,
+            _ => UnitMode::Lost,
+        }
+    }
+
     #[kani::proof]
     fn prove_cooldown_respected_and_capacity_nonnegative() {
         let max_cap: u16 = kani::any();
@@ -325,21 +337,17 @@ mod kani_proofs {
         let cd_rem: u8 = kani::any();
         let rf_steps: u8 = kani::any();
         let rf_rem: u8 = kani::any();
+        let has_task: bool = kani::any();
+        let tid: u16 = kani::any();
         let u = UnitModel {
-            mode: if cd_rem > 0 {
-                UnitMode::Cooldown
-            } else if rf_rem > 0 {
-                UnitMode::Refilling
-            } else {
-                UnitMode::Idle
-            },
+            mode: any_unit_mode(),
             capacity: cap,
             max_capacity: max_cap,
             cooldown_remaining: cd_rem,
             cooldown_steps: cd_steps,
             refill_remaining: rf_rem,
             refill_steps: rf_steps,
-            active_task: None,
+            active_task: if has_task { Some(tid) } else { None },
         };
         let action = any_unit_action();
         let (next, accepted) = u.step(action);
@@ -360,20 +368,27 @@ mod kani_proofs {
 
     #[kani::proof]
     fn prove_no_double_tasking() {
+        let max_cap: u16 = kani::any();
+        let cap: u16 = kani::any();
+        kani::assume(cap <= max_cap);
         let task_a: u16 = kani::any();
         let task_b: u16 = kani::any();
         let u = UnitModel {
-            mode: UnitMode::Moving,
-            capacity: 5,
-            max_capacity: 5,
-            cooldown_remaining: 0,
-            cooldown_steps: 1,
-            refill_remaining: 0,
-            refill_steps: 2,
+            mode: any_unit_mode(),
+            capacity: cap,
+            max_capacity: max_cap,
+            cooldown_remaining: kani::any(),
+            cooldown_steps: kani::any(),
+            refill_remaining: kani::any(),
+            refill_steps: kani::any(),
             active_task: Some(task_a),
         };
         let (next, accepted) = u.step(UnitAction::Assign { task_id: task_b });
         assert!(!accepted);
-        assert!(next.active_task == Some(task_a));
+        if u.mode != UnitMode::Lost {
+            assert!(next.active_task == Some(task_a));
+        } else {
+            assert!(next.active_task.is_none());
+        }
     }
 }

@@ -9,7 +9,7 @@ from typing import Any
 import numpy as np
 
 from .assignment import DispatchTask, assign_units_hungarian, estimate_contention_prices
-from .baselines import _BasePolicy, _act_toward_target, _neighbors4
+from .baselines import _BasePolicy, _act_toward_target, _neighbors4, _pre_tick_units
 from .config import CONFIGS_DIR, load_yaml
 from .contract import ArrivalFields, CellState
 from .cut_bridge import RUST_BIN, build_cut_instance, extract_line_target_cells, solve_cut_with_rust
@@ -27,8 +27,36 @@ def load_policy_config(path: str | Path | None = None) -> dict[str, Any]:
     return load_yaml(yaml_path)
 
 
+def _local_fireline_intensity(intensity_kw_m: np.ndarray, cell: tuple[int, int]) -> float:
+    """Maximum Byram intensity at `cell` or any 8-adjacent cell (checks fireline exposure)."""
+    h, w = intensity_kw_m.shape
+    r, c = cell
+    r0, r1 = max(0, r - 1), min(h, r + 2)
+    c0, c1 = max(0, c - 1), min(w, c + 2)
+    return float(np.max(intensity_kw_m[r0:r1, c0:c1]))
+
+
 class WitnessPolicy(_BasePolicy):
     """Configurable WITNESS policy with toggles: use_dual_prices, use_observe, use_cvar."""
+
+    @classmethod
+    def from_yaml(
+        cls,
+        path: str | Path,
+        *,
+        name: str = "WITNESS_tuned",
+        ensemble_size: int = 8,
+    ) -> "WitnessPolicy":
+        raw = load_yaml(path)
+        toggles = raw.get("toggles", {})
+        return cls(
+            name=name,
+            params=raw.get("params", {}),
+            use_dual_prices=bool(toggles.get("use_dual_prices", True)),
+            use_observe=bool(toggles.get("use_observe", True)),
+            use_cvar=bool(toggles.get("use_cvar", True)),
+            ensemble_size=ensemble_size,
+        )
 
     def __init__(
         self,
@@ -194,18 +222,11 @@ class WitnessPolicy(_BasePolicy):
                 wind_dir_deg=engine_state.wind_dir_deg,
                 burning_mask=(engine_state.state == CellState.BURNING).copy(),
                 units_lost=units_lost,
+                scar_mask=((engine_state.state == CellState.BURNING) | (engine_state.state == CellState.BURNED)).copy(),
             )
 
-        # Advance passive status first (LOST, COOLDOWN, REFILLING)
-        actions_map: dict[str, dict[str, Any]] = {}
-        active_units: list[Unit] = []
-        for u in units:
-            status = u.tick_status(int(engine_state.state[u.cell[0], u.cell[1]]), dt_s)
-            if status is not None:
-                reservations.reserve(step_idx, u.cell, u.unit_id)
-                actions_map[u.unit_id] = status
-            else:
-                active_units.append(u)
+        # Advance passive status first (LOST, COOLDOWN, REFILLING) with two-phase reservation
+        actions_map, active_units, rem_pos = _pre_tick_units(step_idx, units, engine_state, reservations)
 
         # Build candidate DispatchTasks gated by Byram intensity [VERIFY]
         tasks: list[DispatchTask] = []
@@ -218,7 +239,7 @@ class WitnessPolicy(_BasePolicy):
         for idx, cell in enumerate(self._planned_line):
             if engine_state.state[cell[0], cell[1]] != CellState.UNBURNED:
                 continue
-            local_i = float(engine_state.intensity_kw_m[cell[0], cell[1]])
+            local_i = _local_fireline_intensity(engine_state.intensity_kw_m, cell)
             if not is_tactic_allowed("BUILD_LINE", local_i, self.safety, buffer_fraction=byram_buf):
                 continue
             # Prioritize segments closest to assets or downwind
@@ -259,18 +280,25 @@ class WitnessPolicy(_BasePolicy):
         if self.use_observe and self._arrival is not None and self._arrival.members and active_units:
             can_obs = any(u.spec.can_observe for u in active_units)
             if can_obs:
-                obs_candidates = [c for c in self._planned_line if engine_state.state[c[0], c[1]] == CellState.UNBURNED][:8]
-                if not obs_candidates and burning:
-                    obs_candidates = self._fallback_ring(engine_state.state)[:8]
-                alt_lines = [obs_candidates[:4], obs_candidates[4:8]]
-                alt_lines = [ln for ln in alt_lines if ln]
-                if obs_candidates and alt_lines:
+                ring_cells = self._fallback_ring(engine_state.state)
+                planned_unburned = [c for c in self._planned_line if engine_state.state[c[0], c[1]] == CellState.UNBURNED]
+                obs_candidates = list(dict.fromkeys(planned_unburned[:6] + ring_cells[:6]))[:8]
+                # Compare genuinely distinct tactical lines (planned cut vs tight ring vs asset buffer)
+                asset_buffer: list[tuple[int, int]] = []
+                h_g, w_g = engine_state.state.shape
+                for a in self.config.get("assets", []):
+                    for nb in _neighbors4((int(a["cell"][0]), int(a["cell"][1])), h_g, w_g):
+                        if engine_state.state[nb[0], nb[1]] == CellState.UNBURNED:
+                            asset_buffer.append(nb)
+                alt_lines = [ln for ln in (planned_unburned, ring_cells, asset_buffer) if ln]
+                if obs_candidates and len(alt_lines) >= 2:
+                    est_horizon = engine_state.time_s + dt_s * max(2, len(planned_unburned) or 4)
                     ranked = rank_observe_cells(
                         candidate_cells=obs_candidates,
                         candidate_action_cells=alt_lines,
                         ensemble_arrivals=self._arrival.members,
                         assets=self.config.get("assets", []),
-                        total_time_s=engine_state.time_s + 2.0 * dt_s,
+                        total_time_s=min(horizon_s, est_horizon),
                         horizon_s=horizon_s,
                         asset_loss_weight=self.safety.asset_loss_weight,
                     )
@@ -304,6 +332,7 @@ class WitnessPolicy(_BasePolicy):
         )
 
         for u in active_units:
+            rem_pos.discard(u.cell)
             task = assigned.get(u.unit_id)
             if task is None:
                 reservations.reserve(step_idx, u.cell, u.unit_id)
@@ -329,6 +358,7 @@ class WitnessPolicy(_BasePolicy):
                     self.roads,
                     self.depots,
                     reservations,
+                    occupied_others=rem_pos,
                 )
 
         return [actions_map[u.unit_id] for u in units]

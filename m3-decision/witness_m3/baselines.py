@@ -47,6 +47,7 @@ def _act_toward_target(
     roads: list[tuple[int, int]],
     depots: list[tuple[int, int]],
     reservations: ReservationTable,
+    occupied_others: set[tuple[int, int]] | None = None,
 ) -> dict[str, Any]:
     dt_s = float(st.config["time"]["dt_s"])
     h, w = st.state.shape
@@ -57,7 +58,8 @@ def _act_toward_target(
         depot = _nearest_depot(unit.cell, depots)
         if depot is not None and unit.cell != depot:
             nxt, _ = next_step_toward(
-                cost, unit.cell, depot, unit.spec.speed_cells_per_step, step_idx, unit.unit_id, reservations
+                cost, unit.cell, depot, unit.spec.speed_cells_per_step, step_idx, unit.unit_id, reservations,
+                occupied_cells=occupied_others,
             )
             return unit.move_to(nxt, "transit_to_refill", dt_s)
         reservations.reserve(step_idx, unit.cell, unit.unit_id)
@@ -83,9 +85,36 @@ def _act_toward_target(
         return unit.idle(f"{reason}_blocked", dt_s)
     approach = min(approach_candidates, key=lambda c: abs(c[0] - unit.cell[0]) + abs(c[1] - unit.cell[1]))
     nxt, _ = next_step_toward(
-        cost, unit.cell, approach, unit.spec.speed_cells_per_step, step_idx, unit.unit_id, reservations
+        cost, unit.cell, approach, unit.spec.speed_cells_per_step, step_idx, unit.unit_id, reservations,
+        occupied_cells=occupied_others,
     )
     return unit.move_to(nxt, reason, dt_s)
+
+
+def _pre_tick_units(
+    step_idx: int,
+    units: list[Unit],
+    engine_state: EngineState,
+    reservations: ReservationTable,
+) -> tuple[dict[str, dict[str, Any]], list[Unit], set[tuple[int, int]]]:
+    """Two-phase reservation helper preventing moving units from stepping onto stationary units.
+
+    Phase 1: Advance passive statuses (LOST/COOLDOWN/REFILLING) and reserve their cells.
+    Phase 2: Return (status_actions, active_units, all_active_positions).
+    """
+    dt_s = float(engine_state.config["time"]["dt_s"])
+    status_actions: dict[str, dict[str, Any]] = {}
+    active_units: list[Unit] = []
+    for u in units:
+        status = u.tick_status(int(engine_state.state[u.cell[0], u.cell[1]]), dt_s)
+        if status is not None:
+            if status["state"] != "LOST":
+                reservations.reserve(step_idx, u.cell, u.unit_id)
+            status_actions[u.unit_id] = status
+        else:
+            active_units.append(u)
+    remaining_positions = {u.cell for u in active_units}
+    return status_actions, active_units, remaining_positions
 
 
 class _BasePolicy:
@@ -142,29 +171,23 @@ class B1NearestBurningPolicy(_BasePolicy):
     ) -> list[dict[str, Any]]:
         dt_s = float(engine_state.config["time"]["dt_s"])
         burning = [tuple(map(int, p)) for p in np.argwhere(engine_state.state == CellState.BURNING)]
+        actions_map, active_units, rem_pos = _pre_tick_units(step_idx, units, engine_state, reservations)
         claimed_targets: set[tuple[int, int]] = set()
-        out = []
-        for u in units:
-            status = u.tick_status(int(engine_state.state[u.cell[0], u.cell[1]]), dt_s)
-            if status is not None:
-                reservations.reserve(step_idx, u.cell, u.unit_id)
-                out.append(status)
-                continue
+        for u in active_units:
+            rem_pos.discard(u.cell)
             if not u.spec.can_suppress or not burning:
                 reservations.reserve(step_idx, u.cell, u.unit_id)
-                out.append(u.idle("b1_no_target", dt_s))
+                actions_map[u.unit_id] = u.idle("b1_no_target", dt_s)
                 continue
-            # Prefer unclaimed nearest burning cell; fall back to any nearest
             candidates = [b for b in burning if b not in claimed_targets] or burning
             target = min(candidates, key=lambda b: abs(b[0] - u.cell[0]) + abs(b[1] - u.cell[1]))
             claimed_targets.add(target)
-            out.append(
-                _act_toward_target(
-                    u, target, "suppress", "b1_nearest_burning",
-                    step_idx, engine_state, slope_deg, self.roads, self.depots, reservations,
-                )
+            actions_map[u.unit_id] = _act_toward_target(
+                u, target, "suppress", "b1_nearest_burning",
+                step_idx, engine_state, slope_deg, self.roads, self.depots, reservations,
+                occupied_others=rem_pos,
             )
-        return out
+        return [actions_map[u.unit_id] for u in units]
 
 
 class B2PerimeterPolicy(_BasePolicy):
@@ -204,17 +227,13 @@ class B2PerimeterPolicy(_BasePolicy):
     ) -> list[dict[str, Any]]:
         dt_s = float(engine_state.config["time"]["dt_s"])
         remaining = [c for c in self._perimeter if engine_state.state[c[0], c[1]] == CellState.UNBURNED]
+        actions_map, active_units, rem_pos = _pre_tick_units(step_idx, units, engine_state, reservations)
         claimed: set[tuple[int, int]] = set()
-        out = []
-        for u in units:
-            status = u.tick_status(int(engine_state.state[u.cell[0], u.cell[1]]), dt_s)
-            if status is not None:
-                reservations.reserve(step_idx, u.cell, u.unit_id)
-                out.append(status)
-                continue
+        for u in active_units:
+            rem_pos.discard(u.cell)
             if not u.spec.can_build_line or not remaining:
                 reservations.reserve(step_idx, u.cell, u.unit_id)
-                out.append(u.idle("b2_perimeter_complete", dt_s))
+                actions_map[u.unit_id] = u.idle("b2_perimeter_complete", dt_s)
                 continue
             pool = [c for c in remaining if c not in claimed] or remaining
             if self.random_mode:
@@ -222,13 +241,12 @@ class B2PerimeterPolicy(_BasePolicy):
             else:
                 target = min(pool, key=lambda c: abs(c[0] - u.cell[0]) + abs(c[1] - u.cell[1]))
             claimed.add(target)
-            out.append(
-                _act_toward_target(
-                    u, target, "build_line", self.name,
-                    step_idx, engine_state, slope_deg, self.roads, self.depots, reservations,
-                )
+            actions_map[u.unit_id] = _act_toward_target(
+                u, target, "build_line", self.name,
+                step_idx, engine_state, slope_deg, self.roads, self.depots, reservations,
+                occupied_others=rem_pos,
             )
-        return out
+        return [actions_map[u.unit_id] for u in units]
 
 
 class B3HumanHeuristicPolicy(_BasePolicy):
@@ -283,14 +301,10 @@ class B3HumanHeuristicPolicy(_BasePolicy):
                     tasks.append((200.0 + cross * 5.0, "build_line", nb, "b3_flank_anchor"))
 
         tasks.sort(key=lambda t: (-t[0], t[2][0], t[2][1]))
+        actions_map, active_units, rem_pos = _pre_tick_units(step_idx, units, engine_state, reservations)
         claimed: set[tuple[int, int]] = set()
-        out = []
-        for u in units:
-            status = u.tick_status(int(engine_state.state[u.cell[0], u.cell[1]]), dt_s)
-            if status is not None:
-                reservations.reserve(step_idx, u.cell, u.unit_id)
-                out.append(status)
-                continue
+        for u in active_units:
+            rem_pos.discard(u.cell)
             chosen = None
             for _, mode, target, reason in tasks:
                 if target in claimed:
@@ -304,13 +318,12 @@ class B3HumanHeuristicPolicy(_BasePolicy):
                 break
             if chosen is None:
                 reservations.reserve(step_idx, u.cell, u.unit_id)
-                out.append(u.idle("b3_no_task", dt_s))
+                actions_map[u.unit_id] = u.idle("b3_no_task", dt_s)
             else:
                 mode, target, reason = chosen
-                out.append(
-                    _act_toward_target(
-                        u, target, mode, reason,
-                        step_idx, engine_state, slope_deg, self.roads, self.depots, reservations,
-                    )
+                actions_map[u.unit_id] = _act_toward_target(
+                    u, target, mode, reason,
+                    step_idx, engine_state, slope_deg, self.roads, self.depots, reservations,
+                    occupied_others=rem_pos,
                 )
-        return out
+        return [actions_map[u.unit_id] for u in units]

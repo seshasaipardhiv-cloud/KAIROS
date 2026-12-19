@@ -102,6 +102,29 @@ class TestS2UnitsAndPathing(unittest.TestCase):
         np.testing.assert_array_equal(t1.state, t2.state)
         np.testing.assert_array_equal(t1.fuel, t2.fuel)
 
+    def test_ground_units_cannot_traverse_barriers_and_episode_actions_replay_exact(self) -> None:
+        from witness_m3.baselines import B3HumanHeuristicPolicy
+        from witness_m3.simulator import run_episode
+
+        h, w = 5, 5
+        state = np.full((h, w), CellState.UNBURNED, dtype=np.uint8)
+        slope = np.zeros((h, w), dtype=np.float32)
+        state[0:4, 2] = CellState.BARRIER
+        cost_ground = build_cost_raster(state, slope, self.specs["hand_crew"])
+        path_g, _ = dijkstra_shortest_path(cost_ground, (1, 0), (1, 4))
+        for r, c in path_g:
+            self.assertNotEqual(state[r, c], CellState.BARRIER)
+        cost_uav = build_cost_raster(state, slope, self.specs["scout_uav"])
+        self.assertTrue(np.isfinite(cost_uav[1, 2]))
+
+        # Replay full Actions log emitted by run_episode onto a fresh StubEngine
+        ep = run_episode(self.cfg, seed=101, policy=B3HumanHeuristicPolicy())
+        actions_by_step = {s["step"]: s["actions"] for s in ep.actions_log["steps"]}
+        replayed = StubEngine().run_trace(self.cfg, seed=101, actions_by_step=actions_by_step)
+        np.testing.assert_array_equal(ep.trace.state, replayed.state)
+        np.testing.assert_array_equal(ep.trace.fuel, replayed.fuel)
+        np.testing.assert_array_equal(ep.trace.arrival_time_s, replayed.arrival_time_s)
+
 
 if __name__ == "__main__":
     unittest.main()

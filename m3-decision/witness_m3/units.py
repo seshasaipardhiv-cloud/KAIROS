@@ -100,9 +100,8 @@ class Unit:
         if self.state == UnitState.LOST:
             return self._record("IDLE", self.cell, None, "unit_already_lost", dt_s)
 
-        if fire_state_at_cell == CellState.BURNING and not self.spec.can_observe or (
-            fire_state_at_cell == CellState.BURNING and self.spec.max_slope_deg < 89.0
-        ):
+        is_aerial = self.spec.max_slope_deg >= 89.0
+        if fire_state_at_cell == CellState.BURNING and not is_aerial:
             self.state = UnitState.LOST
             self.assigned_target = None
             return self._record("WITHDRAW", self.cell, None, "overtaken_by_fire", dt_s)

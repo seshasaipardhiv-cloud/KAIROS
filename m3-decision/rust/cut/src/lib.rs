@@ -354,12 +354,20 @@ pub fn shortest_dual_cycle_around_cell(
         let crosses_ray = e.u[1] == e.v[1] && e.u[0] == fr && e.u[1] > fc;
         let u0 = d_idx(e.u[0], e.u[1]);
         let v0 = d_idx(e.v[0], e.v[1]);
-        let flip = if crosses_ray { d_nodes } else { 0 };
+        let u1 = u0 + d_nodes;
+        let v1 = v0 + d_nodes;
         let cost = e.cost_s;
-        adj[u0].push((v0 ^ flip, cost));
-        adj[v0].push((u0 ^ flip, cost));
-        adj[u0 + d_nodes].push((v0 ^ (d_nodes - flip), cost));
-        adj[v0 + d_nodes].push((u0 ^ (d_nodes - flip), cost));
+        if crosses_ray {
+            adj[u0].push((v1, cost));
+            adj[v0].push((u1, cost));
+            adj[u1].push((v0, cost));
+            adj[v1].push((u0, cost));
+        } else {
+            adj[u0].push((v0, cost));
+            adj[v0].push((u0, cost));
+            adj[u1].push((v1, cost));
+            adj[v1].push((u1, cost));
+        }
     }
 
     // Best cycle crossing the ray at least once starts at any dual vertex (fr, c) with c > fc

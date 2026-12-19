@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from collections import deque
 from dataclasses import dataclass
 
 import numpy as np
@@ -22,6 +23,7 @@ class PlanSnapshot:
     wind_dir_deg: float
     burning_mask: np.ndarray
     units_lost: int
+    scar_mask: np.ndarray | None = None  # BURNING | BURNED at snapshot time
 
 
 @dataclass(frozen=True)
@@ -30,6 +32,41 @@ class ReplanThresholds:
     wind_speed_change_frac: float = 0.30
     obs_residual_threshold: float = 0.15
     cooldown_steps: int = 2
+
+
+def _has_new_disconnected_ignition(current_state: np.ndarray, prior_scar: np.ndarray) -> bool:
+    """True iff some currently BURNING connected component has zero overlap with prior_scar.
+
+    Using 8-connected components of (BURNING | BURNED) distinguishes genuine new spot/ignition
+    events from normal continuous growth of an existing fire front.
+    """
+    h, w = current_state.shape
+    cur_scar = (current_state == CellState.BURNING) | (current_state == CellState.BURNED)
+    cur_burn = current_state == CellState.BURNING
+    visited = np.zeros((h, w), dtype=bool)
+
+    for r, c in np.argwhere(cur_burn):
+        sr, sc = int(r), int(c)
+        if visited[sr, sc]:
+            continue
+        q: deque[tuple[int, int]] = deque([(sr, sc)])
+        visited[sr, sc] = True
+        touches_prior = False
+        while q:
+            cr, cc = q.popleft()
+            if prior_scar[cr, cc]:
+                touches_prior = True
+            for dr in (-1, 0, 1):
+                for dc in (-1, 0, 1):
+                    if dr == 0 and dc == 0:
+                        continue
+                    nr, nc = cr + dr, cc + dc
+                    if 0 <= nr < h and 0 <= nc < w and not visited[nr, nc] and cur_scar[nr, nc]:
+                        visited[nr, nc] = True
+                        q.append((nr, nc))
+        if not touches_prior:
+            return True
+    return False
 
 
 def evaluate_replan_triggers(
@@ -56,24 +93,10 @@ def evaluate_replan_triggers(
         reasons.append("unit_loss")
         critical = True
 
-    # New ignition: burning cell not present in snapshot and not 8-adjacent to prior burning mask
-    cur_burn = current_state == CellState.BURNING
-    if np.any(cur_burn):
-        prev = snapshot.burning_mask
-        h, w = prev.shape
-        dilated = prev.copy()
-        for dr in (-1, 0, 1):
-            for dc in (-1, 0, 1):
-                if dr == 0 and dc == 0:
-                    continue
-                r0 = max(0, dr)
-                r1 = h + min(0, dr)
-                c0 = max(0, dc)
-                c1 = w + min(0, dc)
-                dilated[r0:r1, c0:c1] |= prev[r0 - dr : r1 - dr, c0 - dc : c1 - dc]
-        if np.any(cur_burn & ~dilated):
-            reasons.append("new_ignition")
-            critical = True
+    prior_scar = snapshot.scar_mask if snapshot.scar_mask is not None else snapshot.burning_mask
+    if _has_new_disconnected_ignition(current_state, prior_scar):
+        reasons.append("new_ignition")
+        critical = True
 
     if circular_angle_diff_deg(wind_dir_deg, snapshot.wind_dir_deg) > th.wind_shift_deg:
         reasons.append("wind_shift_gt_30deg")

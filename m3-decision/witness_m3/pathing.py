@@ -60,13 +60,13 @@ def build_cost_raster(
     if avoid_burning:
         cost[state == CellState.BURNING] = np.inf
 
-    # Barriers are traversable only by aerial scouts (max_slope_deg >= 89)
+    # Ground units cannot traverse barriers (water/rock/built containment lines);
+    # aerial scouts (max_slope_deg >= 89) fly over them freely.
     if spec.max_slope_deg < 89.0:
-        # Allow road/barrier? Keep natural/built barriers walkable-blocked for trucks/dozers
-        pass
+        cost[state == CellState.BARRIER] = np.inf
 
     for r, c in roads:
-        if 0 <= r < h and 0 <= c < w and not impassable[r, c]:
+        if 0 <= r < h and 0 <= c < w and not impassable[r, c] and state[r, c] != CellState.BARRIER:
             if not (avoid_burning and state[r, c] == CellState.BURNING):
                 cost[r, c] = min(cost[r, c], float(road_cost))
 
@@ -143,11 +143,15 @@ def next_step_toward(
     reservations: ReservationTable,
     *,
     blocked_cells: set[tuple[int, int]] | None = None,
+    occupied_cells: set[tuple[int, int]] | None = None,
 ) -> tuple[tuple[int, int], bool]:
     """Advance up to `speed_cells` along the Dijkstra path while honoring `reservations`.
 
+    `occupied_cells` lists cells currently occupied by other active units that have not
+    yet vacated them this step, preventing a moving unit from stepping onto a stationary unit.
     Returns (chosen_cell, reached_goal).
     """
+    other_occ = occupied_cells or set()
     path, total_cost = dijkstra_shortest_path(cost_raster, start, goal, blocked_cells=blocked_cells)
     if not math.isfinite(total_cost) or len(path) <= 1:
         reservations.reserve(step_idx, start, unit_id)
@@ -157,9 +161,11 @@ def next_step_toward(
     # Try furthest reachable cell on the path first, falling back closer toward start
     for idx in range(max_idx, 0, -1):
         cand = path[idx]
+        if cand in other_occ and cand != start:
+            continue
         if reservations.is_available(step_idx, cand, unit_id):
-            reservations.reserve(step_idx, cand, unit_id)
-            return cand, cand == goal
+            if reservations.reserve(step_idx, cand, unit_id):
+                return cand, cand == goal
 
     reservations.reserve(step_idx, start, unit_id)
     return start, False

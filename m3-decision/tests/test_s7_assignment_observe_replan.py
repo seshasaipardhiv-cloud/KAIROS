@@ -92,6 +92,23 @@ class TestS7AssignmentObserveReplan(unittest.TestCase):
         self.assertTrue(ok)
         self.assertIn("unit_loss", reasons)
 
+        # Normal continuous fire spread (connected via BURNED scar) must NOT trigger new_ignition
+        scar = np.zeros((6, 6), dtype=bool)
+        scar[2, 2] = True
+        snap_scar = PlanSnapshot(
+            step_idx=0, wind_speed_mps=4.0, wind_dir_deg=90.0,
+            burning_mask=mask, units_lost=0, scar_mask=scar,
+        )
+        cont = np.full((6, 6), CellState.UNBURNED, dtype=np.uint8)
+        cont[2, 2] = CellState.BURNED
+        cont[2, 3] = CellState.BURNED
+        cont[2, 4] = CellState.BURNING  # 2 cells away, but connected through burned scar!
+        ok_cont, reasons_cont = evaluate_replan_triggers(
+            step_idx=5, snapshot=snap_scar, wind_speed_mps=4.0, wind_dir_deg=90.0,
+            current_state=cont, units_lost=0, thresholds=th,
+        )
+        self.assertFalse(ok_cont, f"False new_ignition triggered: {reasons_cont}")
+
         # Observation residual
         ok, reasons = evaluate_replan_triggers(
             step_idx=3, snapshot=snap, wind_speed_mps=4.0, wind_dir_deg=90.0, current_state=state, units_lost=0, obs_residual=0.25, thresholds=th

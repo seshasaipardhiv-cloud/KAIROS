@@ -2,18 +2,20 @@
   "artifacts": {
     "b0_metrics_small.json": {
       "data_tag": "simulated",
+      "deterministic_content_sha256": "e957bb673932a4be1308e34f52b6bc3e25df220d6d43b331a90374d2cb8dde2a",
       "path": "fixtures/generated/b0_metrics_small.json",
-      "sha256": "03bc18fdb48a1df0264e0dbe7bc86589784bb85c1f8cd7b1feb8897ed574dfe4"
+      "sha256": "8e0c6ad89e4d9a4885f4a57f253ef1cfd5e60033db075723842014a193800e97"
     },
     "b3_actions_small.json": {
       "data_tag": "simulated",
       "path": "fixtures/generated/b3_actions_small.json",
-      "sha256": "9b65d7f7307b0bc9174a8fc6f2214682d617dd624ba9853572a90a2b1012d5c2"
+      "sha256": "e171a2975794fbab28e5fa136fc2c3f3a4dd86282427c9713c15e61c5a87dc60"
     },
     "b3_metrics_small.json": {
       "data_tag": "simulated",
+      "deterministic_content_sha256": "4b4706e0ff8a3b4c499e9dd21c908cc1fb76dcf1552e89531adb6ffc5f7a80a7",
       "path": "fixtures/generated/b3_metrics_small.json",
-      "sha256": "8699eb69117e817e493b487c7cd9f733a371491b116e8e49aec67eef79cdc50a"
+      "sha256": "1823ecf0460a9f1adf03553f38c416d7547fe18df795c561a74ac9ee474e58f4"
     },
     "stub_arrival_fields_small.npz": {
       "data_tag": "simulated",
