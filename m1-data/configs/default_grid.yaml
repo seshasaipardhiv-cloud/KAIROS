@@ -1,0 +1,38 @@
+# Example configuration for m1-data (grid/dt ALWAYS read from config, never hardcoded in code)
+seed: 20261219
+scenario_id: "witness_synthetic_demo"
+grid:
+  rows: 48
+  cols: 56
+  cell_m: 60.0
+  dt_min: 15.0
+  crs: "EPSG:32610"
+  origin_x: 500000.0
+  origin_y: 4200000.0
+weather:
+  duration_steps: 96
+  base_temp_c: 24.0
+  diurnal_temp_amp_c: 8.5
+  base_rh_pct: 38.0
+  diurnal_rh_amp_pct: 18.0
+  base_wind_ms: 5.5
+  wind_shift_step: 40
+  wind_from_deg_before: 225.0
+  wind_from_deg_after: 315.0
+ignitions:
+  - row: 24
+    col: 22
+    t_min: 0.0
+  - row: 14
+    col: 38
+    t_min: 60.0
+units:
+  - type: "crew"
+    count: 2
+    start_rc: [40, 10]
+  - type: "engine"
+    count: 1
+    start_rc: [36, 48]
+spatial_cv:
+  block_rows: 16
+  block_cols: 16

@@ -1,0 +1,36 @@
+# Observation operator sensor configurations (S7)
+# [ASSUMPTION] Representative sensor parameters; verify exact satellite specs before operational use [VERIFY].
+sensors:
+  geostationary:
+    name: "geostationary_2km"
+    description: "Geostationary thermal infrared fire product (~2 km, 10-15 min cadence) [VERIFY]"
+    footprint_m: 2000.0
+    cadence_min: 15.0
+    latency_min: 12.0
+    cloud_fraction: 0.15
+    noise_std: 0.03
+    detection_threshold: 0.08
+    min_quality: 0.4
+    tag: "simulated"
+  viirs_like:
+    name: "viirs_375m"
+    description: "Polar-orbiting VIIRS-like active fire product (~375 m, multi-daily overpass) [VERIFY]"
+    footprint_m: 375.0
+    cadence_min: 360.0
+    latency_min: 45.0
+    cloud_fraction: 0.10
+    noise_std: 0.02
+    detection_threshold: 0.12
+    min_quality: 0.5
+    tag: "simulated"
+  perimeter_product:
+    name: "perimeter_daily"
+    description: "Aggregated perimeter polygon/raster product (12-24 h cadence) [VERIFY]"
+    footprint_m: 120.0
+    cadence_min: 720.0
+    latency_min: 180.0
+    cloud_fraction: 0.05
+    noise_std: 0.01
+    detection_threshold: 0.25
+    min_quality: 0.6
+    tag: "simulated"
