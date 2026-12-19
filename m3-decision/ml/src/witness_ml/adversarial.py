@@ -1,0 +1,174 @@
+"""S5 Model 10 — Adversarial scenario designer (minimax regret + diversity regularization)."""
+
+from __future__ import annotations
+
+from typing import Any, Callable
+
+import numpy as np
+
+from .contract import validate_scenario
+from .repro import uniform01
+from .stubs.stub_arrival import generate_stub_arrival_fields
+from .stubs.stub_engine import StubWildfireEngine, make_stub_scenario
+
+
+def scenario_param_vector(scenario: dict[str, Any], weather: dict[str, np.ndarray], landscape: dict[str, np.ndarray]) -> np.ndarray:
+    """Compact normalized scenario descriptor for diversity regularization."""
+    g = scenario["config"]["grid"]
+    rows, cols = max(int(g["rows"]) - 1, 1), max(int(g["cols"]) - 1, 1)
+    ig0 = scenario["ignitions"][0]
+    w_mean = float(np.mean(weather["wind_speed_ms"])) / 40.0
+    w_std = float(np.std(weather["wind_to_deg"])) / 180.0
+    moist = float(np.mean(landscape["m_dead"]))
+    u_frac = float(len(scenario["units"])) / 8.0
+    return np.array(
+        [
+            float(ig0["row"]) / rows,
+            float(ig0["col"]) / cols,
+            float(len(scenario["ignitions"])) / 4.0,
+            w_mean,
+            w_std,
+            moist,
+            u_frac,
+        ],
+        dtype=np.float64,
+    )
+
+
+def build_stress_suite(cfg: dict[str, Any]) -> dict[str, tuple[dict[str, np.ndarray], dict[str, np.ndarray], dict[str, Any], dict[str, np.ndarray]]]:
+    """Hand-crafted held-out stress scenarios: severe wind shift, fewer units, multi-ignition."""
+    g = cfg["grid"]
+    rows, cols = int(g["rows"]), int(g["cols"])
+    dt_min = float(g["dt_min"])
+    s0 = int(cfg["splits"]["stress_seed_start"])
+
+    specs = {
+        "stress_wind_shift": (
+            s0,
+            {"wind_to_deg_before": 45.0, "wind_to_deg_after": 225.0, "wind_shift_step": max(2, int(cfg["scenario"]["horizon_steps"]) // 3), "wind_speed_ms": 14.0},
+        ),
+        "stress_fewer_units": (
+            s0 + 1,
+            {"n_units": 1, "moisture_base": 0.05},
+        ),
+        "stress_multi_ignition": (
+            s0 + 2,
+            {
+                "ignitions": [
+                    {"row": max(1, rows // 4), "col": max(1, cols // 4), "t_min": 0.0},
+                    {"row": max(1, (3 * rows) // 4), "col": max(1, cols // 3), "t_min": dt_min},
+                    {"row": max(1, rows // 2), "col": max(1, cols // 2), "t_min": dt_min * 2.0},
+                ],
+                "moisture_base": 0.06,
+            },
+        ),
+    }
+    suite = {}
+    for name, (seed, ov) in specs.items():
+        land, wea, scen = make_stub_scenario(seed, cfg, overrides={"id": name, **ov})
+        errs = validate_scenario(scen)
+        if errs:
+            raise ValueError(f"Stress scenario '{name}' failed contract: {errs}")
+        arr = generate_stub_arrival_fields(scen, land, wea)
+        suite[name] = (land, wea, scen, arr)
+    return suite
+
+
+def generate_adversarial_scenarios(
+    cfg: dict[str, Any],
+    policy_eval_fn: Callable[[StubWildfireEngine, dict[str, np.ndarray]], float],
+    reference_eval_fn: Callable[[StubWildfireEngine, dict[str, np.ndarray]], float],
+    seed: int = 0,
+    n_candidates: int | None = None,
+    n_select: int = 4,
+    diversity_weight: float | None = None,
+) -> dict[str, Any]:
+    """Generate contract-validated scenarios maximizing minimax regret + pairwise diversity."""
+    adv_cfg = cfg["adversarial"]
+    k_cand = int(adv_cfg["candidates_per_iter"] if n_candidates is None else n_candidates)
+    div_w = float(adv_cfg["diversity_weight"] if diversity_weight is None else diversity_weight)
+    horizon = int(cfg["scenario"]["horizon_steps"])
+    g = cfg["grid"]
+    rows, cols = int(g["rows"]), int(g["cols"])
+    min_u = int(cfg["scenario"]["min_units"])
+    max_u = int(cfg["scenario"]["max_units"])
+
+    pool = []
+    valid_count = 0
+    for ci in range(max(1, k_cand)):
+        sc_seed = int(seed) + ci * 73 + 11
+        w_before = 360.0 * uniform01(sc_seed, 1, ci, 701)
+        w_after = (w_before + 60.0 + 180.0 * uniform01(sc_seed, 2, ci, 702)) % 360.0
+        shift_step = max(1, min(horizon - 2, int(horizon * (0.2 + 0.6 * uniform01(sc_seed, 3, ci, 703)))))
+        moist = float(0.03 + 0.14 * uniform01(sc_seed, 4, ci, 704))
+        n_ig = 1 + int(uniform01(sc_seed, 5, ci, 705) * 3)
+        n_u = max(min_u, min(max_u, min_u + int(uniform01(sc_seed, 6, ci, 706) * (max_u - min_u + 1))))
+        units = []
+        for ui in range(n_u):
+            units.append(
+                {
+                    "type": "engine" if ui % 2 == 0 else "crew",
+                    "count": 1,
+                    "start_rc": [
+                        int(uniform01(sc_seed, 10 + ui, ci, 707) * rows) % rows,
+                        int(uniform01(sc_seed, 20 + ui, ci, 708) * cols) % cols,
+                    ],
+                }
+            )
+        ov = {
+            "id": f"adv_s{sc_seed}",
+            "wind_to_deg_before": w_before,
+            "wind_to_deg_after": w_after,
+            "wind_shift_step": shift_step,
+            "wind_speed_ms": float(5.0 + 14.0 * uniform01(sc_seed, 7, ci, 709)),
+            "moisture_base": moist,
+            "n_ignitions": n_ig,
+            "units": units,
+        }
+        land, wea, scen = make_stub_scenario(sc_seed, cfg, overrides=ov)
+        if validate_scenario(scen):
+            continue
+        valid_count += 1
+        arr = generate_stub_arrival_fields(scen, land, wea)
+        eng = StubWildfireEngine(land, wea, scen, cfg)
+        j_pol = float(policy_eval_fn(eng, arr))
+        j_ref = float(reference_eval_fn(eng, arr))
+        regret = j_pol - j_ref
+        pvec = scenario_param_vector(scen, wea, land)
+        pool.append({"tuple": (land, wea, scen, arr), "regret": regret, "vec": pvec, "id": scen["id"]})
+
+    # Greedy submodular selection combining regret + minimum pairwise L2 distance (novelty/diversity)
+    selected = []
+    remaining = list(pool)
+    for _ in range(min(int(n_select), len(remaining))):
+        if not selected:
+            best_i = max(range(len(remaining)), key=lambda i: remaining[i]["regret"])
+        else:
+            sel_vecs = np.stack([x["vec"] for x in selected], axis=0)
+
+            def score_idx(i: int) -> float:
+                dists = np.linalg.norm(sel_vecs - remaining[i]["vec"][None, :], axis=1)
+                return float(remaining[i]["regret"] + div_w * float(np.min(dists)))
+
+            best_i = max(range(len(remaining)), key=score_idx)
+        selected.append(remaining.pop(best_i))
+
+    # Mean pairwise distance among selected scenarios
+    if len(selected) >= 2:
+        vecs = np.stack([x["vec"] for x in selected], axis=0)
+        dists = [
+            float(np.linalg.norm(vecs[i] - vecs[j]))
+            for i in range(len(vecs))
+            for j in range(i + 1, len(vecs))
+        ]
+        diversity_score = float(np.mean(dists))
+    else:
+        diversity_score = 0.0
+
+    return {
+        "selected": [x["tuple"] for x in selected],
+        "selected_ids": [x["id"] for x in selected],
+        "regrets": [round(float(x["regret"]), 4) for x in selected],
+        "contract_valid_rate": float(valid_count / max(k_cand, 1)),
+        "diversity_score": round(diversity_score, 6),
+    }
