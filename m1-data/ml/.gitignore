@@ -1,0 +1,12 @@
+# Large generated corpora and binary checkpoints (kept out of git per no-large-binaries rule)
+work/
+corpus/
+models/firemae/*/weights.pt
+models/firemae/*/model.pt
+models/firemae/*/model.onnx
+artifacts/*/*.pt
+artifacts/*/*.onnx
+.pytest_cache/
+__pycache__/
+*.pyc
+*.npz
