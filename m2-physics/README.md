@@ -37,3 +37,49 @@ fixtures and their traces with:
 ```bash
 make -C m2-physics fixtures
 ```
+
+## Rust reality engine (S5)
+
+The independent Rust CLI reads the same scenario and NPZ inputs and writes
+contract-shaped `Trace.npz` output:
+
+```bash
+m2-physics/rust/engine/target/debug/engine run \
+  --scenario m2-physics/fixtures/calm-circle/Scenario.json \
+  --out m2-physics/rust/engine/target/calm-circle-rust.npz
+```
+
+Offline verification, native and WASM builds, seeded differential checks, and
+the Criterion benchmark are available through the Makefile:
+
+```bash
+make -C m2-physics test
+make -C m2-physics conformance
+make -C m2-physics rust-wasm
+make -C m2-physics rust-bench
+```
+
+The benchmark workload, measured rollout time, and environment are recorded in
+[`results/rust_engine_benchmark.md`](results/rust_engine_benchmark.md).
+
+The Rust crate pins `serde_json` 1.0.157, `sha2` 0.11.3, `zip` 9.10.0,
+`proptest` 1.12.0, and `criterion` 0.8.2 in `rust/engine/Cargo.toml` and
+`Cargo.lock`. The sources are vendored under `m2-physics/vendor/`; Cargo's
+project config replaces crates.io with that directory so the commands above
+run offline. The simulation uses contiguous Rust vectors and preallocated
+candidate, spotting, edge-progress, and trace buffers in the timestep loop.
+
+The implementation follows the documented APIs for
+[`serde_json::Value`](https://docs.rs/serde_json/1.0.157/serde_json/value/enum.Value.html),
+[`zip::ZipArchive`](https://docs.rs/zip/9.10.0/zip/read/struct.ZipArchive.html),
+[`zip::ZipWriter`](https://docs.rs/zip/9.10.0/zip/write/struct.ZipWriter.html),
+[`sha2`](https://docs.rs/sha2/0.11.3/sha2/),
+[`proptest`](https://docs.rs/proptest/1.12.0/proptest/macro.proptest.html),
+[`criterion_group!`](https://docs.rs/criterion/0.8.2/criterion/macro.criterion_group.html),
+and Cargo's
+[source replacement](https://doc.rust-lang.org/cargo/reference/source-replacement.html).
+The benchmark uses
+[`std::hint::black_box`](https://doc.rust-lang.org/std/hint/fn.black_box.html)
+to keep the rollout call observable to the optimizer. These sources document
+library APIs; the simulation equations and modeling limits remain governed by
+`m2-physics/spec/physics.md`.

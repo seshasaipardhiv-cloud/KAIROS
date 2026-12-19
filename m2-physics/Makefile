@@ -1,16 +1,33 @@
 PYTHON ?= python3
+CARGO ?= $(HOME)/.cargo/bin/cargo
+RUST_PATH = $(HOME)/.cargo/bin:$(PATH)
 
-.PHONY: test conformance fixtures audit
+.PHONY: test conformance fixtures audit rust-test rust-conformance rust-wasm rust-bench
 
 test:
 	$(PYTHON) -m unittest discover -s tests -p "test_*.py" -v
 	$(PYTHON) -m unittest discover -s tests/physics -p "test_*.py" -v
+	$(MAKE) rust-test
 
 conformance:
 	$(PYTHON) -m unittest discover -s tests -p "test_conformance.py" -v
+	$(MAKE) rust-conformance
 
 fixtures:
 	$(PYTHON) tests/generate_fixtures.py
 
 audit:
 	$(PYTHON) -m unittest discover -s tests/physics -p "test_*.py" -v
+
+rust-test:
+	cd rust/engine && PATH="$(RUST_PATH)" $(CARGO) test --offline --locked
+
+rust-conformance:
+	cd rust/engine && PATH="$(RUST_PATH)" $(CARGO) build --offline --locked
+	$(PYTHON) tests/rust_seed_conformance.py --engine rust/engine/target/debug/engine
+
+rust-wasm:
+	cd rust/engine && PATH="$(RUST_PATH)" $(CARGO) build --offline --locked --target wasm32-unknown-unknown
+
+rust-bench:
+	cd rust/engine && PATH="$(RUST_PATH)" $(CARGO) bench --offline --locked --bench rollout

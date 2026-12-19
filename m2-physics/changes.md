@@ -12,7 +12,7 @@
 - Documented the source-equation form, units and conversions, synthetic fuel
   table, 16-neighbor propagation, CFL substeps, spotting, burnout, intensity,
   suppression semantics, and audit criteria.
-- S3–S8 remain unimplemented.
+- At the time of this entry, S3–S8 remained unimplemented.
 
 ## S3 — Python reference
 
@@ -30,4 +30,23 @@
 - Added the ten predeclared physics audits under `tests/physics/` and recorded
   their measured results in `results/physics_audit.md`, including the initial
   radial-sampling failure and diagnosis.
-- S5–S8 remain unimplemented.
+- At the time of this entry, S5–S8 remained unimplemented.
+
+## S5 — Rust reality engine
+
+- Added the offline Rust engine and CLI, pinned dependency lockfile, vendored
+  crate sources, native and WASM build targets, Rust physics/RNG tests, and a
+  seeded Rust/Python differential test.
+- Added a DEFLATE-compressed NPZ input case to exercise normal NumPy-style
+  compressed archives.
+- Recorded the Criterion rollout measurement and its workload in
+  `results/rust_engine_benchmark.md`.
+- Verification: `make -C m2-physics test conformance rust-wasm` passed (19
+  Python tests, 10 physics audits, 11 Rust engine audits, 3 Rust RNG tests,
+  contract conformance, 3 fixture and 100 seeded Rust/Python trace
+  comparisons, compressed NPZ input, and the WASM target build). A clean
+  Rust test build with isolated empty Cargo and target directories also passed
+  using the checked-in vendor source.
+- Limitation: Rustfmt is not installed in the available toolchain, so the
+  Rust formatter could not be run.
+- S6–S8 remain unimplemented.
