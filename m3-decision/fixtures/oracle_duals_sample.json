@@ -1,0 +1,129 @@
+{
+  "duals": {
+    "cell_duals": {
+      "asset:0,3": -12.045,
+      "asset:3,3": -26.235,
+      "fire:0,1": 26.235,
+      "fire:0,2": 12.045
+    },
+    "edge_duals": {
+      "10": 12.030000000000003,
+      "11": 14.204999999999998,
+      "16": 14.889999999999999,
+      "17": 1.320000000000002,
+      "18": 10.025,
+      "28": 12.045,
+      "38": 12.030000000000003,
+      "39": 11.345000000000002,
+      "40": 10.025,
+      "45": 14.889999999999999,
+      "46": 16.21,
+      "5": 10.38,
+      "6": 15.855
+    },
+    "feasible": true,
+    "instance_id": "rand_0001_4x5",
+    "lp_obj_s": 38.28,
+    "status": "OPTIMAL",
+    "unit_budget_dual": 0.0
+  },
+  "instance": {
+    "assets": [
+      [
+        0,
+        3
+      ],
+      [
+        3,
+        3
+      ]
+    ],
+    "barriers": [
+      [
+        3,
+        0
+      ],
+      [
+        1,
+        4
+      ],
+      [
+        1,
+        2
+      ]
+    ],
+    "boundary_is_anchor": true,
+    "cell_build_time_s": [
+      6.94,
+      16.34,
+      17.61,
+      6.48,
+      11.93,
+      13.82,
+      15.37,
+      14.24,
+      12.8,
+      13.9,
+      11.78,
+      13.04,
+      13.06,
+      19.18,
+      13.37,
+      11.56,
+      16.74,
+      14.48,
+      17.94,
+      19.66
+    ],
+    "cols": 5,
+    "egress_s": 4.93,
+    "fires": [
+      [
+        0,
+        2
+      ],
+      [
+        0,
+        1
+      ]
+    ],
+    "instance_id": "rand_0001_4x5",
+    "p20_s": [
+      195.46,
+      214.7,
+      290.27,
+      196.85,
+      195.78,
+      254.32,
+      209.33,
+      123.84,
+      291.31,
+      241.11,
+      168.39,
+      221.77,
+      200.87,
+      153.43,
+      127.93,
+      264.22,
+      138.76,
+      203.97,
+      272.72,
+      178.08
+    ],
+    "rows": 4,
+    "safety_margin_fraction": 0.0,
+    "travel_s": 2.29
+  },
+  "provenance": {
+    "config_hash": "oracle-gap-seed-20261219",
+    "contract_version": "provisional-0.1",
+    "data_tag": "derived",
+    "deterministic": true,
+    "generator": "m3-decision/julia/oracle/scripts/run_oracle_gap.jl",
+    "notes": [
+      "[ASSUMPTION] LP relaxation dual variables (shadow prices) on sample instance."
+    ],
+    "seed": 20261219,
+    "source": "julia/oracle:HiGHS_LP_relaxation"
+  }
+}
