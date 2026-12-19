@@ -1,0 +1,9 @@
+# Measured versions present in the offline local Python 3.11.9 environment
+numpy==2.4.6
+scipy==1.17.1
+matplotlib==3.11.2
+jsonschema==4.26.0
+pyarrow==25.0.1
+pandas==3.0.6
+pytest==9.1.1
+PyYAML==6.0.3
