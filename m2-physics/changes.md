@@ -76,4 +76,22 @@
 - The reality-engine flat-grid comparison allows up to 5 minutes absolute
   arrival-time difference on its 9×9 fixture because the engine advances on
   discrete CFL substeps while the planner integrates continuously.
-- S7 filter and S8 Track B experiments remain outstanding.
+
+## S7 — Delayed-observation particle filter
+
+- Added the offline `rust/filter` library with the requested `FireModel` and
+  `Operator` traits, plus a deterministic block-average stub operator.
+- Implemented configurable quality-weighted Gaussian likelihoods, strict
+  mask exclusion, normalized particle weights, ESS, systematic resampling,
+  and a deterministic mask-history diversity safeguard.
+- Delayed observations are assimilated at delivery time using acquisition-time
+  particle snapshots; resampling carries the snapshots alongside model state.
+- Added Trace-compatible `state_t`, `arrival_min`, `units`, and `meta.json`,
+  plus `ensemble_active`, posterior weights, burn probability, normalized
+  uncertainty, ESS, and resampling diagnostics.
+- Verification: `cargo test --offline --locked` passed (5 filter unit tests and
+  6 integration tests covering block averaging, masked cells, quality,
+  delayed-observation replay, resampling diversity, determinism, grid
+  validation, and Trace output). The archive test checks contract shapes,
+  metadata, and the `run_hash` definition.
+- S8 Track B experiments remain outstanding.

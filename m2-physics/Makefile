@@ -22,12 +22,14 @@ audit:
 rust-test:
 	cd rust/engine && PATH="$(RUST_PATH)" $(CARGO) test --offline --locked
 	cd rust/planner && PATH="$(RUST_PATH)" $(CARGO) test --offline --locked
+	cd rust/filter && PATH="$(RUST_PATH)" $(CARGO) test --offline --locked
 
 rust-conformance:
 	cd rust/engine && PATH="$(RUST_PATH)" $(CARGO) build --offline --locked
 	$(PYTHON) tests/rust_seed_conformance.py --engine rust/engine/target/debug/engine
 	cd rust/planner && PATH="$(RUST_PATH)" $(CARGO) build --offline --locked --bin planner
 	$(PYTHON) tests/planner_conformance.py --planner rust/planner/target/debug/planner
+	cd rust/filter && PATH="$(RUST_PATH)" $(CARGO) test --offline --locked --test filter trace_archive_contains_contract_keys_and_filter_arrays
 
 rust-wasm:
 	cd rust/engine && PATH="$(RUST_PATH)" $(CARGO) build --offline --locked --target wasm32-unknown-unknown

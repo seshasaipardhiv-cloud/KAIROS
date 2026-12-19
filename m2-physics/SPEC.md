@@ -145,8 +145,38 @@ def noise(seed: int, cell_id: int, step: int, stream_id: int) -> int:
     edge travel continuously; this bound covers accumulated ignition-time
     quantization across the fixture's shortest paths.
     Report the measured runtime.
-- S7: test masked observations, stub-operator behavior, resampling diversity,
-  effective sample size, and uncertainty output.
+- S7: provide a particle-filter library using a `FireModel` trait
+  (`Clone`, `step(t_min)`, `fine_active_mask`) and an `Operator` trait mirroring
+  the contract's `observe(fine_active_mask, t_min, sensor_cfg)`. Include a
+  deterministic block-average stub operator. Observation values are active
+  fractions in `[0, 1]`; `mask=0` excludes a cell completely, and observed
+  `quality` weights its likelihood contribution. For configured `sigma>0`,
+  each observed cell contributes
+  `quality * (-0.5*((predicted-observed)/sigma)^2 - ln(sigma*sqrt(2*pi)))`
+  to the particle log likelihood. Normalize in log space and report
+  `ESS = 1 / sum(weight_i^2)`. When ESS falls below a caller-configured
+  fraction of `N`, use systematic resampling keyed by the frozen counter RNG.
+  Preserve at least one particle for each distinct observed-mask history
+  signature by replacing only duplicate resampled copies; reset weights to
+  `1/N`. The signature is limited to the fine active-mask history, not hidden
+  model state.
+  - Keep acquisition and delivery times distinct. Retain per-particle masks
+    at each `t_min_acquired`; apply likelihood at
+    `t_min_acquired + latency_min`, and carry those snapshots with particle
+    clones during resampling.
+  - Emit `Trace.npz` contract keys plus `ensemble_active` `(O,N,rows,cols)`,
+    `weights` `(O,N)`, `burn_prob` and normalized Bernoulli `uncertainty`
+    `(O,rows,cols)`, `ess` `(O,)`, and `resampled` `(O,)`. The contract-shaped
+    `state_t` is the weighted active-mask summary (`1` where burn probability
+    is at least 0.5, otherwise `0`); `arrival_min` is the first delivery time
+    at which that probability reaches 0.5, or infinity if none does. `units`
+    has the contract shape `(O,0,5)`. These are filter summaries, not the
+    hidden model's complete fire-state history. Hashes follow Contract §8:
+    `run_hash` hashes `state_t` then `arrival_min`; `config_hash` hashes the
+    serialized filter parameters and sensor descriptors.
+  - Test mask exclusion, quality-weighted likelihood, delayed observations,
+    stub block averages, deterministic resampling, diversity retention, ESS,
+    and trace-array shapes/metadata.
 - S8: run all eight baseline/target factorial combinations with predeclared,
   recorded seed sets; report IoU, arrival-time MAE, calibration, and
   degeneracy diagnostics.

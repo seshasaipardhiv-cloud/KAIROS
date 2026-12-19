@@ -170,3 +170,97 @@ research/simulation output and is not an operational fire prediction.
 S7 filter and S8 Track B experiments remain. Revisit the flat-uniform
 comparison bound if the engine's CFL stepping or the planner's edge-time
 integration changes.
+
+## D-011 — Assimilate delayed observations with retained particle histories
+
+- **Date:** 2026-12-19
+- **Category:** Data assimilation and uncertainty
+- **Status:** Implemented
+- **Related Decisions:** D-003, D-008, D-010
+- **Affected Files:** `m2-physics/SPEC.md`, `m2-physics/rust/filter/`,
+  `m2-physics/Makefile`, `m2-physics/tests/`, `m2-physics/changes.md`, and
+  this log
+
+### 1. Context and Problem
+
+S7 requires an ensemble filter that respects masked coarse observations,
+reports effective sample size, and retains diversity. Contract §9 includes
+acquisition time, latency, mask, values, and quality, but it does not define
+their observation likelihood. The output must also remain compatible with
+Contract §8 while preserving the ensemble and uncertainty.
+
+### 2. Decision
+
+Treat block-average stub values as coarse active-cell fractions. Use a
+caller-configured Gaussian observation sigma; multiply each observed-cell
+log-likelihood by its quality in `[0,1]`, and exclude masked cells entirely.
+Retain each particle's active-mask snapshot at acquisition time, assimilate
+the observation at delivery time, and copy snapshots along with particle
+models during resampling. Emit the required Trace fields plus ensemble,
+weights, burn probability, normalized Bernoulli entropy, ESS, and resampling
+diagnostics.
+
+For Trace compatibility, the summary `state_t` is the weighted binary active
+mask at the 0.5 threshold. `arrival_min` is the first delivery time at which
+the weighted active probability reaches 0.5. These summary fields do not
+claim to reproduce the model's full burning/burned state history.
+
+### 3. Rationale
+
+This makes explicit the value meaning and likelihood left open by Contract
+§9, while ensuring `mask=0` never acts as a no-fire observation. Delayed
+assimilation uses the contract's acquisition and latency fields instead of
+silently aligning old observations with the current model time. The additional
+Trace arrays preserve posterior details that the binary summary cannot
+represent.
+
+### 4. Alternatives Considered
+
+Boss selected the quality-weighted Gaussian active-fraction likelihood and
+confirmed the Trace-plus-ensemble format. For delayed observations, boss
+selected acquisition snapshots with delivery-time updates and history
+preservation through resampling. Bernoulli labels, quality-as-sigma, and
+metadata-only latency were offered but not selected.
+
+### 5. Implementation Details
+
+- Added `rust/filter/` with generic model/operator traits and the
+  deterministic block-average stub. The filter aligns each particle's
+  historical acquisition mask with each delayed observation, then applies the
+  likelihood when the observation is delivered.
+- Added log-space weight normalization, ESS reporting, deterministic
+  systematic resampling, and a minimum-one diversity safeguard based on the
+  available mask-history signature.
+- Added Trace-compatible summary arrays and metadata plus posterior ensemble,
+  weights, burn-probability, entropy, ESS, and resampling arrays.
+- Wired filter tests and trace conformance into the offline Makefile targets.
+
+### 6. Consequences and Trade-offs
+
+Retaining model snapshots increases memory in proportion to particle count,
+acquisition-time count, and grid size. The diversity signature observes only
+fine active-mask history; two particles with identical masks but different
+hidden model state are treated as one signature. The 0.5 Trace summary is a
+derived filter output, not an engine trace.
+
+### 7. Verification and Testing
+
+- `cargo test --offline --locked` passed: 5 filter unit tests and 6
+  integration tests. They cover log-weight stability, ESS, entropy, quality
+  weighting, deterministic diversity preservation, block averages, masked
+  cells with invalid ignored values, delayed likelihood updates through
+  resampling, repeatability, invalid grid shape, and contract-shaped output.
+- The trace archive test reads generated arrays back from NPZ, checks the
+  required and extension shapes, parses `meta.json`, and independently checks
+  the Contract §8 `run_hash` byte sequence.
+- `make -C m2-physics test conformance` passed: all 19 Python tests, 10 Python
+  physics audits, 11 Rust engine audits, 3 Rust RNG tests, 5 planner unit
+  tests, 7 planner integration tests, 5 filter unit tests, 6 filter
+  integration tests, fixture conformance, 100 seeded engine comparisons, and
+  the filter Trace archive conformance test.
+
+### 8. Future Considerations
+
+Review the memory cost and mask-history diversity approximation during S8
+experiments. The filter's Trace summary remains a binary 0.5-probability
+projection, not the underlying model's complete state history.

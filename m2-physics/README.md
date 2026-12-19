@@ -96,6 +96,24 @@ all tracked fixture scenarios; `make -C m2-physics rust-bench` measures both
 Rust workloads. Planner benchmark results are in
 [`results/planner_benchmark.md`](results/planner_benchmark.md).
 
+## Rust particle filter (S7)
+
+The `rust/filter` library defines independent `FireModel` and observation
+`Operator` traits, plus a deterministic block-average stub. It assimilates
+quality-weighted Gaussian active-fraction observations in log space,
+preserves acquisition-time masks through delivery-time resampling, and writes
+the required Trace arrays with ensemble and normalized-entropy extensions.
+Run its offline unit and integration tests with:
+
+```bash
+cd m2-physics/rust/filter
+cargo test --offline --locked
+```
+
+The model summary in `state_t` is thresholded at 0.5; it is not a replacement
+for the model's complete burning/burned state history. See `SPEC.md` and
+decision D-011 for the exact likelihood, latency, resampling, and hash rules.
+
 The implementation follows the documented APIs for
 [`serde_json::Value`](https://docs.rs/serde_json/1.0.157/serde_json/value/enum.Value.html),
 [`zip::ZipArchive`](https://docs.rs/zip/9.10.0/zip/read/struct.ZipArchive.html),
