@@ -87,7 +87,12 @@ def test_firemae_recovery_artifacts_and_checksums() -> None:
             # *.pt binaries are git-ignored; verify whenever present, never fail clean clones.
             continue
         assert p.is_file(), f"Missing {p}"
-        assert hashlib.sha256(p.read_bytes()).hexdigest() == exp, f"Checksum mismatch {p}"
+        raw = p.read_bytes()
+        got = hashlib.sha256(raw).hexdigest()
+        if got != exp and p.suffix.lower() in {".json", ".md", ".txt", ".csv"}:
+            # Historical checksums were generated on Windows (CRLF); Git stores LF blobs.
+            got = hashlib.sha256(raw.replace(b"\r\n", b"\n").replace(b"\n", b"\r\n")).hexdigest()
+        assert got == exp, f"Checksum mismatch {p}"
         checked += 1
     assert checked >= 6
 

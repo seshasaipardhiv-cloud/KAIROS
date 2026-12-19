@@ -239,7 +239,12 @@ def test_all_shipped_artifact_checksums_match() -> None:
                 skipped_ignored_pt += 1
                 continue
             assert fpath.is_file(), f"Missing artifact file {fpath}"
-            got = hashlib.sha256(fpath.read_bytes()).hexdigest()
+            raw = fpath.read_bytes()
+            got = hashlib.sha256(raw).hexdigest()
+            if got != expected and fpath.suffix.lower() in {".json", ".md", ".txt", ".csv"}:
+                # Historical checksums were generated on Windows (CRLF); Git stores LF blobs.
+                crlf_raw = raw.replace(b"\r\n", b"\n").replace(b"\n", b"\r\n")
+                got = hashlib.sha256(crlf_raw).hexdigest()
             assert got == expected, f"Checksum mismatch: {fpath}"
             checked += 1
     assert checked >= 15, f"Expected >= 15 committed artifact checksums checked, got {checked} (skipped_pt={skipped_ignored_pt})"
