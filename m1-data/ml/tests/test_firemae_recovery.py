@@ -77,13 +77,19 @@ def test_firemae_recovery_artifacts_and_checksums() -> None:
     assert art.is_dir(), "Run experiments/firemae_recovery/run_recovery.py first"
     cs = art / "checksums.sha256"
     assert cs.is_file()
+    checked = 0
     for line in cs.read_text(encoding="utf-8").splitlines():
         if not line.strip():
             continue
         exp, fn = line.split(maxsplit=1)
         p = art / fn.strip()
+        if not p.is_file() and p.suffix == ".pt":
+            # *.pt binaries are git-ignored; verify whenever present, never fail clean clones.
+            continue
         assert p.is_file(), f"Missing {p}"
         assert hashlib.sha256(p.read_bytes()).hexdigest() == exp, f"Checksum mismatch {p}"
+        checked += 1
+    assert checked >= 6
 
     # Original FireMAE verdict remains untouched in artifacts/firemae/metrics.json
     orig_m = json.loads((ML_ROOT / "artifacts" / "firemae" / "metrics.json").read_text(encoding="utf-8"))

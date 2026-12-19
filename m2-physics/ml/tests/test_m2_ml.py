@@ -91,6 +91,9 @@ def test_m2_artifact_checksums_if_present() -> None:
                 continue
             exp, fn = line.split(maxsplit=1)
             p = d / fn.strip()
-            assert p.is_file() and hashlib.sha256(p.read_bytes()).hexdigest() == exp
+            if not p.is_file() and p.suffix == ".pt":
+                # *.pt binaries are git-ignored; verify whenever present, never fail clean clones.
+                continue
+            assert p.is_file() and hashlib.sha256(p.read_bytes()).hexdigest() == exp, f"Checksum mismatch or missing: {p}"
             checked += 1
     assert checked >= 6
