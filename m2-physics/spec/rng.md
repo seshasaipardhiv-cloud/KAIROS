@@ -63,17 +63,18 @@ results are exact, and floating-vector tests use documented tolerances.
 Reserve these names centrally before implementation. Numeric values are
 provisional until the code table is reviewed:
 
-| Purpose | Stream name |
-| --- | --- |
-| Spot occurrence | `spot_occurrence` |
-| Spot distance | `spot_distance` |
-| Spot direction | `spot_direction` |
-| Ensemble perturbation | `ensemble_perturbation` |
-| Observation noise | `observation_noise` |
-| Resampling | `filter_resampling` |
+| Purpose | Stream name | Numeric ID |
+| --- | --- | --- |
+| Spot occurrence | `spot_occurrence` | 1 |
+| Spot distance | `spot_distance` | 2 |
+| Spot direction | `spot_direction` | 3 |
+| Ensemble perturbation normal | `ensemble_perturbation` | 10, 11 |
+| Observation noise normal | `observation_noise` | 20, 21 |
+| Filter resampling | `filter_resampling` | 30 |
 
-No stream may be renumbered after vectors or traces are published; additions
-must use unused IDs.
+Normal/lognormal transforms use their listed pair of IDs. No stream may be
+renumbered after vectors or traces are published; additions must use unused
+IDs.
 
 ## Test vectors and acceptance
 

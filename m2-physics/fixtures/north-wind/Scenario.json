@@ -1,0 +1,40 @@
+{
+  "id": "north-wind",
+  "seed": 2026,
+  "config": {
+    "grid": {
+      "rows": 7,
+      "cols": 7,
+      "cell_m": 30.0,
+      "dt_min": 10.0
+    },
+    "fire": {
+      "ellipse_lbr": 2.0,
+      "burn_duration_min": 30.0
+    },
+    "spotting": {
+      "enabled": false
+    },
+    "noise": {},
+    "objective": {}
+  },
+  "ignitions": [
+    {
+      "row": 3,
+      "col": 3,
+      "t_min": 0.0
+    }
+  ],
+  "landscape_path": "Landscape.npz",
+  "weather_path": "Weather.npz",
+  "units": [
+    {
+      "type": "fixture-unit",
+      "count": 1,
+      "start_rc": [
+        0,
+        0
+      ]
+    }
+  ]
+}

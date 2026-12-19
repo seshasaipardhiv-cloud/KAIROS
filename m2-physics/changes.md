@@ -13,3 +13,12 @@
   table, 16-neighbor propagation, CFL substeps, spotting, burnout, intensity,
   suppression semantics, and audit criteria.
 - S3–S8 remain unimplemented.
+
+## S3 — Python reference
+
+- Implemented the standard-library NPZ codec, source-equation spread model,
+  deterministic engine/CLI, and contract trace hashing.
+- Added three deterministic scenario/trace fixtures and tests for trace shape,
+  hash, action suppression, spread, and NPZ round-trip. Manually verified
+  interoperability with NumPy-generated and NumPy-readable archives.
+- S4–S8 remain unimplemented.
