@@ -1,0 +1,147 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "witness/v0.1/scenario.schema.json",
+  "title": "Scenario",
+  "type": "object",
+  "required": [
+    "id",
+    "seed",
+    "config",
+    "ignitions",
+    "landscape_path",
+    "weather_path",
+    "units"
+  ],
+  "properties": {
+    "id": {
+      "type": "string",
+      "minLength": 1
+    },
+    "seed": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 18446744073709551615
+    },
+    "config": {
+      "type": "object",
+      "required": [
+        "grid"
+      ],
+      "properties": {
+        "grid": {
+          "type": "object",
+          "required": [
+            "rows",
+            "cols",
+            "cell_m",
+            "dt_min"
+          ],
+          "properties": {
+            "rows": {
+              "type": "integer",
+              "minimum": 1
+            },
+            "cols": {
+              "type": "integer",
+              "minimum": 1
+            },
+            "cell_m": {
+              "type": "number",
+              "exclusiveMinimum": 0
+            },
+            "dt_min": {
+              "type": "number",
+              "exclusiveMinimum": 0
+            }
+          },
+          "additionalProperties": true
+        },
+        "fire": {
+          "type": "object"
+        },
+        "spotting": {
+          "type": "object"
+        },
+        "noise": {
+          "type": "object"
+        },
+        "objective": {
+          "type": "object"
+        }
+      },
+      "additionalProperties": true
+    },
+    "ignitions": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "row",
+          "col",
+          "t_min"
+        ],
+        "properties": {
+          "row": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "col": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "t_min": {
+            "type": "number",
+            "minimum": 0
+          }
+        },
+        "additionalProperties": false
+      }
+    },
+    "landscape_path": {
+      "type": "string",
+      "minLength": 1
+    },
+    "weather_path": {
+      "type": "string",
+      "minLength": 1
+    },
+    "units": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "type",
+          "count",
+          "start_rc"
+        ],
+        "properties": {
+          "type": {
+            "type": "string",
+            "minLength": 1
+          },
+          "count": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "start_rc": {
+            "type": "array",
+            "prefixItems": [
+              {
+                "type": "integer",
+                "minimum": 0
+              },
+              {
+                "type": "integer",
+                "minimum": 0
+              }
+            ],
+            "minItems": 2,
+            "maxItems": 2
+          }
+        },
+        "additionalProperties": true
+      }
+    }
+  },
+  "additionalProperties": true
+}
