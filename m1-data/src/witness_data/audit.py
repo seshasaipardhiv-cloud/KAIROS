@@ -1,0 +1,456 @@
+"""Directory audit producing inventory.csv and SHA-256 MANIFEST.json (S2)."""
+
+from __future__ import annotations
+
+import csv
+import json
+from pathlib import Path
+from typing import Any
+
+import numpy as np
+
+from .contract import LANDSCAPE_SPEC
+from .hashing import get_code_version, sha256_file, write_json_canonical
+
+SENTINEL_VALUES = (-9999.0, -999.0, -32768.0, 9999.0, 99999.0)
+INVENTORY_COLUMNS = [
+    "file",
+    "format",
+    "layer",
+    "shape",
+    "columns",
+    "dtypes",
+    "crs",
+    "extent",
+    "resolution",
+    "time_range",
+    "nodata_count",
+    "null_pct",
+    "duplicates",
+    "min",
+    "median",
+    "max",
+    "issues",
+]
+
+UNIT_NAME_HINTS = ("kmh", "kph", "mph", "temp_f", "temp_k", "rh_frac", "slope_pct", "slope_percent")
+
+
+def _is_sentinel_mask(arr: np.ndarray) -> np.ndarray:
+    a = np.asarray(arr, dtype=np.float64)
+    mask = np.zeros(a.shape, dtype=bool)
+    for sv in SENTINEL_VALUES:
+        mask |= np.isfinite(a) & np.isclose(a, sv, rtol=0.0, atol=1e-3)
+    return mask
+
+
+def _stats(arr: np.ndarray) -> tuple[int, float, str, str, str, int]:
+    a = np.asarray(arr, dtype=np.float64)
+    total = int(a.size)
+    if total == 0:
+        return 0, 0.0, "", "", "", 0
+    nan_mask = ~np.isfinite(a)
+    sent_mask = _is_sentinel_mask(a)
+    nodata_count = int(np.sum(nan_mask | sent_mask))
+    null_pct = 100.0 * nodata_count / float(total)
+    valid = a[~(nan_mask | sent_mask)]
+    if valid.size == 0:
+        return nodata_count, round(null_pct, 4), "", "", "", int(np.sum(sent_mask))
+    return (
+        nodata_count,
+        round(null_pct, 4),
+        f"{float(np.min(valid)):.6g}",
+        f"{float(np.median(valid)):.6g}",
+        f"{float(np.max(valid)):.6g}",
+        int(np.sum(sent_mask)),
+    )
+
+
+def _detect_format(path: Path) -> str:
+    ext = path.suffix.lower()
+    try:
+        with path.open("rb") as f:
+            magic = f.read(16)
+    except OSError:
+        magic = b""
+    if magic.startswith((b"II*\x00", b"MM\x00*")) or ext in (".tif", ".tiff"):
+        return "geotiff"
+    if magic.startswith(b"\x89HDF\r\n\x1a\n") or magic.startswith((b"CDF\x01", b"CDF\x02")) or ext == ".nc":
+        return "netcdf"
+    if magic.startswith(b"\x93NUMPY") or ext == ".npy":
+        return "npy"
+    if magic.startswith(b"PK\x03\x04") and ext == ".npz":
+        return "npz"
+    if ext == ".csv":
+        return "csv"
+    if ext == ".json":
+        return "json"
+    return ext.lstrip(".") or "unknown"
+
+
+def _sidecar_meta(path: Path) -> dict[str, Any]:
+    cand = path.with_suffix(".meta.json")
+    if cand.is_file():
+        try:
+            data = json.loads(cand.read_text(encoding="utf-8"))
+            if isinstance(data, dict):
+                return data
+        except Exception:
+            pass
+    return {}
+
+
+def _check_unit_hint(name: str, values: np.ndarray) -> bool:
+    low = name.lower()
+    if any(hint in low for hint in UNIT_NAME_HINTS):
+        return True
+    finite = values[np.isfinite(values) & (~_is_sentinel_mask(values))]
+    if finite.size == 0:
+        return False
+    if "rh" in low and float(np.max(finite)) <= 1.05 and float(np.min(finite)) >= 0.0:
+        return True
+    if "temp" in low and (float(np.median(finite)) > 200.0 or float(np.max(finite)) > 60.0):
+        return True
+    if "slope" in low and float(np.max(finite)) > 85.0:
+        return True
+    return False
+
+
+def _audit_csv(
+    path: Path,
+    rel: str,
+    expected_dt_min: float | None,
+    defects: set[str],
+) -> list[dict[str, Any]]:
+    rows_out: list[dict[str, Any]] = []
+    with path.open("r", encoding="utf-8", newline="") as f:
+        reader = csv.DictReader(f)
+        fieldnames = list(reader.fieldnames or [])
+        raw_rows = list(reader)
+
+    if not fieldnames:
+        return rows_out
+
+    seen_exact: set[tuple[str, ...]] = set()
+    exact_dups = 0
+    seen_keys: set[str] = set()
+    key_dups = 0
+    time_col = next((c for c in fieldnames if c.lower() in ("t_min", "time_min", "time", "timestamp")), None)
+    for r in raw_rows:
+        sig = tuple(r.get(c, "") for c in fieldnames)
+        if sig in seen_exact:
+            exact_dups += 1
+        else:
+            seen_exact.add(sig)
+        if time_col is not None:
+            k = r.get(time_col, "")
+            if k in seen_keys:
+                key_dups += 1
+            else:
+                seen_keys.add(k)
+    total_dups = exact_dups + key_dups
+    if total_dups > 0:
+        defects.add("duplicates")
+
+    # Compute time range and gaps
+    time_range = ""
+    time_issues: list[str] = []
+    if time_col is not None and raw_rows:
+        t_vals = []
+        for r in raw_rows:
+            try:
+                t_vals.append(float(r[time_col]))
+            except (TypeError, ValueError):
+                pass
+        if t_vals:
+            t_arr = np.sort(np.unique(np.asarray(t_vals, dtype=np.float64)))
+            time_range = f"{t_arr[0]:.4g}..{t_arr[-1]:.4g}"
+            if t_arr.size >= 2 and expected_dt_min is not None:
+                diffs = np.diff(t_arr)
+                if np.any(diffs > expected_dt_min * 1.05):
+                    defects.add("time_gaps")
+                    time_issues.append(f"time_gap_max={float(diffs.max()):.4g}")
+
+    for col in fieldnames:
+        issues = list(time_issues)
+        if total_dups > 0:
+            issues.append(f"dups(exact={exact_dups},keyed={key_dups})")
+        if "from" in col.lower() and "wind" in col.lower():
+            defects.add("wind_from")
+            issues.append("wind_from_convention")
+        vals_list = []
+        for r in raw_rows:
+            raw = r.get(col, "")
+            if raw is None or str(raw).strip() == "":
+                vals_list.append(np.nan)
+            else:
+                try:
+                    vals_list.append(float(raw))
+                except ValueError:
+                    vals_list.append(np.nan)
+        arr = np.asarray(vals_list, dtype=np.float64)
+        nodata_count, null_pct, vmin, vmed, vmax, sent_count = _stats(arr)
+        if sent_count > 0:
+            defects.add("sentinels")
+            issues.append(f"sentinels={sent_count}")
+        if _check_unit_hint(col, arr):
+            defects.add("unit_errors")
+            issues.append("unit_error_suspected")
+
+        rows_out.append(
+            {
+                "file": rel,
+                "format": "csv",
+                "layer": col,
+                "shape": f"({len(raw_rows)},)",
+                "columns": ";".join(fieldnames),
+                "dtypes": "float64",
+                "crs": "",
+                "extent": "",
+                "resolution": "",
+                "time_range": time_range,
+                "nodata_count": nodata_count,
+                "null_pct": null_pct,
+                "duplicates": total_dups,
+                "min": vmin,
+                "median": vmed,
+                "max": vmax,
+                "issues": ";".join(issues),
+            }
+        )
+    return rows_out
+
+
+def _audit_array(
+    rel: str,
+    fmt: str,
+    layer: str,
+    arr: np.ndarray,
+    meta: dict[str, Any],
+    expected_crs: str | None,
+    expected_res_m: float | None,
+    defects: set[str],
+    extra_issues: list[str] | None = None,
+) -> dict[str, Any]:
+    issues = list(extra_issues or [])
+    crs = str(meta.get("crs", "")) if meta else ""
+    res_val = meta.get("res_m", "") if meta else ""
+    extent = ""
+    if meta and "origin_x" in meta and "origin_y" in meta and "res_m" in meta and arr.ndim == 2:
+        ox = float(meta["origin_x"])
+        oy = float(meta["origin_y"])
+        r_m = float(meta["res_m"])
+        extent = f"{ox},{oy - arr.shape[0] * r_m},{ox + arr.shape[1] * r_m},{oy}"
+
+    if crs and expected_crs and crs != expected_crs:
+        defects.add("mixed_crs_res")
+        issues.append(f"crs_mismatch={crs}")
+    if res_val != "" and expected_res_m is not None:
+        if abs(float(res_val) - float(expected_res_m)) > 1e-6:
+            defects.add("mixed_crs_res")
+            issues.append(f"res_mismatch={res_val}")
+
+    if np.issubdtype(arr.dtype, np.number):
+        nodata_count, null_pct, vmin, vmed, vmax, sent_count = _stats(arr)
+        if sent_count > 0:
+            defects.add("sentinels")
+            issues.append(f"sentinels={sent_count}")
+        if _check_unit_hint(layer, np.asarray(arr, dtype=np.float64)):
+            defects.add("unit_errors")
+            issues.append("unit_error_suspected")
+    else:
+        nodata_count, null_pct, vmin, vmed, vmax = 0, 0.0, "", "", ""
+
+    return {
+        "file": rel,
+        "format": fmt,
+        "layer": layer,
+        "shape": str(tuple(int(x) for x in arr.shape)),
+        "columns": layer,
+        "dtypes": str(arr.dtype),
+        "crs": crs,
+        "extent": extent,
+        "resolution": str(res_val),
+        "time_range": "",
+        "nodata_count": nodata_count,
+        "null_pct": null_pct,
+        "duplicates": 0,
+        "min": vmin,
+        "median": vmed,
+        "max": vmax,
+        "issues": ";".join(issues),
+    }
+
+
+def audit_directory(
+    input_dir: str | Path,
+    out_dir: str | Path,
+    expected_crs: str | None = None,
+    expected_res_m: float | None = None,
+    expected_dt_min: float | None = None,
+) -> dict[str, Any]:
+    """Scan a directory of heterogeneous raw files and emit inventory.csv + MANIFEST.json."""
+    src = Path(input_dir)
+    out = Path(out_dir)
+    out.mkdir(parents=True, exist_ok=True)
+    if not src.is_dir():
+        raise FileNotFoundError(f"Audit input directory not found: {src}")
+
+    files = sorted([p for p in src.rglob("*") if p.is_file()], key=lambda p: p.relative_to(src).as_posix())
+    inventory_rows: list[dict[str, Any]] = []
+    manifest_files: list[dict[str, Any]] = []
+    defects_detected: set[str] = set()
+    missing_layers_map: dict[str, list[str]] = {}
+
+    for fp in files:
+        rel = fp.relative_to(src).as_posix()
+        fmt = _detect_format(fp)
+        digest = sha256_file(fp)
+        size_bytes = fp.stat().st_size
+        manifest_files.append(
+            {
+                "path": rel,
+                "format": fmt,
+                "size_bytes": int(size_bytes),
+                "sha256": digest,
+            }
+        )
+
+        # Skip metadata/audit sidecars from numeric data defect counting
+        if fp.name in ("defects_injected.json", "MANIFEST.json") or fp.name.endswith(".meta.json"):
+            continue
+
+        if fmt == "csv":
+            inventory_rows.extend(_audit_csv(fp, rel, expected_dt_min, defects_detected))
+        elif fmt == "npz":
+            with np.load(fp, allow_pickle=False) as npz:
+                keys = sorted(npz.files)
+                if "landscape" in fp.name.lower() or ("elevation_m" in keys and "fuel_id" in keys):
+                    missing = sorted(set(LANDSCAPE_SPEC.keys()) - set(keys))
+                    if missing:
+                        defects_detected.add("missing_layers")
+                        missing_layers_map[rel] = missing
+                for k in keys:
+                    arr = npz[k]
+                    extra: list[str] = []
+                    if k == "t_min" and arr.size >= 2 and expected_dt_min is not None:
+                        diffs = np.diff(np.sort(arr))
+                        if np.any(diffs > expected_dt_min * 1.05):
+                            defects_detected.add("time_gaps")
+                            extra.append(f"time_gap_max={float(diffs.max()):.4g}")
+                    inventory_rows.append(
+                        _audit_array(rel, fmt, k, arr, {}, expected_crs, expected_res_m, defects_detected, extra)
+                    )
+        elif fmt == "npy":
+            meta = _sidecar_meta(fp)
+            arr = np.load(fp, allow_pickle=False)
+            layer_name = str(meta.get("layer", fp.stem))
+            inventory_rows.append(
+                _audit_array(rel, fmt, layer_name, arr, meta, expected_crs, expected_res_m, defects_detected)
+            )
+            if "slope_pct" in fp.stem.lower() or "pct" in fp.stem.lower():
+                defects_detected.add("unit_errors")
+        elif fmt == "json":
+            try:
+                data = json.loads(fp.read_text(encoding="utf-8"))
+            except Exception:
+                continue
+            if isinstance(data, dict):
+                for k, v in sorted(data.items()):
+                    if isinstance(v, list) and v and all(isinstance(x, (int, float)) for x in v):
+                        arr = np.asarray(v, dtype=np.float64)
+                        inventory_rows.append(
+                            _audit_array(rel, fmt, k, arr, {}, expected_crs, expected_res_m, defects_detected)
+                        )
+        elif fmt == "geotiff":
+            try:
+                from .loaders.geotiff import read_geotiff
+
+                gt = read_geotiff(fp)
+                meta = {
+                    "crs": gt["crs"],
+                    "res_m": gt["res_m"],
+                    "origin_x": gt["origin_x"],
+                    "origin_y": gt["origin_y"],
+                }
+                inventory_rows.append(
+                    _audit_array(rel, fmt, fp.stem, gt["data"], meta, expected_crs, expected_res_m, defects_detected)
+                )
+            except Exception as exc:
+                inventory_rows.append(
+                    {
+                        "file": rel,
+                        "format": fmt,
+                        "layer": fp.stem,
+                        "shape": "",
+                        "columns": "",
+                        "dtypes": "",
+                        "crs": "",
+                        "extent": "",
+                        "resolution": "",
+                        "time_range": "",
+                        "nodata_count": 0,
+                        "null_pct": 0.0,
+                        "duplicates": 0,
+                        "min": "",
+                        "median": "",
+                        "max": "",
+                        "issues": f"read_error:{exc}",
+                    }
+                )
+        elif fmt == "netcdf":
+            try:
+                from .loaders.netcdf_loader import read_netcdf
+
+                nc = read_netcdf(fp)
+                for k, arr in sorted(nc["variables"].items()):
+                    inventory_rows.append(
+                        _audit_array(rel, fmt, k, arr, nc.get("meta", {}), expected_crs, expected_res_m, defects_detected)
+                    )
+            except Exception as exc:
+                inventory_rows.append(
+                    {
+                        "file": rel,
+                        "format": fmt,
+                        "layer": fp.stem,
+                        "shape": "",
+                        "columns": "",
+                        "dtypes": "",
+                        "crs": "",
+                        "extent": "",
+                        "resolution": "",
+                        "time_range": "",
+                        "nodata_count": 0,
+                        "null_pct": 0.0,
+                        "duplicates": 0,
+                        "min": "",
+                        "median": "",
+                        "max": "",
+                        "issues": f"read_error:{exc}",
+                    }
+                )
+
+    inv_path = out / "inventory.csv"
+    with inv_path.open("w", encoding="utf-8", newline="") as f:
+        writer = csv.DictWriter(f, fieldnames=INVENTORY_COLUMNS)
+        writer.writeheader()
+        writer.writerows(inventory_rows)
+
+    manifest = {
+        "schema": "witness_m1_manifest_v1",
+        "code_version": get_code_version(),
+        "file_count": len(manifest_files),
+        "inventory_sha256": sha256_file(inv_path),
+        "defects_detected": sorted(defects_detected),
+        "missing_layers": missing_layers_map,
+        "files": manifest_files,
+    }
+    man_path = write_json_canonical(out / "MANIFEST.json", manifest)
+
+    return {
+        "inventory_csv": inv_path,
+        "manifest_json": man_path,
+        "defects_detected": sorted(defects_detected),
+        "missing_layers": missing_layers_map,
+        "row_count": len(inventory_rows),
+    }
