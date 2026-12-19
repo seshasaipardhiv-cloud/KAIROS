@@ -1,0 +1,11 @@
+{
+  "cell_m": 50.0,
+  "cols": 32,
+  "crs": "EPSG:32610",
+  "dt_min": 15.0,
+  "duration_steps": 48,
+  "rows": 24,
+  "scenario_id": "fixture_clean_24x32",
+  "seed": 1001,
+  "tag": "simulated"
+}
