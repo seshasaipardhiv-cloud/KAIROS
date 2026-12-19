@@ -1,0 +1,12 @@
+{
+  "cvar_025_J": 82.939,
+  "gate_violations": 0,
+  "heuristic_mean_J": 22.7541,
+  "label": "comparison_baseline_not_novelty",
+  "mean_J": 27.966,
+  "mean_clip_frac": 0.0,
+  "p95_latency_ms": 14.396,
+  "return_std_across_updates": 1.119327,
+  "survives_vs_heuristic": false,
+  "tag": "simulated-trained"
+}

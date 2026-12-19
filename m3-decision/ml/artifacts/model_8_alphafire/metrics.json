@@ -1,0 +1,14 @@
+{
+  "cvar_025_J": 0.2862,
+  "eq_latency_mean_J": 0.2736,
+  "full_rollout_mean_J": 0.2736,
+  "gate_violations": 0,
+  "heuristic_cvar_025_J": 67.3085,
+  "heuristic_mean_J": 22.7541,
+  "mean_J": 0.2736,
+  "ood_fallbacks": 0,
+  "p50_latency_ms": 162.966,
+  "p95_latency_ms": 821.26,
+  "survives_kill_criteria": true,
+  "tag": "simulated-trained"
+}

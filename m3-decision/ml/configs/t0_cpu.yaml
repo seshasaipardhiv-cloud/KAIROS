@@ -1,0 +1,94 @@
+# Compute Tier T0 (Laptop CPU-only) — NO hardcoded 64/100/10 grid values
+compute_tier: "T0"
+device: "cpu"
+seed: 31001
+tag: "simulated-trained"
+
+grid:
+  rows: 16
+  cols: 20
+  cell_m: 80.0
+  dt_min: 15.0
+
+scenario:
+  horizon_steps: 18
+  max_units: 4
+  min_units: 1
+  max_candidates: 12
+  water_capacity: 6.0
+  cooldown_steps: 2
+  objective_weights:
+    burned_ha: 1.0
+    assets_lost: 5.0
+    water_units: 0.25
+    line_cells: 0.15
+    travel_km: 0.05
+
+splits:
+  train_seed_start: 1000
+  train_count: 16
+  val_seed_start: 5000
+  val_count: 4
+  eval_seed_start: 9000
+  eval_count: 6
+  stress_seed_start: 15000
+
+model:
+  d_model: 32
+  n_heads: 4
+  n_layers: 1
+  n_quantiles: 9
+  latent_dim: 16
+  hidden_dim: 32
+
+alphafire:
+  cvar_alpha: 0.25
+  c_puct: 1.25
+  pw_k: 1.5
+  pw_alpha: 0.5
+  mcts_simulations: 12
+  rollout_depth: 3
+  warmstart_epochs: 12
+  expert_iters: 2
+  epochs_per_iter: 8
+  batch_size: 16
+  lr: 0.003
+
+world_model:
+  epochs: 20
+  batch_size: 32
+  lr: 0.003
+  cem_horizon: 3
+  cem_pop: 16
+  cem_elites: 4
+  cem_iters: 2
+  drift_threshold: 0.35
+
+adversarial:
+  outer_iters: 3
+  candidates_per_iter: 8
+  diversity_weight: 0.25
+  finetune_epochs: 6
+
+mappo:
+  updates: 10
+  episodes_per_update: 4
+  clip_eps: 0.2
+  gamma: 0.95
+  gae_lambda: 0.90
+  entropy_coef: 0.02
+  value_coef: 0.5
+  lr: 0.002
+
+distill:
+  epochs: 15
+  batch_size: 16
+  lr: 0.003
+  confidence_threshold: 0.55
+
+eval:
+  search_budget_sims: 12
+  latency_budget_ms: 40.0
+  scaling_sizes: [4, 8, 12, 16]
+  search_budget_curve: [4, 8, 12, 20]
+  onnx_parity_tol: 0.0001

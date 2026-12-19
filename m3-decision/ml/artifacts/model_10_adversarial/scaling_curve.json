@@ -1,0 +1,16 @@
+{
+  "sizes": [
+    2,
+    4,
+    6,
+    8
+  ],
+  "values": [
+    0.65425,
+    0.704957,
+    0.535885,
+    0.549715
+  ],
+  "xlabel": "Candidate pool size",
+  "ylabel": "Selected diversity score"
+}

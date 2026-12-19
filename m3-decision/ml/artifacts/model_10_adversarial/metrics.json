@@ -1,0 +1,13 @@
+{
+  "adversarial_policy_stress_mean_J": 48.1414,
+  "adversarial_stress_worst_J": 134.1846,
+  "contract_valid_rate": 1.0,
+  "diversity_score": 0.339935,
+  "gate_violations": 0,
+  "heuristic_stress_mean_J": 200.2761,
+  "robustness_gain_J": -0.2133,
+  "survives_kill_criteria": true,
+  "tag": "simulated-trained",
+  "uniform_policy_stress_mean_J": 47.9281,
+  "uniform_stress_worst_J": 134.1846
+}

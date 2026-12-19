@@ -1,0 +1,16 @@
+{
+  "sizes": [
+    4,
+    8,
+    12,
+    16
+  ],
+  "values": [
+    0.2771,
+    54.7494,
+    35.4858,
+    0.2771
+  ],
+  "xlabel": "Training scenarios",
+  "ylabel": "Held-out mean J (lower better)"
+}
