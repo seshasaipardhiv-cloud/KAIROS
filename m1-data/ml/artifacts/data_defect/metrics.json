@@ -1,38 +1,138 @@
 {
   "params": 119580,
-  "wall_time_s": 1.858,
-  "macro_f1_ml": 0.7157,
-  "macro_f1_rule_baseline": 0.1837,
-  "per_kind_f1": {
-    "clean": 0.5556,
+  "wall_time_s": 0.809,
+  "component_verdicts": {
+    "classification": "DROPPED",
+    "inpainting": "KEPT",
+    "unseen_detection": "KEPT",
+    "res_mismatch": "KEPT"
+  },
+  "macro_f1_ml": 0.681,
+  "macro_f1_raster_rule_baseline": 0.6429,
+  "metadata_oracle_diagnostic": {
+    "note": "NOT a fair baseline: receives ground-truth wind_meta_flipped boolean unavailable to ML raster input.",
+    "macro_f1_oracle": 0.8095,
+    "per_kind_f1_oracle": {
+      "clean": 0.6667,
+      "unit_swap": 1.0,
+      "sentinel_run": 1.0,
+      "duplicate_row": 1.0,
+      "spatial_shift": 0.0,
+      "res_mismatch": 1.0,
+      "wind_flip": 1.0
+    }
+  },
+  "pixel_detection_f1": 0.8443,
+  "detection_ece": 0.0554,
+  "detection_brier": 0.10566,
+  "per_kind_f1_ml": {
+    "clean": 0.0,
     "unit_swap": 1.0,
     "sentinel_run": 1.0,
-    "duplicate_row": 0.4545,
+    "duplicate_row": 0.3,
     "spatial_shift": 1.0,
-    "res_mismatch": 0.0,
-    "wind_flip": 1.0
+    "res_mismatch": 1.0,
+    "wind_flip": 0.4667
   },
-  "per_kind_precision": {
+  "per_kind_f1_raster_rule": {
     "clean": 0.5,
     "unit_swap": 1.0,
     "sentinel_run": 1.0,
-    "duplicate_row": 0.3571,
-    "spatial_shift": 1.0,
-    "res_mismatch": 0.0,
-    "wind_flip": 1.0
+    "duplicate_row": 1.0,
+    "spatial_shift": 0.0,
+    "res_mismatch": 1.0,
+    "wind_flip": 0.0
   },
-  "per_kind_recall": {
-    "clean": 0.625,
+  "per_kind_precision": {
+    "clean": 0.0,
     "unit_swap": 1.0,
     "sentinel_run": 1.0,
-    "duplicate_row": 0.625,
+    "duplicate_row": 0.3,
     "spatial_shift": 1.0,
-    "res_mismatch": 0.0,
-    "wind_flip": 1.0
+    "res_mismatch": 1.0,
+    "wind_flip": 0.35
   },
-  "inpaint_mae_ml": 0.19557,
-  "inpaint_mae_bilinear_baseline": 0.16504,
-  "unseen_defect_detect_rate": 0.0,
-  "verdict": "KEPT",
+  "per_kind_recall": {
+    "clean": 0.0,
+    "unit_swap": 1.0,
+    "sentinel_run": 1.0,
+    "duplicate_row": 0.3,
+    "spatial_shift": 1.0,
+    "res_mismatch": 1.0,
+    "wind_flip": 0.7
+  },
+  "confusion_matrix": [
+    [
+      0,
+      0,
+      0,
+      4,
+      0,
+      0,
+      6
+    ],
+    [
+      0,
+      10,
+      0,
+      0,
+      0,
+      0,
+      0
+    ],
+    [
+      0,
+      0,
+      10,
+      0,
+      0,
+      0,
+      0
+    ],
+    [
+      0,
+      0,
+      0,
+      3,
+      0,
+      0,
+      7
+    ],
+    [
+      0,
+      0,
+      0,
+      0,
+      10,
+      0,
+      0
+    ],
+    [
+      0,
+      0,
+      0,
+      0,
+      0,
+      10,
+      0
+    ],
+    [
+      0,
+      0,
+      0,
+      3,
+      0,
+      0,
+      7
+    ]
+  ],
+  "inpaint_mae_ml": 0.12611,
+  "inpaint_mae_bilinear_baseline": 0.13897,
+  "unseen_defect_detect_by_severity": {
+    "sev_1.0": 0.15,
+    "sev_3.0": 1.0,
+    "sev_6.0": 1.0
+  },
+  "verdict": "PARTIAL",
   "tag": "simulated-trained"
 }

@@ -1,0 +1,23 @@
+{
+  "component_type": "ml_neural_operator",
+  "training_required": true,
+  "params": 186081,
+  "wall_time_s": 6.098,
+  "val_mae_min": 10.4363,
+  "test_mae_min": 8.8529,
+  "test_rmse_min": 12.7655,
+  "const_baseline_mae_min": 35.1308,
+  "weak_eikonal_residual": 0.123,
+  "operator_cpu_fields_per_s": 3276.32,
+  "dijkstra_cpu_fields_per_s": 154.42,
+  "batched_cpu_speedup_vs_dijkstra": 21.217,
+  "export": {
+    "torchscript_size_bytes": 811776,
+    "torchscript_max_abs_diff": 0.0,
+    "torchscript_parity_ok": true,
+    "onnx_exported": false,
+    "onnx_note": "onnx/onnxscript not installed offline; TorchScript CPU parity verified."
+  },
+  "verdict": "PARTIAL",
+  "tag": "simulated-trained"
+}

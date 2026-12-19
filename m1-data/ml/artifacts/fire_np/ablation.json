@@ -2,16 +2,22 @@
   "rows": [
     {
       "variant": "constant_1.0",
-      "mae_k16": 0.2872
+      "mae_k16": 0.293
+    },
+    {
+      "variant": "ridge_context",
+      "mae_k16": 0.2146
     },
     {
       "variant": "gbm_context",
-      "mae_k16": 0.1625
+      "mae_k16": 0.1691
     },
     {
       "variant": "fire_np_attentive",
-      "mae_k16": 0.1613,
-      "cov90": 0.8742
+      "mae_k16": 0.1635,
+      "raw_cell_cov90": 0.835,
+      "group_task_simul_cov90": 0.895,
+      "group_cell_cov90": 0.9934
     }
   ]
 }

@@ -495,19 +495,24 @@ def apply_observation_mask(
     }
 
 
-def splitmix64_noise_stub(seed: int, cell_id: int, step: int, stream_id: int) -> int:
-    """§12 counter-based splitmix64-style stub [ASSUMPTION] pending m2-physics/spec/rng.md."""
+def _splitmix64(value: int) -> int:
     mask = 0xFFFFFFFFFFFFFFFF
-    z = (
-        (int(seed) & mask)
-        ^ ((int(cell_id) * 0x9E3779B97F4A7C15) & mask)
-        ^ ((int(step) * 0xBF58476D1CE4E5B9) & mask)
-        ^ ((int(stream_id) * 0x94D049BB133111EB) & mask)
-    ) & mask
-    z = (z + 0x9E3779B97F4A7C15) & mask
+    z = (int(value) + 0x9E3779B97F4A7C15) & mask
     z = ((z ^ (z >> 30)) * 0xBF58476D1CE4E5B9) & mask
     z = ((z ^ (z >> 27)) * 0x94D049BB133111EB) & mask
     return int((z ^ (z >> 31)) & mask)
+
+
+def splitmix64_noise_stub(seed: int, cell_id: int, step: int, stream_id: int) -> int:
+    """Authoritative §12 counter-based splitmix64 RNG per m2-physics/spec/rng.md v0.1.
+
+    Retains the legacy function name for backward compatibility with existing callers.
+    All inputs are treated modulo 2**64 per spec/rng.md.
+    """
+    mask = 0xFFFFFFFFFFFFFFFF
+    x = _splitmix64((int(seed) & mask) ^ (int(cell_id) & mask))
+    x = _splitmix64(x ^ (int(step) & mask))
+    return _splitmix64(x ^ (int(stream_id) & mask))
 
 
 # --- Exact Contract v0.1 Validators ---

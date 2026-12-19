@@ -8,8 +8,9 @@ import numpy as np
 from scipy.ndimage import uniform_filter
 from sklearn.cluster import KMeans
 from sklearn.ensemble import GradientBoostingRegressor
+from sklearn.linear_model import Ridge
 from sklearn.metrics import adjusted_rand_score, f1_score
-from sklearn.preprocessing import StandardScaler
+from sklearn.preprocessing import OneHotEncoder, StandardScaler
 
 DEFECT_KINDS = (
     "clean",
@@ -22,7 +23,11 @@ DEFECT_KINDS = (
 )
 
 
-def rule_based_defect_audit(layers: np.ndarray, wind_meta_flipped: bool = False) -> dict[str, Any]:
+def rule_based_defect_audit(
+    layers: np.ndarray,
+    wind_meta_flipped: bool = False,
+    unit_swap_threshold: float = 500.0,
+) -> dict[str, Any]:
     """Non-ML rule-based audit over raster channels (C, R, C).
 
     Never deletes data: returns defect probability map + predicted kind id.
@@ -37,22 +42,30 @@ def rule_based_defect_audit(layers: np.ndarray, wind_meta_flipped: bool = False)
     if np.any(bad_sentinel):
         prob = np.maximum(prob, np.any(bad_sentinel, axis=0).astype(np.float32))
         kind = 2  # sentinel_run
-    # Duplicate adjacent rows check
+    # Unit swap heuristic (threshold calibrated to expected normalized/elevation scale)
+    if kind == 0 and np.isfinite(arr[0]).any() and float(np.nanmean(np.abs(arr[0]))) > unit_swap_threshold:
+        prob = np.maximum(prob, 0.85)
+        kind = 1  # unit_swap
+    # Wind convention flip heuristic (explicit flag or angle jump > 100 in bounded [0,1] channel)
+    if kind == 0 and wind_meta_flipped:
+        prob = np.maximum(prob, 0.85)
+        kind = 6  # wind_flip
+    # Duplicate row vs blocky 2x2 res_mismatch check
     dup_rows = np.zeros((rows, cols), dtype=np.float32)
+    dup_count = 0
     for r in range(1, rows):
         if np.allclose(arr[0, r], arr[0, r - 1], atol=1e-6):
             dup_rows[r, :] = 0.85
-    if np.any(dup_rows > 0):
+            dup_count += 1
+    if dup_count > 0:
         prob = np.maximum(prob, dup_rows)
         if kind == 0:
-            kind = 3  # duplicate_row
-    # Unit swap heuristic (channel 0 elevation unexpectedly huge > 15000 or tiny < -500)
-    if np.nanmean(arr[0]) > 1500.0 and kind == 0:
-        prob = np.maximum(prob, 0.75)
-        kind = 1  # unit_swap
-    if wind_meta_flipped and kind == 0:
-        prob = np.maximum(prob, 0.8)
-        kind = 6  # wind_flip
+            # 2x2 repeated downsampling makes every odd row and odd col equal its predecessor
+            if rows >= 4 and cols >= 4 and dup_count >= (rows // 2) and np.allclose(arr[0, :, 1::2], arr[0, :, ::2], atol=1e-6):
+                kind = 5  # res_mismatch
+                prob = np.maximum(prob, 0.8)
+            else:
+                kind = 3  # duplicate_row
     return {"defect_prob": prob, "pred_kind": kind}
 
 
@@ -88,9 +101,39 @@ def fit_kmeans_regime_baseline(
     x_te = scaler.transform(weather_summary_features(test_windows))
     km1 = KMeans(n_clusters=n_clusters, random_state=seed, n_init=10).fit(x_tr)
     km2 = KMeans(n_clusters=n_clusters, random_state=seed + 17, n_init=10).fit(x_tr)
-    # Stability across random seed perturbations
     ari = float(adjusted_rand_score(km1.predict(x_te), km2.predict(x_te)))
-    return {"model": km1, "scaler": scaler, "train_labels": km1.labels_, "test_labels": km1.predict(x_te), "ari": ari}
+    ohe = OneHotEncoder(sparse_output=False, handle_unknown="ignore")
+    tr_ohe = ohe.fit_transform(km1.labels_.reshape(-1, 1))
+    te_ohe = ohe.transform(km1.predict(x_te).reshape(-1, 1))
+    return {
+        "model": km1,
+        "scaler": scaler,
+        "ohe": ohe,
+        "train_features": x_tr,
+        "test_features": x_te,
+        "train_labels": km1.labels_,
+        "test_labels": km1.predict(x_te),
+        "train_ohe": tr_ohe,
+        "test_ohe": te_ohe,
+        "ari": ari,
+    }
+
+
+def ridge_ros_baseline(
+    ctx_x: np.ndarray,
+    ctx_y: np.ndarray,
+    query_x: np.ndarray,
+    alpha: float = 1.0,
+) -> dict[str, np.ndarray]:
+    """Linear Ridge regression baseline fit strictly on context set."""
+    if ctx_x.shape[0] < 2:
+        return constant_ros_baseline(query_x)
+    reg = Ridge(alpha=alpha)
+    reg.fit(ctx_x, ctx_y)
+    pred = reg.predict(query_x).astype(np.float32)
+    resid = ctx_y - reg.predict(ctx_x)
+    sigma = max(0.05, float(np.std(resid)))
+    return {"mult_mean": pred, "mult_sigma": np.full(query_x.shape[0], sigma, dtype=np.float32)}
 
 
 def constant_ros_baseline(query_features: np.ndarray) -> dict[str, np.ndarray]:

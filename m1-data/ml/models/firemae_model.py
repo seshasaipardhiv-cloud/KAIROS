@@ -142,14 +142,23 @@ class FireMAE(nn.Module):
             mask[:, : max(1, n // 2)] = True
         return mask
 
-    def encode_tokens(self, x: torch.Tensor) -> tuple[torch.Tensor, tuple[int, int, int]]:
+    def encode_tokens(
+        self,
+        x: torch.Tensor,
+        mask: torch.Tensor | None = None,
+    ) -> tuple[torch.Tensor, tuple[int, int, int]]:
         # x: (B, T, C, H, W) -> tokens (B, N, D)
         xc = x.permute(0, 2, 1, 3, 4)  # (B, C, T, H, W)
         emb = self.patch_embed(xc)
         b, d, tp, hp, wp = emb.shape
         tok = emb.flatten(2).transpose(1, 2)
+        if mask is not None:
+            # Replace masked patch embeddings BEFORE encoder self-attention (prevents target leakage)
+            tok = torch.where(mask.unsqueeze(-1), torch.zeros_like(tok), tok)
         tok = tok + self._coord_embed(tp, hp, wp, tok.device, tok.dtype, self.pos_mlp)
         for blk in self.encoder:
+            if mask is not None:
+                tok = torch.where(mask.unsqueeze(-1), torch.zeros_like(tok), tok)
             tok = blk(tok)
         return self.enc_norm(tok), (tp, hp, wp)
 
@@ -165,8 +174,8 @@ class FireMAE(nn.Module):
         obs_m = x[:, :, 7, :, :] if x.shape[2] > 7 else None
         mask = self.build_mask(b, tp, hp, wp, strategy, x.device, mask_ratio=mask_ratio, obs_mask=obs_m)
 
-        # Mask input patches zeroed out in encoder space
-        tok, _ = self.encode_tokens(x)
+        # Zero masked patches strictly before encoder self-attention (no target leakage)
+        tok, _ = self.encode_tokens(x, mask=mask)
         dec_in = self.enc_to_dec(tok)
         m_tok = self.mask_token.expand(b, n, -1)
         dec_in = torch.where(mask.unsqueeze(-1), m_tok, dec_in)

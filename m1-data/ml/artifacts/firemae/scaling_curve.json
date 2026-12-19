@@ -5,7 +5,7 @@
       "data_size": 16,
       "compute": "T0-cpu",
       "metric": {
-        "val_masked_mse": 0.40693
+        "val_masked_mse": 0.39945
       },
       "split": "val",
       "seed": 117
@@ -15,7 +15,7 @@
       "data_size": 32,
       "compute": "T0-cpu",
       "metric": {
-        "val_masked_mse": 0.27572
+        "val_masked_mse": 0.27594
       },
       "split": "val",
       "seed": 133
@@ -25,7 +25,7 @@
       "data_size": 48,
       "compute": "T0-cpu",
       "metric": {
-        "val_masked_mse": 0.24567
+        "val_masked_mse": 0.24353
       },
       "split": "val",
       "seed": 149
@@ -35,7 +35,7 @@
       "data_size": 64,
       "compute": "T0-cpu",
       "metric": {
-        "val_masked_mse": 0.2293
+        "val_masked_mse": 0.21848
       },
       "split": "val",
       "seed": 165

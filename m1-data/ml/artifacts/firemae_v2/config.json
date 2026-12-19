@@ -1,0 +1,23 @@
+{
+  "model": "FireMAE-v2",
+  "version": "2.0.0",
+  "selected_config": {
+    "name": "norm_mr60_p3x8_med_obs0_e40",
+    "patch_t": 3,
+    "patch_h": 8,
+    "patch_w": 8,
+    "embed_dim": 96,
+    "depth": 3,
+    "dec_dim": 64,
+    "dec_depth": 2,
+    "mr": 0.6,
+    "loss": "normalized",
+    "obs_w": 0.0,
+    "epochs": 40,
+    "lr": 0.0015
+  },
+  "params": 559392,
+  "compute_tier": "T0",
+  "tag": "simulated-trained",
+  "norm_buffers_embedded": true
+}

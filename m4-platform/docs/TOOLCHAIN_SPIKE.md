@@ -8,7 +8,7 @@
 
 | Tool | Status | Measured Version / Path |
 | --- | --- | --- |
-| Python | Available | `3.11.9` (`C:\Users\sesha\AppData\Local\Programs\Python\Python311\python.exe`) |
+| Python | Available | `3.11.9` (`<PYTHON_HOME>\python.exe`) |
 | `numpy` | Available | `2.4.6` |
 | `scipy` | Available | `1.17.1` |
 | `matplotlib` | Available | `3.11.2` |

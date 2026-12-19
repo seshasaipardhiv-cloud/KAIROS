@@ -263,13 +263,51 @@ def infer_kind(path: Path, payload: Any | None = None) -> str:
     raise ValueError(f"Cannot infer contract kind for {path}")
 
 
+def _decode_trace_meta_entry(entry: Any, key: str, path: Path) -> Mapping[str, Any]:
+    if isinstance(entry, memoryview):
+        raw: Any = entry.tobytes()
+    elif isinstance(entry, np.ndarray):
+        if entry.ndim == 0:
+            raw = entry.item()
+        elif entry.dtype == np.uint8 and entry.ndim == 1:
+            raw = entry.tobytes()
+        elif entry.size == 1:
+            raw = entry.reshape(-1)[0].item()
+        else:
+            raise ValueError(
+                f"trace metadata '{key}' in {path.name} has unsupported array shape {entry.shape} and dtype {entry.dtype}"
+            )
+    elif isinstance(entry, np.generic):
+        raw = entry.item()
+    else:
+        raw = entry
+
+    if isinstance(raw, (bytes, bytearray)):
+        try:
+            text = bytes(raw).decode("utf-8")
+        except UnicodeDecodeError as exc:
+            raise ValueError(f"trace metadata '{key}' in {path.name} is not valid UTF-8: {exc}") from exc
+    elif isinstance(raw, str):
+        text = raw
+    else:
+        raise ValueError(f"trace metadata '{key}' in {path.name} has unsupported type {type(raw).__name__}")
+
+    try:
+        parsed = json.loads(text)
+    except json.JSONDecodeError as exc:
+        raise ValueError(f"trace metadata '{key}' in {path.name} is malformed JSON: {exc}") from exc
+
+    if not isinstance(parsed, dict):
+        raise ValueError(
+            f"trace metadata '{key}' in {path.name} must decode to a JSON object, got {type(parsed).__name__}"
+        )
+    return parsed
+
+
 def _load_trace_meta(npz_data: np.lib.npyio.NpzFile, path: Path) -> Mapping[str, Any] | None:
     for key in ("meta_json", "meta.json"):
         if key in npz_data.files:
-            raw = npz_data[key].item()
-            if isinstance(raw, (bytes, bytearray)):
-                raw = raw.decode("utf-8")
-            return json.loads(str(raw))
+            return _decode_trace_meta_entry(npz_data[key], key, path)
     candidates = [
         path.with_suffix(".meta.json"),
         path.with_name(f"{path.stem}_meta.json"),
@@ -277,7 +315,15 @@ def _load_trace_meta(npz_data: np.lib.npyio.NpzFile, path: Path) -> Mapping[str,
     ]
     for c in candidates:
         if c.is_file():
-            return json.loads(c.read_text(encoding="utf-8"))
+            try:
+                parsed = json.loads(c.read_text(encoding="utf-8"))
+            except (UnicodeDecodeError, json.JSONDecodeError) as exc:
+                raise ValueError(f"trace metadata sidecar '{c.name}' is malformed: {exc}") from exc
+            if not isinstance(parsed, dict):
+                raise ValueError(
+                    f"trace metadata sidecar '{c.name}' must be a JSON object, got {type(parsed).__name__}"
+                )
+            return parsed
     return None
 
 
@@ -304,7 +350,11 @@ def validate_file(path: str | Path, kind: str | None = None) -> list[str]:
             if resolved == "sim_state":
                 return validate_sim_state(arrays)
             if resolved == "trace":
-                return validate_trace_npz(arrays, _load_trace_meta(data, p))
+                try:
+                    meta = _load_trace_meta(data, p)
+                except ValueError as exc:
+                    return [str(exc)]
+                return validate_trace_npz(arrays, meta)
             if resolved == "arrival_fields":
                 return validate_arrival_fields_npz(arrays)
             return [f"unsupported npz kind: {resolved}"]

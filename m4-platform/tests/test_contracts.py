@@ -131,6 +131,76 @@ def test_trace_npz_run_hash_validation(tmp_path: Path) -> None:
     ))
 
 
+def test_trace_meta_parsing_representations_and_malformed(tmp_path: Path) -> None:
+    import zipfile
+
+    from witness_platform.contracts.validators import _decode_trace_meta_entry
+
+    t_steps, rows, cols, n_units = 2, 4, 5, 1
+    state_t = np.zeros((t_steps, rows, cols), dtype=np.int8)
+    arrival_min = np.full((rows, cols), np.inf, dtype=np.float32)
+    units = np.zeros((t_steps, n_units, 5), dtype=np.float32)
+    meta = {"seed": 7, "config_hash": "c" * 64, "run_hash": compute_run_hash(state_t, arrival_min)}
+    meta_str = json.dumps(meta)
+    meta_bytes = meta_str.encode("utf-8")
+
+    # Direct decoder coverage for every supported representation
+    assert _decode_trace_meta_entry(meta_bytes, "meta.json", tmp_path / "t.npz") == meta
+    assert _decode_trace_meta_entry(bytearray(meta_bytes), "meta.json", tmp_path / "t.npz") == meta
+    assert _decode_trace_meta_entry(meta_str, "meta.json", tmp_path / "t.npz") == meta
+    assert _decode_trace_meta_entry(np.str_(meta_str), "meta_json", tmp_path / "t.npz") == meta
+    assert _decode_trace_meta_entry(np.bytes_(meta_bytes), "meta_json", tmp_path / "t.npz") == meta
+    assert _decode_trace_meta_entry(np.array(meta_str), "meta_json", tmp_path / "t.npz") == meta
+    assert _decode_trace_meta_entry(np.array([meta_str]), "meta_json", tmp_path / "t.npz") == meta
+    assert _decode_trace_meta_entry(
+        np.frombuffer(meta_bytes, dtype=np.uint8), "meta_json", tmp_path / "t.npz"
+    ) == meta
+
+    # Malformed metadata raises clear ValueError
+    with pytest.raises(ValueError, match="not valid UTF-8"):
+        _decode_trace_meta_entry(b"\xff\xfe", "meta.json", tmp_path / "bad.npz")
+    with pytest.raises(ValueError, match="malformed JSON"):
+        _decode_trace_meta_entry(b"{bad json", "meta.json", tmp_path / "bad.npz")
+    with pytest.raises(ValueError, match="JSON object"):
+        _decode_trace_meta_entry(b"[1, 2, 3]", "meta.json", tmp_path / "bad.npz")
+    with pytest.raises(ValueError, match="unsupported array shape"):
+        _decode_trace_meta_entry(np.array([meta_str, meta_str]), "meta_json", tmp_path / "bad.npz")
+
+    # M2-style raw UTF-8 meta.json inside NPZ archive validates cleanly
+    raw_trace = tmp_path / "Trace_raw_bytes.npz"
+    base_trace = tmp_path / "Trace_base.npz"
+    np.savez(base_trace, state_t=state_t, arrival_min=arrival_min, units=units)
+    with zipfile.ZipFile(base_trace, "r") as zin, zipfile.ZipFile(raw_trace, "w") as zout:
+        for info in zin.infolist():
+            zout.writestr(info, zin.read(info.filename))
+        zout.writestr("meta.json", meta_bytes)
+    assert validate_file(raw_trace) == []
+
+    # 1-element NumPy string array & uint8 byte array also validate via validate_file
+    arr1_trace = tmp_path / "Trace_arr1.npz"
+    np.savez(arr1_trace, state_t=state_t, arrival_min=arrival_min, units=units, meta_json=np.array([meta_str]))
+    assert validate_file(arr1_trace) == []
+
+    u8_trace = tmp_path / "Trace_u8.npz"
+    np.savez(
+        u8_trace,
+        state_t=state_t,
+        arrival_min=arrival_min,
+        units=units,
+        meta_json=np.frombuffer(meta_bytes, dtype=np.uint8),
+    )
+    assert validate_file(u8_trace) == []
+
+    # Malformed raw bytes meta.json returns error list instead of crashing
+    bad_trace = tmp_path / "Trace_bad_meta.npz"
+    with zipfile.ZipFile(base_trace, "r") as zin, zipfile.ZipFile(bad_trace, "w") as zout:
+        for info in zin.infolist():
+            zout.writestr(info, zin.read(info.filename))
+        zout.writestr("meta.json", b"{not valid json")
+    errs = validate_file(bad_trace)
+    assert any("malformed JSON" in e for e in errs)
+
+
 def test_json_contracts_and_observation_mask(tmp_path: Path) -> None:
     obs_ok = {
         "sensor": "mock_sat",

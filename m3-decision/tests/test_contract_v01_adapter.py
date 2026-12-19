@@ -78,6 +78,21 @@ class TestContractV01Conformance(unittest.TestCase):
             splitmix64_noise_stub(42, 1, 2, 3),
             splitmix64_noise_stub(42, 1, 2, 3),
         )
+        self.assertEqual(splitmix64_noise_stub(42, 1, 2, 3), 7251016025068861108)
+
+    def test_rng_matches_m2_golden_vectors(self) -> None:
+        vectors_path = Path(__file__).resolve().parents[2] / "m2-physics" / "spec" / "rng_vectors.json"
+        if not vectors_path.is_file():
+            self.skipTest("m2-physics/spec/rng_vectors.json not present in standalone checkout")
+        vectors = json.loads(vectors_path.read_text(encoding="utf-8"))
+        self.assertGreaterEqual(len(vectors), 1000)
+        for row in vectors:
+            got = splitmix64_noise_stub(row["seed"], row["cell_id"], row["step"], row["stream_id"])
+            self.assertEqual(
+                got,
+                int(row["uint64"]),
+                f"mismatch for ({row['seed']}, {row['cell_id']}, {row['step']}, {row['stream_id']})",
+            )
 
     def test_trace_arrival_actions_metrics_export_exact_contract(self) -> None:
         ep = run_episode(self.cfg, seed=self.cfg["seed"], policy=WitnessPolicy(name="W_c01", ensemble_size=4))
@@ -88,11 +103,11 @@ class TestContractV01Conformance(unittest.TestCase):
             t_path = Path(tmp) / "Trace.npz"
             t_arrays, t_meta = export_contract_trace(ep, t_path)
             validate_contract_trace(t_arrays, t_meta)
-            loaded = np.load(t_path, allow_pickle=False)
-            self.assertEqual(
-                compute_run_hash(loaded["state_t"], loaded["arrival_min"]),
-                json.loads(str(loaded["meta.json"].item()))["run_hash"],
-            )
+            with np.load(t_path, allow_pickle=False) as loaded:
+                self.assertEqual(
+                    compute_run_hash(loaded["state_t"], loaded["arrival_min"]),
+                    json.loads(str(loaded["meta.json"].item()))["run_hash"],
+                )
 
             af = StubArrivalFields(ensemble_size=6).generate(self.cfg, seed=self.cfg["seed"])
             af_path = Path(tmp) / "ArrivalFields.npz"

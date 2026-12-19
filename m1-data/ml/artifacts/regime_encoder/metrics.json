@@ -1,11 +1,49 @@
 {
   "params": 19832,
-  "wall_time_s": 2.355,
-  "ari_ml": 1.0,
-  "ari_kmeans_baseline": 0.7367,
-  "linear_probe_acc_ml": 1.0,
-  "linear_probe_acc_kmeans_baseline": 0.425,
-  "stub_policy_gain": 0.18,
-  "verdict": "KEPT",
+  "wall_time_s": 1.554,
+  "ari_seed_to_seed_ml": 0.227,
+  "ari_seed_to_seed_kmeans": 0.7367,
+  "ari_clean_vs_aug_ml": 0.9338,
+  "ari_clean_vs_aug_kmeans": 0.4704,
+  "ari_vs_true_ml": 0.2723,
+  "ari_vs_true_kmeans": 0.6104,
+  "linear_probe_acc_ml": 0.975,
+  "linear_probe_acc_kmeans_ohe": 0.65,
+  "linear_probe_acc_raw_logreg": 0.975,
+  "shifted_acc_ml": 0.65,
+  "shifted_acc_raw_logreg": 0.825,
+  "policy_loss_fixed": 0.475,
+  "policy_loss_ml": 0.01,
+  "policy_loss_raw_logreg": 0.02,
+  "measured_policy_gain_vs_fixed": 0.465,
+  "probe_ece": 0.35068,
+  "probe_brier": 0.13387,
+  "confusion_matrix": [
+    [
+      9,
+      1,
+      0,
+      0
+    ],
+    [
+      0,
+      10,
+      0,
+      0
+    ],
+    [
+      0,
+      0,
+      10,
+      0
+    ],
+    [
+      0,
+      0,
+      0,
+      10
+    ]
+  ],
+  "verdict": "PARTIAL",
   "tag": "simulated-trained"
 }

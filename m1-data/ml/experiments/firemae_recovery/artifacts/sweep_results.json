@@ -1,0 +1,244 @@
+{
+  "selection_split": "val_only",
+  "best_config": {
+    "name": "norm_mr60_p3x8_med_obs0_e40",
+    "patch_t": 3,
+    "patch_h": 8,
+    "patch_w": 8,
+    "embed_dim": 96,
+    "depth": 3,
+    "dec_dim": 64,
+    "dec_depth": 2,
+    "mr": 0.6,
+    "loss": "normalized",
+    "obs_w": 0.0,
+    "epochs": 40,
+    "lr": 0.0015
+  },
+  "candidates": [
+    {
+      "config": {
+        "name": "raw_mr60_p3x8_e24",
+        "patch_t": 3,
+        "patch_h": 8,
+        "patch_w": 8,
+        "embed_dim": 64,
+        "depth": 2,
+        "dec_dim": 48,
+        "dec_depth": 1,
+        "mr": 0.6,
+        "loss": "raw",
+        "obs_w": 1.0,
+        "epochs": 24,
+        "lr": 0.002
+      },
+      "params": 269888,
+      "val_phys_mse": 0.04026,
+      "val_cont_mse": 0.06143,
+      "val_train_mean_phys_mse": 0.22892,
+      "val_train_mean_cont_mse": 0.22298,
+      "val_per_channel_mse": {
+        "elev_norm": 0.14068,
+        "fuel_load": 0.06632,
+        "m_dead": 0.01328,
+        "wind_speed_norm": 0.00812,
+        "wind_sin": 0.00613,
+        "wind_cos": 0.00701,
+        "fire_active": 0.0191,
+        "obs_mask": 0.18847
+      }
+    },
+    {
+      "config": {
+        "name": "norm_mr60_p3x8_e32",
+        "patch_t": 3,
+        "patch_h": 8,
+        "patch_w": 8,
+        "embed_dim": 64,
+        "depth": 2,
+        "dec_dim": 64,
+        "dec_depth": 2,
+        "mr": 0.6,
+        "loss": "normalized",
+        "obs_w": 1.0,
+        "epochs": 32,
+        "lr": 0.002
+      },
+      "params": 345408,
+      "val_phys_mse": 0.02532,
+      "val_cont_mse": 0.04862,
+      "val_train_mean_phys_mse": 0.22858,
+      "val_train_mean_cont_mse": 0.22274,
+      "val_per_channel_mse": {
+        "elev_norm": 0.06066,
+        "fuel_load": 0.06684,
+        "m_dead": 0.0071,
+        "wind_speed_norm": 0.00304,
+        "wind_sin": 0.00654,
+        "wind_cos": 0.00773,
+        "fire_active": 0.01948,
+        "obs_mask": 0.18845
+      }
+    },
+    {
+      "config": {
+        "name": "norm_mr40_p3x8_e32",
+        "patch_t": 3,
+        "patch_h": 8,
+        "patch_w": 8,
+        "embed_dim": 64,
+        "depth": 2,
+        "dec_dim": 64,
+        "dec_depth": 2,
+        "mr": 0.4,
+        "loss": "normalized",
+        "obs_w": 0.0,
+        "epochs": 32,
+        "lr": 0.002
+      },
+      "params": 345408,
+      "val_phys_mse": 0.0258,
+      "val_cont_mse": 0.05862,
+      "val_train_mean_phys_mse": 0.22892,
+      "val_train_mean_cont_mse": 0.22318,
+      "val_per_channel_mse": {
+        "elev_norm": 0.05877,
+        "fuel_load": 0.06491,
+        "m_dead": 0.00732,
+        "wind_speed_norm": 0.00337,
+        "wind_sin": 0.01007,
+        "wind_cos": 0.01037,
+        "fire_active": 0.01978,
+        "obs_mask": 0.25554
+      }
+    },
+    {
+      "config": {
+        "name": "norm_mr60_p3x8_obs0_e32",
+        "patch_t": 3,
+        "patch_h": 8,
+        "patch_w": 8,
+        "embed_dim": 64,
+        "depth": 2,
+        "dec_dim": 64,
+        "dec_depth": 2,
+        "mr": 0.6,
+        "loss": "normalized",
+        "obs_w": 0.0,
+        "epochs": 32,
+        "lr": 0.002
+      },
+      "params": 345408,
+      "val_phys_mse": 0.02506,
+      "val_cont_mse": 0.05792,
+      "val_train_mean_phys_mse": 0.23001,
+      "val_train_mean_cont_mse": 0.22406,
+      "val_per_channel_mse": {
+        "elev_norm": 0.06127,
+        "fuel_load": 0.06434,
+        "m_dead": 0.00704,
+        "wind_speed_norm": 0.00294,
+        "wind_sin": 0.00688,
+        "wind_cos": 0.00788,
+        "fire_active": 0.02033,
+        "obs_mask": 0.25507
+      }
+    },
+    {
+      "config": {
+        "name": "norm_mr75_p3x8_obs0_e32",
+        "patch_t": 3,
+        "patch_h": 8,
+        "patch_w": 8,
+        "embed_dim": 64,
+        "depth": 2,
+        "dec_dim": 64,
+        "dec_depth": 2,
+        "mr": 0.75,
+        "loss": "normalized",
+        "obs_w": 0.0,
+        "epochs": 32,
+        "lr": 0.002
+      },
+      "params": 345408,
+      "val_phys_mse": 0.02639,
+      "val_cont_mse": 0.0594,
+      "val_train_mean_phys_mse": 0.22973,
+      "val_train_mean_cont_mse": 0.22392,
+      "val_per_channel_mse": {
+        "elev_norm": 0.0633,
+        "fuel_load": 0.06874,
+        "m_dead": 0.00703,
+        "wind_speed_norm": 0.00288,
+        "wind_sin": 0.00724,
+        "wind_cos": 0.00913,
+        "fire_active": 0.0188,
+        "obs_mask": 0.2575
+      }
+    },
+    {
+      "config": {
+        "name": "norm_mr60_p3x8_med_obs0_e40",
+        "patch_t": 3,
+        "patch_h": 8,
+        "patch_w": 8,
+        "embed_dim": 96,
+        "depth": 3,
+        "dec_dim": 64,
+        "dec_depth": 2,
+        "mr": 0.6,
+        "loss": "normalized",
+        "obs_w": 0.0,
+        "epochs": 40,
+        "lr": 0.0015
+      },
+      "params": 559392,
+      "val_phys_mse": 0.02372,
+      "val_cont_mse": 0.05836,
+      "val_train_mean_phys_mse": 0.22917,
+      "val_train_mean_cont_mse": 0.22335,
+      "val_per_channel_mse": {
+        "elev_norm": 0.05336,
+        "fuel_load": 0.0627,
+        "m_dead": 0.00716,
+        "wind_speed_norm": 0.00295,
+        "wind_sin": 0.00715,
+        "wind_cos": 0.00897,
+        "fire_active": 0.01872,
+        "obs_mask": 0.26622
+      }
+    },
+    {
+      "config": {
+        "name": "norm_mr60_p2x8_obs0_e32",
+        "patch_t": 2,
+        "patch_h": 8,
+        "patch_w": 8,
+        "embed_dim": 64,
+        "depth": 2,
+        "dec_dim": 64,
+        "dec_depth": 2,
+        "mr": 0.6,
+        "loss": "normalized",
+        "obs_w": 0.0,
+        "epochs": 32,
+        "lr": 0.002
+      },
+      "params": 279360,
+      "val_phys_mse": 0.02452,
+      "val_cont_mse": 0.05738,
+      "val_train_mean_phys_mse": 0.22955,
+      "val_train_mean_cont_mse": 0.22378,
+      "val_per_channel_mse": {
+        "elev_norm": 0.0566,
+        "fuel_load": 0.06404,
+        "m_dead": 0.0072,
+        "wind_speed_norm": 0.00303,
+        "wind_sin": 0.00726,
+        "wind_cos": 0.009,
+        "fire_active": 0.02014,
+        "obs_mask": 0.25453
+      }
+    }
+  ]
+}
