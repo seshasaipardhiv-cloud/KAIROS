@@ -1,0 +1,37 @@
+eval_seeds_disjoint:
+- 9001
+- 9002
+- 9003
+- 9004
+held_out_eval_mean_loss: 1108.25
+optimizer: scipy_differential_evolution
+params:
+  asset_priority_weight: 0.9634985238749474
+  byram_buffer_fraction: 0.07263399655970271
+  cvar_weight: 2.4217537491769545
+  dual_price_weight: 1.684538489797758
+  head_attack_bias: 1.5936735377693754
+  observe_regret_threshold: 0.1046686628414614
+  replan_cooldown_steps: 2.0
+  safety_margin_fraction: 0.13541312674324402
+provenance:
+  config_hash: 80c3cebba720b5e0c04411a21fda0028c05689b96bea0b58f0ffbfddd5686c7f
+  contract_version: provisional-0.1
+  data_tag: simulated
+  deterministic: true
+  generator: m3-decision/witness_m3/tuning.py
+  notes:
+  - '[ASSUMPTION] Frozen policy tuned against StubEngine only; re-tune on M2 engine
+    at integration.'
+  seed: 777
+  source: witness_m3.tuning:scipy_differential_evolution
+toggles:
+  use_cvar: true
+  use_dual_prices: true
+  use_observe: true
+tuning_best_mean_loss: 1106.5
+tuning_seeds:
+- 1001
+- 1002
+- 1003
+- 1004
