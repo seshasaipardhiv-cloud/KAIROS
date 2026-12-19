@@ -37,6 +37,19 @@ is authoritative for cell load; table values supply the remaining properties.
 Unknown fuel IDs, non-finite properties, negative loads, and invalid moisture
 are errors, not silent defaults.
 
+The initial test table is deliberately synthetic:
+
+| `fuel_id` | Bed depth (m) | Surface/volume (m^-1) | Particle density (kg/m^3) | Low heat (kJ/kg) | Total mineral | Effective mineral | Moisture extinction | Burn duration (min) |
+| ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| 1 | 0.20 | 5,000 | 512 | 18,600 | 0.055 | 0.010 | 0.30 | 20 |
+| 2 | 0.50 | 3,000 | 512 | 18,600 | 0.055 | 0.010 | 0.25 | 45 |
+| 3 | 1.00 | 1,500 | 512 | 18,600 | 0.055 | 0.010 | 0.20 | 90 |
+
+These illustrative values exist only to exercise the algorithms and fixtures.
+They are not representative estimates for grass, shrub, timber, or any named
+fuel model. Scenario `burn_duration_min`, when supplied, overrides the table;
+otherwise use the table value for the cell's `fuel_id`.
+
 ## Rothermel-inspired head rate
 
 The reference implementation follows the single-fuel-bed structure of
@@ -93,7 +106,13 @@ Here `sigma` is surface-area-to-volume ratio, `M_f` is dead-fuel moisture,
 mineral content, and `U` is mid-flame wind speed. Formula constants and source
 units must be verified against the cited report before implementation; unit
 conversion tests are part of S2/S4. Rates are converted to metres per minute
-at the output boundary.
+at the output boundary. For synthetic table inputs, convert bed depth by
+`ft = m * 3.280839895`; particle density by
+`lb/ft^3 = kg/m^3 * 0.0624279606`; surface/volume by
+`ft^-1 = m^-1 * 0.3048`; heat content by
+`Btu/lb = kJ/kg * 0.429922614`; and wind by
+`ft/min = m/s * 196.8503937008`. **[VERIFY]** These conversions must be
+covered by unit tests before audit thresholds are fixed.
 
 ## Direction and 16-neighbour propagation
 
