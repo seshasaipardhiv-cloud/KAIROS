@@ -1,0 +1,1268 @@
+{
+  "scenario_ablation.yaml": {
+    "B0_none": {
+      "grid": {
+        "cell_size_m": 30.0,
+        "cols": 22,
+        "dt_s": 60.0,
+        "horizon_steps": 24,
+        "rows": 22
+      },
+      "metrics": {
+        "asset_value_lost": 380.0,
+        "asset_value_saved": 0.0,
+        "asset_value_total": 380.0,
+        "assets_burned": 3,
+        "assets_exposed": 3,
+        "burned_area_m2": 278100.0,
+        "burned_cells": 309,
+        "burned_fraction": 0.6384297520661157,
+        "cells_suppressed": 0,
+        "containment_time_s": null,
+        "line_cells_built": 0,
+        "observe_actions": 0,
+        "peak_intensity_kw_m": 396.57598876953125,
+        "replan_count": 0,
+        "runtime_ms": 22.355,
+        "total_travel_cells": 0,
+        "units_lost": 3,
+        "withdraw_actions": 0
+      },
+      "policy_name": "B0_none",
+      "provenance": {
+        "config_hash": "999812413933621be2db78285051a1f404d8a2f3e6ddfd588e01c992a53b2f2d",
+        "contract_version": "provisional-0.1",
+        "data_tag": "simulated",
+        "deterministic": true,
+        "generator": "m3-decision/witness_m3/metrics.py",
+        "notes": [
+          "[ASSUMPTION] Simulated metrics on StubEngine; measured runtime_ms is environment-dependent."
+        ],
+        "seed": 404,
+        "source": "witness_m3.policy:B0_none"
+      }
+    },
+    "B1_nearest": {
+      "grid": {
+        "cell_size_m": 30.0,
+        "cols": 22,
+        "dt_s": 60.0,
+        "horizon_steps": 24,
+        "rows": 22
+      },
+      "metrics": {
+        "asset_value_lost": 380.0,
+        "asset_value_saved": 0.0,
+        "asset_value_total": 380.0,
+        "assets_burned": 3,
+        "assets_exposed": 3,
+        "burned_area_m2": 276300.0,
+        "burned_cells": 307,
+        "burned_fraction": 0.6342975206611571,
+        "cells_suppressed": 2,
+        "containment_time_s": null,
+        "line_cells_built": 0,
+        "observe_actions": 0,
+        "peak_intensity_kw_m": 396.57598876953125,
+        "replan_count": 0,
+        "runtime_ms": 25.258,
+        "total_travel_cells": 14,
+        "units_lost": 3,
+        "withdraw_actions": 0
+      },
+      "policy_name": "B1_nearest",
+      "provenance": {
+        "config_hash": "999812413933621be2db78285051a1f404d8a2f3e6ddfd588e01c992a53b2f2d",
+        "contract_version": "provisional-0.1",
+        "data_tag": "simulated",
+        "deterministic": true,
+        "generator": "m3-decision/witness_m3/metrics.py",
+        "notes": [
+          "[ASSUMPTION] Simulated metrics on StubEngine; measured runtime_ms is environment-dependent."
+        ],
+        "seed": 404,
+        "source": "witness_m3.policy:B1_nearest"
+      }
+    },
+    "B2_random_perimeter": {
+      "grid": {
+        "cell_size_m": 30.0,
+        "cols": 22,
+        "dt_s": 60.0,
+        "horizon_steps": 24,
+        "rows": 22
+      },
+      "metrics": {
+        "asset_value_lost": 380.0,
+        "asset_value_saved": 0.0,
+        "asset_value_total": 380.0,
+        "assets_burned": 3,
+        "assets_exposed": 3,
+        "burned_area_m2": 271800.0,
+        "burned_cells": 302,
+        "burned_fraction": 0.6239669421487604,
+        "cells_suppressed": 0,
+        "containment_time_s": null,
+        "line_cells_built": 2,
+        "observe_actions": 0,
+        "peak_intensity_kw_m": 396.57598876953125,
+        "replan_count": 0,
+        "runtime_ms": 28.955,
+        "total_travel_cells": 35,
+        "units_lost": 3,
+        "withdraw_actions": 0
+      },
+      "policy_name": "B2_random_perimeter",
+      "provenance": {
+        "config_hash": "999812413933621be2db78285051a1f404d8a2f3e6ddfd588e01c992a53b2f2d",
+        "contract_version": "provisional-0.1",
+        "data_tag": "simulated",
+        "deterministic": true,
+        "generator": "m3-decision/witness_m3/metrics.py",
+        "notes": [
+          "[ASSUMPTION] Simulated metrics on StubEngine; measured runtime_ms is environment-dependent."
+        ],
+        "seed": 404,
+        "source": "witness_m3.policy:B2_random_perimeter"
+      }
+    },
+    "B2_static_perimeter": {
+      "grid": {
+        "cell_size_m": 30.0,
+        "cols": 22,
+        "dt_s": 60.0,
+        "horizon_steps": 24,
+        "rows": 22
+      },
+      "metrics": {
+        "asset_value_lost": 380.0,
+        "asset_value_saved": 0.0,
+        "asset_value_total": 380.0,
+        "assets_burned": 3,
+        "assets_exposed": 3,
+        "burned_area_m2": 264600.0,
+        "burned_cells": 294,
+        "burned_fraction": 0.6074380165289256,
+        "cells_suppressed": 0,
+        "containment_time_s": null,
+        "line_cells_built": 6,
+        "observe_actions": 0,
+        "peak_intensity_kw_m": 396.57598876953125,
+        "replan_count": 0,
+        "runtime_ms": 23.885,
+        "total_travel_cells": 19,
+        "units_lost": 3,
+        "withdraw_actions": 0
+      },
+      "policy_name": "B2_static_perimeter",
+      "provenance": {
+        "config_hash": "999812413933621be2db78285051a1f404d8a2f3e6ddfd588e01c992a53b2f2d",
+        "contract_version": "provisional-0.1",
+        "data_tag": "simulated",
+        "deterministic": true,
+        "generator": "m3-decision/witness_m3/metrics.py",
+        "notes": [
+          "[ASSUMPTION] Simulated metrics on StubEngine; measured runtime_ms is environment-dependent."
+        ],
+        "seed": 404,
+        "source": "witness_m3.policy:B2_static_perimeter"
+      }
+    },
+    "B3_heuristic": {
+      "grid": {
+        "cell_size_m": 30.0,
+        "cols": 22,
+        "dt_s": 60.0,
+        "horizon_steps": 24,
+        "rows": 22
+      },
+      "metrics": {
+        "asset_value_lost": 380.0,
+        "asset_value_saved": 0.0,
+        "asset_value_total": 380.0,
+        "assets_burned": 3,
+        "assets_exposed": 3,
+        "burned_area_m2": 273600.0,
+        "burned_cells": 304,
+        "burned_fraction": 0.628099173553719,
+        "cells_suppressed": 0,
+        "containment_time_s": null,
+        "line_cells_built": 3,
+        "observe_actions": 0,
+        "peak_intensity_kw_m": 396.57598876953125,
+        "replan_count": 0,
+        "runtime_ms": 37.817,
+        "total_travel_cells": 60,
+        "units_lost": 3,
+        "withdraw_actions": 0
+      },
+      "policy_name": "B3_heuristic",
+      "provenance": {
+        "config_hash": "999812413933621be2db78285051a1f404d8a2f3e6ddfd588e01c992a53b2f2d",
+        "contract_version": "provisional-0.1",
+        "data_tag": "simulated",
+        "deterministic": true,
+        "generator": "m3-decision/witness_m3/metrics.py",
+        "notes": [
+          "[ASSUMPTION] Simulated metrics on StubEngine; measured runtime_ms is environment-dependent."
+        ],
+        "seed": 404,
+        "source": "witness_m3.policy:B3_heuristic"
+      }
+    },
+    "WITNESS_full": {
+      "grid": {
+        "cell_size_m": 30.0,
+        "cols": 22,
+        "dt_s": 60.0,
+        "horizon_steps": 24,
+        "rows": 22
+      },
+      "metrics": {
+        "asset_value_lost": 380.0,
+        "asset_value_saved": 0.0,
+        "asset_value_total": 380.0,
+        "assets_burned": 3,
+        "assets_exposed": 3,
+        "burned_area_m2": 275400.0,
+        "burned_cells": 306,
+        "burned_fraction": 0.6322314049586777,
+        "cells_suppressed": 0,
+        "containment_time_s": null,
+        "line_cells_built": 2,
+        "observe_actions": 0,
+        "peak_intensity_kw_m": 396.57598876953125,
+        "replan_count": 3,
+        "runtime_ms": 771.183,
+        "total_travel_cells": 16,
+        "units_lost": 3,
+        "withdraw_actions": 0
+      },
+      "policy_name": "WITNESS_full",
+      "provenance": {
+        "config_hash": "999812413933621be2db78285051a1f404d8a2f3e6ddfd588e01c992a53b2f2d",
+        "contract_version": "provisional-0.1",
+        "data_tag": "simulated",
+        "deterministic": true,
+        "generator": "m3-decision/witness_m3/metrics.py",
+        "notes": [
+          "[ASSUMPTION] Simulated metrics on StubEngine; measured runtime_ms is environment-dependent."
+        ],
+        "seed": 404,
+        "source": "witness_m3.policy:WITNESS_full"
+      }
+    },
+    "WITNESS_no_cvar": {
+      "grid": {
+        "cell_size_m": 30.0,
+        "cols": 22,
+        "dt_s": 60.0,
+        "horizon_steps": 24,
+        "rows": 22
+      },
+      "metrics": {
+        "asset_value_lost": 380.0,
+        "asset_value_saved": 0.0,
+        "asset_value_total": 380.0,
+        "assets_burned": 3,
+        "assets_exposed": 3,
+        "burned_area_m2": 275400.0,
+        "burned_cells": 306,
+        "burned_fraction": 0.6322314049586777,
+        "cells_suppressed": 0,
+        "containment_time_s": null,
+        "line_cells_built": 2,
+        "observe_actions": 0,
+        "peak_intensity_kw_m": 396.57598876953125,
+        "replan_count": 3,
+        "runtime_ms": 752.604,
+        "total_travel_cells": 16,
+        "units_lost": 3,
+        "withdraw_actions": 0
+      },
+      "policy_name": "WITNESS_no_cvar",
+      "provenance": {
+        "config_hash": "999812413933621be2db78285051a1f404d8a2f3e6ddfd588e01c992a53b2f2d",
+        "contract_version": "provisional-0.1",
+        "data_tag": "simulated",
+        "deterministic": true,
+        "generator": "m3-decision/witness_m3/metrics.py",
+        "notes": [
+          "[ASSUMPTION] Simulated metrics on StubEngine; measured runtime_ms is environment-dependent."
+        ],
+        "seed": 404,
+        "source": "witness_m3.policy:WITNESS_no_cvar"
+      }
+    },
+    "WITNESS_no_obs": {
+      "grid": {
+        "cell_size_m": 30.0,
+        "cols": 22,
+        "dt_s": 60.0,
+        "horizon_steps": 24,
+        "rows": 22
+      },
+      "metrics": {
+        "asset_value_lost": 380.0,
+        "asset_value_saved": 0.0,
+        "asset_value_total": 380.0,
+        "assets_burned": 3,
+        "assets_exposed": 3,
+        "burned_area_m2": 275400.0,
+        "burned_cells": 306,
+        "burned_fraction": 0.6322314049586777,
+        "cells_suppressed": 0,
+        "containment_time_s": null,
+        "line_cells_built": 2,
+        "observe_actions": 0,
+        "peak_intensity_kw_m": 396.57598876953125,
+        "replan_count": 3,
+        "runtime_ms": 741.966,
+        "total_travel_cells": 16,
+        "units_lost": 3,
+        "withdraw_actions": 0
+      },
+      "policy_name": "WITNESS_no_obs",
+      "provenance": {
+        "config_hash": "999812413933621be2db78285051a1f404d8a2f3e6ddfd588e01c992a53b2f2d",
+        "contract_version": "provisional-0.1",
+        "data_tag": "simulated",
+        "deterministic": true,
+        "generator": "m3-decision/witness_m3/metrics.py",
+        "notes": [
+          "[ASSUMPTION] Simulated metrics on StubEngine; measured runtime_ms is environment-dependent."
+        ],
+        "seed": 404,
+        "source": "witness_m3.policy:WITNESS_no_obs"
+      }
+    },
+    "WITNESS_no_prices": {
+      "grid": {
+        "cell_size_m": 30.0,
+        "cols": 22,
+        "dt_s": 60.0,
+        "horizon_steps": 24,
+        "rows": 22
+      },
+      "metrics": {
+        "asset_value_lost": 380.0,
+        "asset_value_saved": 0.0,
+        "asset_value_total": 380.0,
+        "assets_burned": 3,
+        "assets_exposed": 3,
+        "burned_area_m2": 274500.0,
+        "burned_cells": 305,
+        "burned_fraction": 0.6301652892561983,
+        "cells_suppressed": 0,
+        "containment_time_s": null,
+        "line_cells_built": 2,
+        "observe_actions": 0,
+        "peak_intensity_kw_m": 396.57598876953125,
+        "replan_count": 3,
+        "runtime_ms": 767.656,
+        "total_travel_cells": 16,
+        "units_lost": 3,
+        "withdraw_actions": 0
+      },
+      "policy_name": "WITNESS_no_prices",
+      "provenance": {
+        "config_hash": "999812413933621be2db78285051a1f404d8a2f3e6ddfd588e01c992a53b2f2d",
+        "contract_version": "provisional-0.1",
+        "data_tag": "simulated",
+        "deterministic": true,
+        "generator": "m3-decision/witness_m3/metrics.py",
+        "notes": [
+          "[ASSUMPTION] Simulated metrics on StubEngine; measured runtime_ms is environment-dependent."
+        ],
+        "seed": 404,
+        "source": "witness_m3.policy:WITNESS_no_prices"
+      }
+    },
+    "WITNESS_tuned": {
+      "grid": {
+        "cell_size_m": 30.0,
+        "cols": 22,
+        "dt_s": 60.0,
+        "horizon_steps": 24,
+        "rows": 22
+      },
+      "metrics": {
+        "asset_value_lost": 380.0,
+        "asset_value_saved": 0.0,
+        "asset_value_total": 380.0,
+        "assets_burned": 3,
+        "assets_exposed": 3,
+        "burned_area_m2": 273600.0,
+        "burned_cells": 304,
+        "burned_fraction": 0.628099173553719,
+        "cells_suppressed": 0,
+        "containment_time_s": null,
+        "line_cells_built": 1,
+        "observe_actions": 0,
+        "peak_intensity_kw_m": 396.57598876953125,
+        "replan_count": 4,
+        "runtime_ms": 962.909,
+        "total_travel_cells": 33,
+        "units_lost": 3,
+        "withdraw_actions": 5
+      },
+      "policy_name": "WITNESS_tuned",
+      "provenance": {
+        "config_hash": "999812413933621be2db78285051a1f404d8a2f3e6ddfd588e01c992a53b2f2d",
+        "contract_version": "provisional-0.1",
+        "data_tag": "simulated",
+        "deterministic": true,
+        "generator": "m3-decision/witness_m3/metrics.py",
+        "notes": [
+          "[ASSUMPTION] Simulated metrics on StubEngine; measured runtime_ms is environment-dependent."
+        ],
+        "seed": 404,
+        "source": "witness_m3.policy:WITNESS_tuned"
+      }
+    }
+  },
+  "scenario_containable.yaml": {
+    "B0_none": {
+      "grid": {
+        "cell_size_m": 30.0,
+        "cols": 16,
+        "dt_s": 60.0,
+        "horizon_steps": 24,
+        "rows": 16
+      },
+      "metrics": {
+        "asset_value_lost": 120.0,
+        "asset_value_saved": 60.0,
+        "asset_value_total": 180.0,
+        "assets_burned": 1,
+        "assets_exposed": 2,
+        "burned_area_m2": 90900.0,
+        "burned_cells": 101,
+        "burned_fraction": 0.39453125,
+        "cells_suppressed": 0,
+        "containment_time_s": null,
+        "line_cells_built": 0,
+        "observe_actions": 0,
+        "peak_intensity_kw_m": 204.1199951171875,
+        "replan_count": 0,
+        "runtime_ms": 11.189,
+        "total_travel_cells": 0,
+        "units_lost": 3,
+        "withdraw_actions": 0
+      },
+      "policy_name": "B0_none",
+      "provenance": {
+        "config_hash": "2d7560a6d28fdc3a21f78b0d8dd2d137d605c45465f727728097162d4d00bd3d",
+        "contract_version": "provisional-0.1",
+        "data_tag": "simulated",
+        "deterministic": true,
+        "generator": "m3-decision/witness_m3/metrics.py",
+        "notes": [
+          "[ASSUMPTION] Simulated metrics on StubEngine; measured runtime_ms is environment-dependent."
+        ],
+        "seed": 303,
+        "source": "witness_m3.policy:B0_none"
+      }
+    },
+    "B1_nearest": {
+      "grid": {
+        "cell_size_m": 30.0,
+        "cols": 16,
+        "dt_s": 60.0,
+        "horizon_steps": 24,
+        "rows": 16
+      },
+      "metrics": {
+        "asset_value_lost": 0.0,
+        "asset_value_saved": 180.0,
+        "asset_value_total": 180.0,
+        "assets_burned": 0,
+        "assets_exposed": 2,
+        "burned_area_m2": 900.0,
+        "burned_cells": 1,
+        "burned_fraction": 0.00390625,
+        "cells_suppressed": 1,
+        "containment_time_s": 180.0,
+        "line_cells_built": 0,
+        "observe_actions": 0,
+        "peak_intensity_kw_m": 144.0,
+        "replan_count": 0,
+        "runtime_ms": 6.603,
+        "total_travel_cells": 9,
+        "units_lost": 0,
+        "withdraw_actions": 0
+      },
+      "policy_name": "B1_nearest",
+      "provenance": {
+        "config_hash": "2d7560a6d28fdc3a21f78b0d8dd2d137d605c45465f727728097162d4d00bd3d",
+        "contract_version": "provisional-0.1",
+        "data_tag": "simulated",
+        "deterministic": true,
+        "generator": "m3-decision/witness_m3/metrics.py",
+        "notes": [
+          "[ASSUMPTION] Simulated metrics on StubEngine; measured runtime_ms is environment-dependent."
+        ],
+        "seed": 303,
+        "source": "witness_m3.policy:B1_nearest"
+      }
+    },
+    "B2_random_perimeter": {
+      "grid": {
+        "cell_size_m": 30.0,
+        "cols": 16,
+        "dt_s": 60.0,
+        "horizon_steps": 24,
+        "rows": 16
+      },
+      "metrics": {
+        "asset_value_lost": 120.0,
+        "asset_value_saved": 60.0,
+        "asset_value_total": 180.0,
+        "assets_burned": 1,
+        "assets_exposed": 2,
+        "burned_area_m2": 87300.0,
+        "burned_cells": 97,
+        "burned_fraction": 0.37890625,
+        "cells_suppressed": 0,
+        "containment_time_s": null,
+        "line_cells_built": 7,
+        "observe_actions": 0,
+        "peak_intensity_kw_m": 204.1199951171875,
+        "replan_count": 0,
+        "runtime_ms": 18.332,
+        "total_travel_cells": 55,
+        "units_lost": 1,
+        "withdraw_actions": 0
+      },
+      "policy_name": "B2_random_perimeter",
+      "provenance": {
+        "config_hash": "2d7560a6d28fdc3a21f78b0d8dd2d137d605c45465f727728097162d4d00bd3d",
+        "contract_version": "provisional-0.1",
+        "data_tag": "simulated",
+        "deterministic": true,
+        "generator": "m3-decision/witness_m3/metrics.py",
+        "notes": [
+          "[ASSUMPTION] Simulated metrics on StubEngine; measured runtime_ms is environment-dependent."
+        ],
+        "seed": 303,
+        "source": "witness_m3.policy:B2_random_perimeter"
+      }
+    },
+    "B2_static_perimeter": {
+      "grid": {
+        "cell_size_m": 30.0,
+        "cols": 16,
+        "dt_s": 60.0,
+        "horizon_steps": 24,
+        "rows": 16
+      },
+      "metrics": {
+        "asset_value_lost": 0.0,
+        "asset_value_saved": 180.0,
+        "asset_value_total": 180.0,
+        "assets_burned": 0,
+        "assets_exposed": 2,
+        "burned_area_m2": 72000.0,
+        "burned_cells": 80,
+        "burned_fraction": 0.3125,
+        "cells_suppressed": 0,
+        "containment_time_s": null,
+        "line_cells_built": 7,
+        "observe_actions": 0,
+        "peak_intensity_kw_m": 204.1199951171875,
+        "replan_count": 0,
+        "runtime_ms": 16.247,
+        "total_travel_cells": 32,
+        "units_lost": 0,
+        "withdraw_actions": 0
+      },
+      "policy_name": "B2_static_perimeter",
+      "provenance": {
+        "config_hash": "2d7560a6d28fdc3a21f78b0d8dd2d137d605c45465f727728097162d4d00bd3d",
+        "contract_version": "provisional-0.1",
+        "data_tag": "simulated",
+        "deterministic": true,
+        "generator": "m3-decision/witness_m3/metrics.py",
+        "notes": [
+          "[ASSUMPTION] Simulated metrics on StubEngine; measured runtime_ms is environment-dependent."
+        ],
+        "seed": 303,
+        "source": "witness_m3.policy:B2_static_perimeter"
+      }
+    },
+    "B3_heuristic": {
+      "grid": {
+        "cell_size_m": 30.0,
+        "cols": 16,
+        "dt_s": 60.0,
+        "horizon_steps": 24,
+        "rows": 16
+      },
+      "metrics": {
+        "asset_value_lost": 0.0,
+        "asset_value_saved": 180.0,
+        "asset_value_total": 180.0,
+        "assets_burned": 0,
+        "assets_exposed": 2,
+        "burned_area_m2": 88200.0,
+        "burned_cells": 98,
+        "burned_fraction": 0.3828125,
+        "cells_suppressed": 0,
+        "containment_time_s": null,
+        "line_cells_built": 2,
+        "observe_actions": 0,
+        "peak_intensity_kw_m": 204.1199951171875,
+        "replan_count": 0,
+        "runtime_ms": 18.577,
+        "total_travel_cells": 22,
+        "units_lost": 1,
+        "withdraw_actions": 0
+      },
+      "policy_name": "B3_heuristic",
+      "provenance": {
+        "config_hash": "2d7560a6d28fdc3a21f78b0d8dd2d137d605c45465f727728097162d4d00bd3d",
+        "contract_version": "provisional-0.1",
+        "data_tag": "simulated",
+        "deterministic": true,
+        "generator": "m3-decision/witness_m3/metrics.py",
+        "notes": [
+          "[ASSUMPTION] Simulated metrics on StubEngine; measured runtime_ms is environment-dependent."
+        ],
+        "seed": 303,
+        "source": "witness_m3.policy:B3_heuristic"
+      }
+    },
+    "WITNESS_full": {
+      "grid": {
+        "cell_size_m": 30.0,
+        "cols": 16,
+        "dt_s": 60.0,
+        "horizon_steps": 24,
+        "rows": 16
+      },
+      "metrics": {
+        "asset_value_lost": 0.0,
+        "asset_value_saved": 180.0,
+        "asset_value_total": 180.0,
+        "assets_burned": 0,
+        "assets_exposed": 2,
+        "burned_area_m2": 74700.0,
+        "burned_cells": 83,
+        "burned_fraction": 0.32421875,
+        "cells_suppressed": 3,
+        "containment_time_s": null,
+        "line_cells_built": 2,
+        "observe_actions": 0,
+        "peak_intensity_kw_m": 204.1199951171875,
+        "replan_count": 2,
+        "runtime_ms": 296.192,
+        "total_travel_cells": 46,
+        "units_lost": 2,
+        "withdraw_actions": 5
+      },
+      "policy_name": "WITNESS_full",
+      "provenance": {
+        "config_hash": "2d7560a6d28fdc3a21f78b0d8dd2d137d605c45465f727728097162d4d00bd3d",
+        "contract_version": "provisional-0.1",
+        "data_tag": "simulated",
+        "deterministic": true,
+        "generator": "m3-decision/witness_m3/metrics.py",
+        "notes": [
+          "[ASSUMPTION] Simulated metrics on StubEngine; measured runtime_ms is environment-dependent."
+        ],
+        "seed": 303,
+        "source": "witness_m3.policy:WITNESS_full"
+      }
+    },
+    "WITNESS_no_cvar": {
+      "grid": {
+        "cell_size_m": 30.0,
+        "cols": 16,
+        "dt_s": 60.0,
+        "horizon_steps": 24,
+        "rows": 16
+      },
+      "metrics": {
+        "asset_value_lost": 0.0,
+        "asset_value_saved": 180.0,
+        "asset_value_total": 180.0,
+        "assets_burned": 0,
+        "assets_exposed": 2,
+        "burned_area_m2": 74700.0,
+        "burned_cells": 83,
+        "burned_fraction": 0.32421875,
+        "cells_suppressed": 3,
+        "containment_time_s": null,
+        "line_cells_built": 2,
+        "observe_actions": 0,
+        "peak_intensity_kw_m": 204.1199951171875,
+        "replan_count": 2,
+        "runtime_ms": 291.495,
+        "total_travel_cells": 46,
+        "units_lost": 2,
+        "withdraw_actions": 5
+      },
+      "policy_name": "WITNESS_no_cvar",
+      "provenance": {
+        "config_hash": "2d7560a6d28fdc3a21f78b0d8dd2d137d605c45465f727728097162d4d00bd3d",
+        "contract_version": "provisional-0.1",
+        "data_tag": "simulated",
+        "deterministic": true,
+        "generator": "m3-decision/witness_m3/metrics.py",
+        "notes": [
+          "[ASSUMPTION] Simulated metrics on StubEngine; measured runtime_ms is environment-dependent."
+        ],
+        "seed": 303,
+        "source": "witness_m3.policy:WITNESS_no_cvar"
+      }
+    },
+    "WITNESS_no_obs": {
+      "grid": {
+        "cell_size_m": 30.0,
+        "cols": 16,
+        "dt_s": 60.0,
+        "horizon_steps": 24,
+        "rows": 16
+      },
+      "metrics": {
+        "asset_value_lost": 0.0,
+        "asset_value_saved": 180.0,
+        "asset_value_total": 180.0,
+        "assets_burned": 0,
+        "assets_exposed": 2,
+        "burned_area_m2": 74700.0,
+        "burned_cells": 83,
+        "burned_fraction": 0.32421875,
+        "cells_suppressed": 3,
+        "containment_time_s": null,
+        "line_cells_built": 2,
+        "observe_actions": 0,
+        "peak_intensity_kw_m": 204.1199951171875,
+        "replan_count": 2,
+        "runtime_ms": 296.299,
+        "total_travel_cells": 46,
+        "units_lost": 2,
+        "withdraw_actions": 5
+      },
+      "policy_name": "WITNESS_no_obs",
+      "provenance": {
+        "config_hash": "2d7560a6d28fdc3a21f78b0d8dd2d137d605c45465f727728097162d4d00bd3d",
+        "contract_version": "provisional-0.1",
+        "data_tag": "simulated",
+        "deterministic": true,
+        "generator": "m3-decision/witness_m3/metrics.py",
+        "notes": [
+          "[ASSUMPTION] Simulated metrics on StubEngine; measured runtime_ms is environment-dependent."
+        ],
+        "seed": 303,
+        "source": "witness_m3.policy:WITNESS_no_obs"
+      }
+    },
+    "WITNESS_no_prices": {
+      "grid": {
+        "cell_size_m": 30.0,
+        "cols": 16,
+        "dt_s": 60.0,
+        "horizon_steps": 24,
+        "rows": 16
+      },
+      "metrics": {
+        "asset_value_lost": 0.0,
+        "asset_value_saved": 180.0,
+        "asset_value_total": 180.0,
+        "assets_burned": 0,
+        "assets_exposed": 2,
+        "burned_area_m2": 82800.0,
+        "burned_cells": 92,
+        "burned_fraction": 0.359375,
+        "cells_suppressed": 1,
+        "containment_time_s": null,
+        "line_cells_built": 2,
+        "observe_actions": 0,
+        "peak_intensity_kw_m": 204.1199951171875,
+        "replan_count": 3,
+        "runtime_ms": 391.798,
+        "total_travel_cells": 24,
+        "units_lost": 3,
+        "withdraw_actions": 1
+      },
+      "policy_name": "WITNESS_no_prices",
+      "provenance": {
+        "config_hash": "2d7560a6d28fdc3a21f78b0d8dd2d137d605c45465f727728097162d4d00bd3d",
+        "contract_version": "provisional-0.1",
+        "data_tag": "simulated",
+        "deterministic": true,
+        "generator": "m3-decision/witness_m3/metrics.py",
+        "notes": [
+          "[ASSUMPTION] Simulated metrics on StubEngine; measured runtime_ms is environment-dependent."
+        ],
+        "seed": 303,
+        "source": "witness_m3.policy:WITNESS_no_prices"
+      }
+    },
+    "WITNESS_tuned": {
+      "grid": {
+        "cell_size_m": 30.0,
+        "cols": 16,
+        "dt_s": 60.0,
+        "horizon_steps": 24,
+        "rows": 16
+      },
+      "metrics": {
+        "asset_value_lost": 0.0,
+        "asset_value_saved": 180.0,
+        "asset_value_total": 180.0,
+        "assets_burned": 0,
+        "assets_exposed": 2,
+        "burned_area_m2": 66600.0,
+        "burned_cells": 74,
+        "burned_fraction": 0.2890625,
+        "cells_suppressed": 4,
+        "containment_time_s": null,
+        "line_cells_built": 2,
+        "observe_actions": 0,
+        "peak_intensity_kw_m": 204.1199951171875,
+        "replan_count": 4,
+        "runtime_ms": 460.836,
+        "total_travel_cells": 34,
+        "units_lost": 3,
+        "withdraw_actions": 1
+      },
+      "policy_name": "WITNESS_tuned",
+      "provenance": {
+        "config_hash": "2d7560a6d28fdc3a21f78b0d8dd2d137d605c45465f727728097162d4d00bd3d",
+        "contract_version": "provisional-0.1",
+        "data_tag": "simulated",
+        "deterministic": true,
+        "generator": "m3-decision/witness_m3/metrics.py",
+        "notes": [
+          "[ASSUMPTION] Simulated metrics on StubEngine; measured runtime_ms is environment-dependent."
+        ],
+        "seed": 303,
+        "source": "witness_m3.policy:WITNESS_tuned"
+      }
+    }
+  },
+  "scenario_small.yaml": {
+    "B0_none": {
+      "grid": {
+        "cell_size_m": 30.0,
+        "cols": 20,
+        "dt_s": 60.0,
+        "horizon_steps": 24,
+        "rows": 20
+      },
+      "metrics": {
+        "asset_value_lost": 160.0,
+        "asset_value_saved": 0.0,
+        "asset_value_total": 160.0,
+        "assets_burned": 2,
+        "assets_exposed": 2,
+        "burned_area_m2": 290700.0,
+        "burned_cells": 323,
+        "burned_fraction": 0.8075,
+        "cells_suppressed": 0,
+        "containment_time_s": null,
+        "line_cells_built": 0,
+        "observe_actions": 0,
+        "peak_intensity_kw_m": 656.0999755859375,
+        "replan_count": 0,
+        "runtime_ms": 22.7,
+        "total_travel_cells": 0,
+        "units_lost": 3,
+        "withdraw_actions": 0
+      },
+      "policy_name": "B0_none",
+      "provenance": {
+        "config_hash": "80c3cebba720b5e0c04411a21fda0028c05689b96bea0b58f0ffbfddd5686c7f",
+        "contract_version": "provisional-0.1",
+        "data_tag": "simulated",
+        "deterministic": true,
+        "generator": "m3-decision/witness_m3/metrics.py",
+        "notes": [
+          "[ASSUMPTION] Simulated metrics on StubEngine; measured runtime_ms is environment-dependent."
+        ],
+        "seed": 101,
+        "source": "witness_m3.policy:B0_none"
+      }
+    },
+    "B1_nearest": {
+      "grid": {
+        "cell_size_m": 30.0,
+        "cols": 20,
+        "dt_s": 60.0,
+        "horizon_steps": 24,
+        "rows": 20
+      },
+      "metrics": {
+        "asset_value_lost": 160.0,
+        "asset_value_saved": 0.0,
+        "asset_value_total": 160.0,
+        "assets_burned": 2,
+        "assets_exposed": 2,
+        "burned_area_m2": 289800.0,
+        "burned_cells": 322,
+        "burned_fraction": 0.805,
+        "cells_suppressed": 3,
+        "containment_time_s": null,
+        "line_cells_built": 0,
+        "observe_actions": 0,
+        "peak_intensity_kw_m": 656.0999755859375,
+        "replan_count": 0,
+        "runtime_ms": 25.365,
+        "total_travel_cells": 16,
+        "units_lost": 3,
+        "withdraw_actions": 0
+      },
+      "policy_name": "B1_nearest",
+      "provenance": {
+        "config_hash": "80c3cebba720b5e0c04411a21fda0028c05689b96bea0b58f0ffbfddd5686c7f",
+        "contract_version": "provisional-0.1",
+        "data_tag": "simulated",
+        "deterministic": true,
+        "generator": "m3-decision/witness_m3/metrics.py",
+        "notes": [
+          "[ASSUMPTION] Simulated metrics on StubEngine; measured runtime_ms is environment-dependent."
+        ],
+        "seed": 101,
+        "source": "witness_m3.policy:B1_nearest"
+      }
+    },
+    "B2_random_perimeter": {
+      "grid": {
+        "cell_size_m": 30.0,
+        "cols": 20,
+        "dt_s": 60.0,
+        "horizon_steps": 24,
+        "rows": 20
+      },
+      "metrics": {
+        "asset_value_lost": 160.0,
+        "asset_value_saved": 0.0,
+        "asset_value_total": 160.0,
+        "assets_burned": 2,
+        "assets_exposed": 2,
+        "burned_area_m2": 291600.0,
+        "burned_cells": 324,
+        "burned_fraction": 0.81,
+        "cells_suppressed": 0,
+        "containment_time_s": null,
+        "line_cells_built": 2,
+        "observe_actions": 0,
+        "peak_intensity_kw_m": 656.0999755859375,
+        "replan_count": 0,
+        "runtime_ms": 25.173,
+        "total_travel_cells": 16,
+        "units_lost": 3,
+        "withdraw_actions": 0
+      },
+      "policy_name": "B2_random_perimeter",
+      "provenance": {
+        "config_hash": "80c3cebba720b5e0c04411a21fda0028c05689b96bea0b58f0ffbfddd5686c7f",
+        "contract_version": "provisional-0.1",
+        "data_tag": "simulated",
+        "deterministic": true,
+        "generator": "m3-decision/witness_m3/metrics.py",
+        "notes": [
+          "[ASSUMPTION] Simulated metrics on StubEngine; measured runtime_ms is environment-dependent."
+        ],
+        "seed": 101,
+        "source": "witness_m3.policy:B2_random_perimeter"
+      }
+    },
+    "B2_static_perimeter": {
+      "grid": {
+        "cell_size_m": 30.0,
+        "cols": 20,
+        "dt_s": 60.0,
+        "horizon_steps": 24,
+        "rows": 20
+      },
+      "metrics": {
+        "asset_value_lost": 160.0,
+        "asset_value_saved": 0.0,
+        "asset_value_total": 160.0,
+        "assets_burned": 2,
+        "assets_exposed": 2,
+        "burned_area_m2": 285300.0,
+        "burned_cells": 317,
+        "burned_fraction": 0.7925,
+        "cells_suppressed": 0,
+        "containment_time_s": null,
+        "line_cells_built": 3,
+        "observe_actions": 0,
+        "peak_intensity_kw_m": 656.0999755859375,
+        "replan_count": 0,
+        "runtime_ms": 24.428,
+        "total_travel_cells": 20,
+        "units_lost": 3,
+        "withdraw_actions": 0
+      },
+      "policy_name": "B2_static_perimeter",
+      "provenance": {
+        "config_hash": "80c3cebba720b5e0c04411a21fda0028c05689b96bea0b58f0ffbfddd5686c7f",
+        "contract_version": "provisional-0.1",
+        "data_tag": "simulated",
+        "deterministic": true,
+        "generator": "m3-decision/witness_m3/metrics.py",
+        "notes": [
+          "[ASSUMPTION] Simulated metrics on StubEngine; measured runtime_ms is environment-dependent."
+        ],
+        "seed": 101,
+        "source": "witness_m3.policy:B2_static_perimeter"
+      }
+    },
+    "B3_heuristic": {
+      "grid": {
+        "cell_size_m": 30.0,
+        "cols": 20,
+        "dt_s": 60.0,
+        "horizon_steps": 24,
+        "rows": 20
+      },
+      "metrics": {
+        "asset_value_lost": 160.0,
+        "asset_value_saved": 0.0,
+        "asset_value_total": 160.0,
+        "assets_burned": 2,
+        "assets_exposed": 2,
+        "burned_area_m2": 283500.0,
+        "burned_cells": 315,
+        "burned_fraction": 0.7875,
+        "cells_suppressed": 2,
+        "containment_time_s": null,
+        "line_cells_built": 2,
+        "observe_actions": 0,
+        "peak_intensity_kw_m": 656.0999755859375,
+        "replan_count": 0,
+        "runtime_ms": 32.909,
+        "total_travel_cells": 26,
+        "units_lost": 3,
+        "withdraw_actions": 0
+      },
+      "policy_name": "B3_heuristic",
+      "provenance": {
+        "config_hash": "80c3cebba720b5e0c04411a21fda0028c05689b96bea0b58f0ffbfddd5686c7f",
+        "contract_version": "provisional-0.1",
+        "data_tag": "simulated",
+        "deterministic": true,
+        "generator": "m3-decision/witness_m3/metrics.py",
+        "notes": [
+          "[ASSUMPTION] Simulated metrics on StubEngine; measured runtime_ms is environment-dependent."
+        ],
+        "seed": 101,
+        "source": "witness_m3.policy:B3_heuristic"
+      }
+    },
+    "WITNESS_full": {
+      "grid": {
+        "cell_size_m": 30.0,
+        "cols": 20,
+        "dt_s": 60.0,
+        "horizon_steps": 24,
+        "rows": 20
+      },
+      "metrics": {
+        "asset_value_lost": 160.0,
+        "asset_value_saved": 0.0,
+        "asset_value_total": 160.0,
+        "assets_burned": 2,
+        "assets_exposed": 2,
+        "burned_area_m2": 281700.0,
+        "burned_cells": 313,
+        "burned_fraction": 0.7825,
+        "cells_suppressed": 0,
+        "containment_time_s": null,
+        "line_cells_built": 2,
+        "observe_actions": 1,
+        "peak_intensity_kw_m": 656.0999755859375,
+        "replan_count": 3,
+        "runtime_ms": 703.769,
+        "total_travel_cells": 19,
+        "units_lost": 2,
+        "withdraw_actions": 0
+      },
+      "policy_name": "WITNESS_full",
+      "provenance": {
+        "config_hash": "80c3cebba720b5e0c04411a21fda0028c05689b96bea0b58f0ffbfddd5686c7f",
+        "contract_version": "provisional-0.1",
+        "data_tag": "simulated",
+        "deterministic": true,
+        "generator": "m3-decision/witness_m3/metrics.py",
+        "notes": [
+          "[ASSUMPTION] Simulated metrics on StubEngine; measured runtime_ms is environment-dependent."
+        ],
+        "seed": 101,
+        "source": "witness_m3.policy:WITNESS_full"
+      }
+    },
+    "WITNESS_no_cvar": {
+      "grid": {
+        "cell_size_m": 30.0,
+        "cols": 20,
+        "dt_s": 60.0,
+        "horizon_steps": 24,
+        "rows": 20
+      },
+      "metrics": {
+        "asset_value_lost": 160.0,
+        "asset_value_saved": 0.0,
+        "asset_value_total": 160.0,
+        "assets_burned": 2,
+        "assets_exposed": 2,
+        "burned_area_m2": 281700.0,
+        "burned_cells": 313,
+        "burned_fraction": 0.7825,
+        "cells_suppressed": 0,
+        "containment_time_s": null,
+        "line_cells_built": 2,
+        "observe_actions": 1,
+        "peak_intensity_kw_m": 656.0999755859375,
+        "replan_count": 3,
+        "runtime_ms": 722.648,
+        "total_travel_cells": 19,
+        "units_lost": 2,
+        "withdraw_actions": 0
+      },
+      "policy_name": "WITNESS_no_cvar",
+      "provenance": {
+        "config_hash": "80c3cebba720b5e0c04411a21fda0028c05689b96bea0b58f0ffbfddd5686c7f",
+        "contract_version": "provisional-0.1",
+        "data_tag": "simulated",
+        "deterministic": true,
+        "generator": "m3-decision/witness_m3/metrics.py",
+        "notes": [
+          "[ASSUMPTION] Simulated metrics on StubEngine; measured runtime_ms is environment-dependent."
+        ],
+        "seed": 101,
+        "source": "witness_m3.policy:WITNESS_no_cvar"
+      }
+    },
+    "WITNESS_no_obs": {
+      "grid": {
+        "cell_size_m": 30.0,
+        "cols": 20,
+        "dt_s": 60.0,
+        "horizon_steps": 24,
+        "rows": 20
+      },
+      "metrics": {
+        "asset_value_lost": 160.0,
+        "asset_value_saved": 0.0,
+        "asset_value_total": 160.0,
+        "assets_burned": 2,
+        "assets_exposed": 2,
+        "burned_area_m2": 281700.0,
+        "burned_cells": 313,
+        "burned_fraction": 0.7825,
+        "cells_suppressed": 0,
+        "containment_time_s": null,
+        "line_cells_built": 2,
+        "observe_actions": 0,
+        "peak_intensity_kw_m": 656.0999755859375,
+        "replan_count": 3,
+        "runtime_ms": 697.028,
+        "total_travel_cells": 19,
+        "units_lost": 2,
+        "withdraw_actions": 0
+      },
+      "policy_name": "WITNESS_no_obs",
+      "provenance": {
+        "config_hash": "80c3cebba720b5e0c04411a21fda0028c05689b96bea0b58f0ffbfddd5686c7f",
+        "contract_version": "provisional-0.1",
+        "data_tag": "simulated",
+        "deterministic": true,
+        "generator": "m3-decision/witness_m3/metrics.py",
+        "notes": [
+          "[ASSUMPTION] Simulated metrics on StubEngine; measured runtime_ms is environment-dependent."
+        ],
+        "seed": 101,
+        "source": "witness_m3.policy:WITNESS_no_obs"
+      }
+    },
+    "WITNESS_no_prices": {
+      "grid": {
+        "cell_size_m": 30.0,
+        "cols": 20,
+        "dt_s": 60.0,
+        "horizon_steps": 24,
+        "rows": 20
+      },
+      "metrics": {
+        "asset_value_lost": 160.0,
+        "asset_value_saved": 0.0,
+        "asset_value_total": 160.0,
+        "assets_burned": 2,
+        "assets_exposed": 2,
+        "burned_area_m2": 281700.0,
+        "burned_cells": 313,
+        "burned_fraction": 0.7825,
+        "cells_suppressed": 0,
+        "containment_time_s": null,
+        "line_cells_built": 2,
+        "observe_actions": 1,
+        "peak_intensity_kw_m": 656.0999755859375,
+        "replan_count": 3,
+        "runtime_ms": 705.212,
+        "total_travel_cells": 19,
+        "units_lost": 2,
+        "withdraw_actions": 0
+      },
+      "policy_name": "WITNESS_no_prices",
+      "provenance": {
+        "config_hash": "80c3cebba720b5e0c04411a21fda0028c05689b96bea0b58f0ffbfddd5686c7f",
+        "contract_version": "provisional-0.1",
+        "data_tag": "simulated",
+        "deterministic": true,
+        "generator": "m3-decision/witness_m3/metrics.py",
+        "notes": [
+          "[ASSUMPTION] Simulated metrics on StubEngine; measured runtime_ms is environment-dependent."
+        ],
+        "seed": 101,
+        "source": "witness_m3.policy:WITNESS_no_prices"
+      }
+    },
+    "WITNESS_tuned": {
+      "grid": {
+        "cell_size_m": 30.0,
+        "cols": 20,
+        "dt_s": 60.0,
+        "horizon_steps": 24,
+        "rows": 20
+      },
+      "metrics": {
+        "asset_value_lost": 160.0,
+        "asset_value_saved": 0.0,
+        "asset_value_total": 160.0,
+        "assets_burned": 2,
+        "assets_exposed": 2,
+        "burned_area_m2": 281700.0,
+        "burned_cells": 313,
+        "burned_fraction": 0.7825,
+        "cells_suppressed": 0,
+        "containment_time_s": null,
+        "line_cells_built": 2,
+        "observe_actions": 0,
+        "peak_intensity_kw_m": 656.0999755859375,
+        "replan_count": 3,
+        "runtime_ms": 706.849,
+        "total_travel_cells": 20,
+        "units_lost": 2,
+        "withdraw_actions": 0
+      },
+      "policy_name": "WITNESS_tuned",
+      "provenance": {
+        "config_hash": "80c3cebba720b5e0c04411a21fda0028c05689b96bea0b58f0ffbfddd5686c7f",
+        "contract_version": "provisional-0.1",
+        "data_tag": "simulated",
+        "deterministic": true,
+        "generator": "m3-decision/witness_m3/metrics.py",
+        "notes": [
+          "[ASSUMPTION] Simulated metrics on StubEngine; measured runtime_ms is environment-dependent."
+        ],
+        "seed": 101,
+        "source": "witness_m3.policy:WITNESS_tuned"
+      }
+    }
+  }
+}

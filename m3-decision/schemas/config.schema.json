@@ -1,0 +1,92 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "witness/provisional-0.1/config.schema.json",
+  "title": "WITNESS Scenario Config (Provisional v0.1)",
+  "type": "object",
+  "required": ["scenario_id", "grid", "time", "seed", "weather", "ignitions", "assets", "units"],
+  "properties": {
+    "scenario_id": { "type": "string" },
+    "grid": {
+      "type": "object",
+      "required": ["rows", "cols", "cell_size_m"],
+      "properties": {
+        "rows": { "type": "integer", "minimum": 2 },
+        "cols": { "type": "integer", "minimum": 2 },
+        "cell_size_m": { "type": "number", "exclusiveMinimum": 0 }
+      }
+    },
+    "time": {
+      "type": "object",
+      "required": ["dt_s", "horizon_steps"],
+      "properties": {
+        "dt_s": { "type": "number", "exclusiveMinimum": 0 },
+        "horizon_steps": { "type": "integer", "minimum": 1 }
+      }
+    },
+    "seed": { "type": "integer" },
+    "weather": {
+      "type": "object",
+      "required": ["wind_speed_mps", "wind_dir_deg"],
+      "properties": {
+        "wind_speed_mps": { "type": "number", "minimum": 0 },
+        "wind_dir_deg": { "type": "number", "minimum": 0, "exclusiveMaximum": 360 }
+      }
+    },
+    "fuel_load_kg_m2": { "type": "number", "exclusiveMinimum": 0 },
+    "base_spread_mps": { "type": "number", "exclusiveMinimum": 0 },
+    "heat_yield_kj_kg": { "type": "number", "exclusiveMinimum": 0 },
+    "ignitions": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "array",
+        "items": { "type": "integer", "minimum": 0 },
+        "minItems": 2,
+        "maxItems": 2
+      }
+    },
+    "assets": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["id", "cell", "value"],
+        "properties": {
+          "id": { "type": "string" },
+          "cell": {
+            "type": "array",
+            "items": { "type": "integer", "minimum": 0 },
+            "minItems": 2,
+            "maxItems": 2
+          },
+          "value": { "type": "number", "minimum": 0 }
+        }
+      }
+    },
+    "barriers": {
+      "type": "array",
+      "items": {
+        "type": "array",
+        "items": { "type": "integer", "minimum": 0 },
+        "minItems": 2,
+        "maxItems": 2
+      }
+    },
+    "units": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["id", "type", "cell"],
+        "properties": {
+          "id": { "type": "string" },
+          "type": { "type": "string" },
+          "cell": {
+            "type": "array",
+            "items": { "type": "integer", "minimum": 0 },
+            "minItems": 2,
+            "maxItems": 2
+          }
+        }
+      }
+    }
+  }
+}

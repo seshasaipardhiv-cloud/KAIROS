@@ -1,0 +1,60 @@
+scenario_id: "containable_anchor_v01"
+description: "Balanced synthetic scenario where containment and asset protection are physically achievable [ASSUMPTION]"
+grid:
+  rows: 16
+  cols: 16
+  cell_size_m: 30.0
+time:
+  dt_s: 60.0
+  horizon_steps: 24
+seed: 303
+weather:
+  wind_speed_mps: 2.0
+  wind_dir_deg: 90.0
+fuel_load_kg_m2: 1.0          # [ASSUMPTION]
+base_spread_mps: 0.12         # [ASSUMPTION] slower spread so crews can realistically anchor
+heat_yield_kj_kg: 18000.0     # [VERIFY]
+ignitions:
+  - [8, 4]
+assets:
+  - id: "pump_station"
+    cell: [8, 12]
+    value: 120.0
+  - id: "lookout"
+    cell: [3, 10]
+    value: 60.0
+barriers:
+  - [6, 8]
+  - [7, 8]
+  - [9, 8]
+  - [10, 8]
+depots:
+  - [14, 13]
+units:
+  - id: "crew_1"
+    type: "hand_crew"
+    cell: [8, 7]
+  - id: "eng_1"
+    type: "engine_truck"
+    cell: [8, 10]
+  - id: "doz_1"
+    type: "dozer"
+    cell: [7, 9]
+  - id: "uav_1"
+    type: "scout_uav"
+    cell: [12, 6]
+slope_patches:
+  - r0: 1
+    c0: 1
+    r1: 3
+    c1: 3
+    slope_deg: 40.0
+roads:
+  - [8, 9]
+  - [8, 10]
+  - [8, 11]
+  - [8, 12]
+wind_events:
+  - step: 10
+    wind_speed_mps: 3.0
+    wind_dir_deg: 130.0

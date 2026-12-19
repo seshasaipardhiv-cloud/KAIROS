@@ -1,0 +1,73 @@
+scenario_id: "ablation_contested_v01"
+description: "Contested dual-fire scenario testing unit allocation, retreat, observe, and CVaR [ASSUMPTION]"
+grid:
+  rows: 22
+  cols: 22
+  cell_size_m: 30.0
+time:
+  dt_s: 60.0
+  horizon_steps: 24
+seed: 404
+weather:
+  wind_speed_mps: 3.0
+  wind_dir_deg: 90.0
+fuel_load_kg_m2: 1.2          # [ASSUMPTION]
+base_spread_mps: 0.16         # [ASSUMPTION] mid-regime: contestable, not trivially instant or unwinnable
+heat_yield_kj_kg: 18000.0     # [VERIFY]
+ignitions:
+  - [6, 5]
+  - [15, 6]
+assets:
+  - id: "hospital"
+    cell: [6, 15]
+    value: 200.0
+  - id: "warehouse"
+    cell: [15, 16]
+    value: 80.0
+  - id: "comms_hut"
+    cell: [11, 14]
+    value: 100.0
+barriers:
+  - [5, 11]
+  - [6, 11]
+  - [10, 11]
+  - [11, 11]
+depots:
+  - [2, 19]
+  - [19, 19]
+units:
+  - id: "crew_1"
+    type: "hand_crew"
+    cell: [7, 10]
+  - id: "eng_1"
+    type: "engine_truck"
+    cell: [6, 13]
+  - id: "doz_1"
+    type: "dozer"
+    cell: [14, 11]
+  - id: "uav_1"
+    type: "scout_uav"
+    cell: [10, 10]
+slope_patches:
+  - r0: 1
+    c0: 1
+    r1: 4
+    c1: 4
+    slope_deg: 42.0
+  - r0: 18
+    c0: 12
+    r1: 20
+    c1: 15
+    slope_deg: 30.0
+roads:
+  - [6, 12]
+  - [6, 13]
+  - [6, 14]
+  - [6, 15]
+  - [15, 12]
+  - [15, 13]
+  - [15, 14]
+wind_events:
+  - step: 8
+    wind_speed_mps: 4.5
+    wind_dir_deg: 130.0

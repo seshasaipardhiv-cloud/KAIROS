@@ -1,0 +1,43 @@
+{
+  "eval_seeds": [
+    9001,
+    9002,
+    9003,
+    9004
+  ],
+  "provenance": {
+    "config_hash": "80c3cebba720b5e0c04411a21fda0028c05689b96bea0b58f0ffbfddd5686c7f",
+    "contract_version": "provisional-0.1",
+    "data_tag": "simulated",
+    "deterministic": true,
+    "generator": "m3-decision/witness_m3/tuning.py",
+    "notes": [
+      "[ASSUMPTION] Provisional schema pending ratified contracts/CONTRACT_v0.1.md"
+    ],
+    "seed": 777,
+    "source": "witness_m3.tuning:held_out_eval"
+  },
+  "results": {
+    "mean_asset_value_lost": 160.0,
+    "mean_burned_cells": 320.25,
+    "mean_loss": 1120.25,
+    "per_seed_loss": {
+      "9001": 1122.0,
+      "9002": 1120.0,
+      "9003": 1119.0,
+      "9004": 1120.0
+    },
+    "seeds": [
+      9001,
+      9002,
+      9003,
+      9004
+    ]
+  },
+  "tuning_seeds": [
+    1001,
+    1002,
+    1003,
+    1004
+  ]
+}

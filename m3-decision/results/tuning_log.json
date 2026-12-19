@@ -1,0 +1,349 @@
+{
+  "best_mean_loss": 1118.25,
+  "best_params": {
+    "asset_priority_weight": 1.294806876727932,
+    "byram_buffer_fraction": 0.10936735377693754,
+    "cvar_weight": 1.6942658019223233,
+    "dual_price_weight": 0.7662226513659866,
+    "head_attack_bias": 2.84426500456964,
+    "observe_regret_threshold": 0.177612840686858,
+    "replan_cooldown_steps": 2.0,
+    "safety_margin_fraction": 0.13541312674324402
+  },
+  "eval_seeds_reserved": [
+    9001,
+    9002,
+    9003,
+    9004
+  ],
+  "history": [
+    {
+      "eval_idx": 1,
+      "mean_asset_value_lost": 160.0,
+      "mean_burned_cells": 318.25,
+      "mean_loss": 1118.25,
+      "params": {
+        "asset_priority_weight": 1.294806876727932,
+        "byram_buffer_fraction": 0.0479764477936406,
+        "cvar_weight": 1.6942658019223233,
+        "dual_price_weight": 0.7662226513659866,
+        "head_attack_bias": 1.310307163531521,
+        "observe_regret_threshold": 0.177612840686858,
+        "replan_cooldown_steps": 2.0,
+        "safety_margin_fraction": 0.1625631374098468
+      },
+      "seeds_used": [
+        1001,
+        1002,
+        1003,
+        1004
+      ]
+    },
+    {
+      "eval_idx": 2,
+      "mean_asset_value_lost": 160.0,
+      "mean_burned_cells": 318.25,
+      "mean_loss": 1118.25,
+      "params": {
+        "asset_priority_weight": 0.9634985238749474,
+        "byram_buffer_fraction": 0.025963892297109645,
+        "cvar_weight": 2.4217537491769545,
+        "dual_price_weight": 1.684538489797758,
+        "head_attack_bias": 2.8420952578242664,
+        "observe_regret_threshold": 0.1046686628414614,
+        "replan_cooldown_steps": 2.0,
+        "safety_margin_fraction": 0.32700703447667534
+      },
+      "seeds_used": [
+        1001,
+        1002,
+        1003,
+        1004
+      ]
+    },
+    {
+      "eval_idx": 3,
+      "mean_asset_value_lost": 160.0,
+      "mean_burned_cells": 318.25,
+      "mean_loss": 1118.25,
+      "params": {
+        "asset_priority_weight": 1.6866296932184233,
+        "byram_buffer_fraction": 0.16187930295625172,
+        "cvar_weight": 1.00528463483447,
+        "dual_price_weight": 0.017724689918446335,
+        "head_attack_bias": 2.329589891476773,
+        "observe_regret_threshold": 0.07299301708044842,
+        "replan_cooldown_steps": 2.0,
+        "safety_margin_fraction": 0.10439450284880826
+      },
+      "seeds_used": [
+        1001,
+        1002,
+        1003,
+        1004
+      ]
+    },
+    {
+      "eval_idx": 4,
+      "mean_asset_value_lost": 160.0,
+      "mean_burned_cells": 321.0,
+      "mean_loss": 1121.0,
+      "params": {
+        "asset_priority_weight": 3.775389078550597,
+        "byram_buffer_fraction": 0.07939028924986628,
+        "cvar_weight": 1.4104121715304934,
+        "dual_price_weight": 1.9340315334921758,
+        "head_attack_bias": 1.886717302595314,
+        "observe_regret_threshold": 0.3384950647192457,
+        "replan_cooldown_steps": 2.0,
+        "safety_margin_fraction": 0.19531348971944174
+      },
+      "seeds_used": [
+        1001,
+        1002,
+        1003,
+        1004
+      ]
+    },
+    {
+      "eval_idx": 5,
+      "mean_asset_value_lost": 160.0,
+      "mean_burned_cells": 321.0,
+      "mean_loss": 1121.0,
+      "params": {
+        "asset_priority_weight": 3.1479363470437107,
+        "byram_buffer_fraction": 0.20042941354547258,
+        "cvar_weight": 1.35396461387793,
+        "dual_price_weight": 0.9123321158962354,
+        "head_attack_bias": 0.885602102004101,
+        "observe_regret_threshold": 0.2758428570002015,
+        "replan_cooldown_steps": 2.0,
+        "safety_margin_fraction": 0.25641733441220327
+      },
+      "seeds_used": [
+        1001,
+        1002,
+        1003,
+        1004
+      ]
+    },
+    {
+      "eval_idx": 6,
+      "mean_asset_value_lost": 160.0,
+      "mean_burned_cells": 321.0,
+      "mean_loss": 1121.0,
+      "params": {
+        "asset_priority_weight": 2.800187467831437,
+        "byram_buffer_fraction": 0.23115091040993305,
+        "cvar_weight": 1.9323742998968767,
+        "dual_price_weight": 0.4697226548774255,
+        "head_attack_bias": 0.7983047801562957,
+        "observe_regret_threshold": 0.3595815515510777,
+        "replan_cooldown_steps": 2.0,
+        "safety_margin_fraction": 0.06295814041603662
+      },
+      "seeds_used": [
+        1001,
+        1002,
+        1003,
+        1004
+      ]
+    },
+    {
+      "eval_idx": 7,
+      "mean_asset_value_lost": 160.0,
+      "mean_burned_cells": 321.0,
+      "mean_loss": 1121.0,
+      "params": {
+        "asset_priority_weight": 2.311169412160291,
+        "byram_buffer_fraction": 0.11618281943587748,
+        "cvar_weight": 0.5436182099718063,
+        "dual_price_weight": 1.2072490344796734,
+        "head_attack_bias": 2.113748506829334,
+        "observe_regret_threshold": 0.23054554656775614,
+        "replan_cooldown_steps": 2.0,
+        "safety_margin_fraction": 0.28674702553341497
+      },
+      "seeds_used": [
+        1001,
+        1002,
+        1003,
+        1004
+      ]
+    },
+    {
+      "eval_idx": 8,
+      "mean_asset_value_lost": 160.0,
+      "mean_burned_cells": 318.25,
+      "mean_loss": 1118.25,
+      "params": {
+        "asset_priority_weight": 1.294806876727932,
+        "byram_buffer_fraction": 0.10936735377693754,
+        "cvar_weight": 1.6942658019223233,
+        "dual_price_weight": 0.7662226513659866,
+        "head_attack_bias": 2.84426500456964,
+        "observe_regret_threshold": 0.177612840686858,
+        "replan_cooldown_steps": 2.0,
+        "safety_margin_fraction": 0.13541312674324402
+      },
+      "seeds_used": [
+        1001,
+        1002,
+        1003,
+        1004
+      ]
+    },
+    {
+      "eval_idx": 9,
+      "mean_asset_value_lost": 160.0,
+      "mean_burned_cells": 318.25,
+      "mean_loss": 1118.25,
+      "params": {
+        "asset_priority_weight": 0.9634985238749474,
+        "byram_buffer_fraction": 0.025963892297109645,
+        "cvar_weight": 1.4459492052861513,
+        "dual_price_weight": 1.684538489797758,
+        "head_attack_bias": 2.5036684115943277,
+        "observe_regret_threshold": 0.13788443402258188,
+        "replan_cooldown_steps": 2.0,
+        "safety_margin_fraction": 0.32700703447667534
+      },
+      "seeds_used": [
+        1001,
+        1002,
+        1003,
+        1004
+      ]
+    },
+    {
+      "eval_idx": 10,
+      "mean_asset_value_lost": 160.0,
+      "mean_burned_cells": 318.25,
+      "mean_loss": 1118.25,
+      "params": {
+        "asset_priority_weight": 1.6866296932184233,
+        "byram_buffer_fraction": 0.16187930295625172,
+        "cvar_weight": 1.9496773430852472,
+        "dual_price_weight": 0.017724689918446335,
+        "head_attack_bias": 1.0498948976098998,
+        "observe_regret_threshold": 0.10388673940807767,
+        "replan_cooldown_steps": 2.0,
+        "safety_margin_fraction": 0.11721106362378382
+      },
+      "seeds_used": [
+        1001,
+        1002,
+        1003,
+        1004
+      ]
+    },
+    {
+      "eval_idx": 11,
+      "mean_asset_value_lost": 160.0,
+      "mean_burned_cells": 318.25,
+      "mean_loss": 1118.25,
+      "params": {
+        "asset_priority_weight": 0.7739987358711191,
+        "byram_buffer_fraction": 0.07939028924986628,
+        "cvar_weight": 1.4104121715304934,
+        "dual_price_weight": 1.1244501264569684,
+        "head_attack_bias": 0.7549719046476604,
+        "observe_regret_threshold": 0.10806645533028764,
+        "replan_cooldown_steps": 2.0,
+        "safety_margin_fraction": 0.19531348971944174
+      },
+      "seeds_used": [
+        1001,
+        1002,
+        1003,
+        1004
+      ]
+    },
+    {
+      "eval_idx": 12,
+      "mean_asset_value_lost": 160.0,
+      "mean_burned_cells": 321.0,
+      "mean_loss": 1121.0,
+      "params": {
+        "asset_priority_weight": 2.673325583960987,
+        "byram_buffer_fraction": 0.14823719245669495,
+        "cvar_weight": 2.0593499903990296,
+        "dual_price_weight": 0.9123321158962354,
+        "head_attack_bias": 1.5643119257929456,
+        "observe_regret_threshold": 0.34400662492467315,
+        "replan_cooldown_steps": 2.0,
+        "safety_margin_fraction": 0.25641733441220327
+      },
+      "seeds_used": [
+        1001,
+        1002,
+        1003,
+        1004
+      ]
+    },
+    {
+      "eval_idx": 13,
+      "mean_asset_value_lost": 160.0,
+      "mean_burned_cells": 321.0,
+      "mean_loss": 1121.0,
+      "params": {
+        "asset_priority_weight": 3.821477334153702,
+        "byram_buffer_fraction": 0.08175288410054424,
+        "cvar_weight": 2.344834149522507,
+        "dual_price_weight": 0.4697226548774255,
+        "head_attack_bias": 1.8244412770836556,
+        "observe_regret_threshold": 0.08568670421649319,
+        "replan_cooldown_steps": 2.0,
+        "safety_margin_fraction": 0.06678809363529087
+      },
+      "seeds_used": [
+        1001,
+        1002,
+        1003,
+        1004
+      ]
+    },
+    {
+      "eval_idx": 14,
+      "mean_asset_value_lost": 160.0,
+      "mean_burned_cells": 321.0,
+      "mean_loss": 1121.0,
+      "params": {
+        "asset_priority_weight": 2.897107266135271,
+        "byram_buffer_fraction": 0.049228826946016074,
+        "cvar_weight": 1.9908489831717326,
+        "dual_price_weight": 1.1054677110030333,
+        "head_attack_bias": 2.113748506829334,
+        "observe_regret_threshold": 0.16395288532726743,
+        "replan_cooldown_steps": 2.0,
+        "safety_margin_fraction": 0.09756839117595949
+      },
+      "seeds_used": [
+        1001,
+        1002,
+        1003,
+        1004
+      ]
+    }
+  ],
+  "n_evaluations": 14,
+  "optimizer": "scipy_differential_evolution",
+  "provenance": {
+    "config_hash": "80c3cebba720b5e0c04411a21fda0028c05689b96bea0b58f0ffbfddd5686c7f",
+    "contract_version": "provisional-0.1",
+    "data_tag": "simulated",
+    "deterministic": true,
+    "generator": "m3-decision/witness_m3/tuning.py",
+    "notes": [
+      "[ASSUMPTION] Frozen policy tuned against StubEngine only; re-tune on M2 engine at integration."
+    ],
+    "seed": 777,
+    "source": "witness_m3.tuning:scipy_differential_evolution"
+  },
+  "tuning_seeds": [
+    1001,
+    1002,
+    1003,
+    1004
+  ]
+}

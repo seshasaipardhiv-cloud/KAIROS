@@ -1,0 +1,63 @@
+# Unit type specifications [ASSUMPTION] — all numeric values are synthetic simulator defaults
+# pending empirical/M1 grounding. Never used as real-world operational certification.
+
+unit_types:
+  hand_crew:
+    description: "Ground hand crew for direct attack and handline construction [ASSUMPTION]"
+    speed_cells_per_step: 1
+    capacity: 6.0              # abstract suppression/line charges before refill [ASSUMPTION]
+    cooldown_steps: 1          # recovery steps after exhaustion/suppression burst [ASSUMPTION]
+    refill_steps: 2            # steps spent at depot/water source to restore capacity [ASSUMPTION]
+    max_slope_deg: 35.0        # impassable above this slope [ASSUMPTION]
+    suppression_effect: 0.85   # fraction of fuel/intensity damped per suppress action [ASSUMPTION]
+    line_build_cost_s: 120.0   # base seconds per cell edge to construct line [ASSUMPTION]
+    can_observe: true
+    observe_radius_cells: 3
+    observe_cost_steps: 1
+    can_build_line: true
+    can_suppress: true
+
+  engine_truck:
+    description: "Type-3/6 style ground engine (faster on roads, slope-limited) [ASSUMPTION]"
+    speed_cells_per_step: 2
+    capacity: 8.0
+    cooldown_steps: 1
+    refill_steps: 3
+    max_slope_deg: 22.0
+    suppression_effect: 1.0
+    line_build_cost_s: 90.0
+    can_observe: true
+    observe_radius_cells: 2
+    observe_cost_steps: 1
+    can_build_line: true
+    can_suppress: true
+
+  dozer:
+    description: "Heavy equipment for indirect containment line construction [ASSUMPTION]"
+    speed_cells_per_step: 1
+    capacity: 10.0
+    cooldown_steps: 2
+    refill_steps: 3
+    max_slope_deg: 18.0
+    suppression_effect: 0.6
+    line_build_cost_s: 45.0
+    can_observe: false
+    observe_radius_cells: 0
+    observe_cost_steps: 0
+    can_build_line: true
+    can_suppress: true
+
+  scout_uav:
+    description: "Unmanned aerial scout for information-gathering ('observe') actions [ASSUMPTION]"
+    speed_cells_per_step: 3
+    capacity: 12.0
+    cooldown_steps: 1
+    refill_steps: 2
+    max_slope_deg: 90.0
+    suppression_effect: 0.0
+    line_build_cost_s: 1000000.0
+    can_observe: true
+    observe_radius_cells: 5
+    observe_cost_steps: 1
+    can_build_line: false
+    can_suppress: false

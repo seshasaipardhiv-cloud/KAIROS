@@ -1,0 +1,40 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "witness/provisional-0.1/arrival_fields.schema.json",
+  "title": "WITNESS ArrivalFields Metadata (Provisional v0.1)",
+  "type": "object",
+  "required": ["provenance", "grid", "time_unit", "unburned_sentinel", "ensemble_size", "quantiles"],
+  "properties": {
+    "provenance": {
+      "type": "object",
+      "required": ["contract_version", "data_tag", "source", "generator", "seed", "config_hash", "deterministic"],
+      "properties": {
+        "contract_version": { "type": "string" },
+        "data_tag": { "type": "string", "enum": ["observed", "derived", "forecast", "simulated"] },
+        "source": { "type": "string" },
+        "generator": { "type": "string" },
+        "seed": { "type": "integer" },
+        "config_hash": { "type": "string", "minLength": 16 },
+        "deterministic": { "type": "boolean" },
+        "notes": { "type": "array", "items": { "type": "string" } }
+      }
+    },
+    "grid": {
+      "type": "object",
+      "required": ["rows", "cols", "cell_size_m"],
+      "properties": {
+        "rows": { "type": "integer", "minimum": 1 },
+        "cols": { "type": "integer", "minimum": 1 },
+        "cell_size_m": { "type": "number", "exclusiveMinimum": 0 }
+      }
+    },
+    "time_unit": { "type": "string", "const": "s" },
+    "unburned_sentinel": { "type": "string", "const": "inf" },
+    "ensemble_size": { "type": "integer", "minimum": 1 },
+    "quantiles": {
+      "type": "array",
+      "items": { "type": "string" },
+      "contains": { "const": "p20" }
+    }
+  }
+}

@@ -1,0 +1,97 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "witness/provisional-0.1/actions.schema.json",
+  "title": "WITNESS Actions Log (Provisional v0.1)",
+  "type": "object",
+  "required": ["provenance", "policy_name", "grid", "time", "steps"],
+  "properties": {
+    "provenance": {
+      "type": "object",
+      "required": ["contract_version", "data_tag", "source", "generator", "seed", "config_hash", "deterministic"],
+      "properties": {
+        "contract_version": { "type": "string" },
+        "data_tag": { "type": "string", "enum": ["observed", "derived", "forecast", "simulated"] },
+        "source": { "type": "string" },
+        "generator": { "type": "string" },
+        "seed": { "type": "integer" },
+        "config_hash": { "type": "string", "minLength": 16 },
+        "deterministic": { "type": "boolean" },
+        "notes": { "type": "array", "items": { "type": "string" } }
+      }
+    },
+    "policy_name": { "type": "string" },
+    "grid": {
+      "type": "object",
+      "required": ["rows", "cols", "cell_size_m"],
+      "properties": {
+        "rows": { "type": "integer", "minimum": 1 },
+        "cols": { "type": "integer", "minimum": 1 },
+        "cell_size_m": { "type": "number", "exclusiveMinimum": 0 }
+      }
+    },
+    "time": {
+      "type": "object",
+      "required": ["dt_s", "horizon_steps"],
+      "properties": {
+        "dt_s": { "type": "number", "exclusiveMinimum": 0 },
+        "horizon_steps": { "type": "integer", "minimum": 1 }
+      }
+    },
+    "steps": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["step", "time_s", "actions"],
+        "properties": {
+          "step": { "type": "integer", "minimum": 0 },
+          "time_s": { "type": "number", "minimum": 0 },
+          "actions": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": ["unit_id", "unit_type", "action", "state", "from_cell", "to_cell", "reason"],
+              "properties": {
+                "unit_id": { "type": "string" },
+                "unit_type": { "type": "string" },
+                "action": {
+                  "type": "string",
+                  "enum": ["IDLE", "MOVE", "SUPPRESS", "BUILD_LINE", "OBSERVE", "REFILL", "COOLDOWN", "WITHDRAW"]
+                },
+                "state": {
+                  "type": "string",
+                  "enum": ["IDLE", "MOVING", "SUPPRESSING", "COOLDOWN", "REFILLING", "LOST"]
+                },
+                "from_cell": {
+                  "type": "array",
+                  "items": { "type": "integer", "minimum": 0 },
+                  "minItems": 2,
+                  "maxItems": 2
+                },
+                "to_cell": {
+                  "type": "array",
+                  "items": { "type": "integer", "minimum": 0 },
+                  "minItems": 2,
+                  "maxItems": 2
+                },
+                "target_cell": {
+                  "oneOf": [
+                    { "type": "null" },
+                    {
+                      "type": "array",
+                      "items": { "type": "integer", "minimum": 0 },
+                      "minItems": 2,
+                      "maxItems": 2
+                    }
+                  ]
+                },
+                "reason": { "type": "string" },
+                "capacity_remaining": { "type": "number", "minimum": 0 },
+                "cooldown_remaining_s": { "type": "number", "minimum": 0 }
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}
