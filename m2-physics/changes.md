@@ -24,4 +24,10 @@
 - Follow-up: compute ROS from the initial fuel-bed load while a cell burns;
   refreshed fixtures and strengthened the spread test to require propagated
   cells.
-- S4–S8 remain unimplemented.
+
+## S4 — Physics audit
+
+- Added the ten predeclared physics audits under `tests/physics/` and recorded
+  their measured results in `results/physics_audit.md`, including the initial
+  radial-sampling failure and diagnosis.
+- S5–S8 remain unimplemented.

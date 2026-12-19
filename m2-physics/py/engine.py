@@ -53,6 +53,7 @@ class SimulationState:
     units: list[list[float]]
     edge_progress: dict[tuple[int, int], float] = field(default_factory=dict)
     state_history: list[list[int]] = field(default_factory=list)
+    arrival_history: list[list[float]] = field(default_factory=list)
 
 
 def _numbers(arrays: dict[str, NpyArray], key: str) -> list[int | float]:
@@ -506,6 +507,7 @@ def step(
                 {"kind": "burnout", "cell": cell, "t_min": state.burnout_min[cell]}
             )
     state.state_history.append(state.state.copy())
+    state.arrival_history.append(state.arrival_min.copy())
     return state, events
 
 

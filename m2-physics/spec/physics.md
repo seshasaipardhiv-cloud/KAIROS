@@ -194,23 +194,30 @@ or guarantee containment.
 
 The audit suite must verify:
 
-1. Flat, still, uniform fuel produces a circular front within stated grid
-   discretization tolerance.
-2. Wind-driven front radii agree with the documented ellipse equation.
-3. Uphill spread is faster than downhill spread for an otherwise symmetric
-   slope fixture.
-4. No reburn occurs and arrival times never revert to infinity.
-5. Smaller `dt` does not produce a materially smaller/larger final footprint
-   beyond a tolerance fixed before tuning.
-6. Identical seed/config/input yields identical state arrays and `run_hash`.
-7. Increasing moisture never increases ROS; `M_f >= M_x` extinguishes spread.
-8. A north-from wind converted to toward-south produces southward spread.
-9. Barriers and non-burnable cells block direct and knight-move propagation.
-10. Rotating/reflecting the fixture and vectors rotates/reflects the result
-    within the same discretization tolerance.
+1. Flat, still, uniform fuel produces a circular front with max/min
+   eight-sector arrival-radius ratio no greater than `1.20` at the same
+   observed time.
+2. Wind-driven directional rates match the documented ellipse equation with
+   relative error no greater than `1e-12`.
+3. Uphill spread is at least 5% faster than downhill spread on a 30-degree
+   otherwise symmetric slope fixture.
+4. No reburn occurs: each cell follows only `unburned -> burning -> burned`
+   (or `unburned -> contained`), and finite arrival times never change.
+5. At a fixed 30-minute horizon, 5-minute and 10-minute tick configurations
+   have burned-footprint IoU of at least `0.85`; this is a convergence
+   acceptance bound, not a calibration target.
+6. Identical seed/config/input yields bit-identical state arrays and `run_hash`.
+7. Increasing moisture never increases ROS; `M_f >= M_x` yields exactly zero.
+8. For the paired wind convention fixture, `wind_to_deg=180` (meteorological
+   from-north converted to toward-south) has southward arrival earlier than
+   northward arrival.
+9. Barriers and non-burnable cells block direct and knight-move propagation,
+   including every supercover cell touched by a knight ray.
+10. Rotating/reflecting the fixture and vectors yields exactly rotated/reflected
+    burned masks and arrival-time absolute error no greater than `1e-5` minute.
 
-Thresholds must be declared before running the audit and must not be tuned to
-make a failing implementation pass.
+These thresholds were declared before the S4 audit run and must not be changed
+to make a failing implementation pass.
 
 ## Sources and limitations
 

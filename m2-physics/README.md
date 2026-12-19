@@ -10,6 +10,7 @@
 ```bash
 make -C m2-physics test
 make -C m2-physics conformance
+make -C m2-physics audit
 ```
 
 On Windows without `make`, run from `m2-physics/`:
