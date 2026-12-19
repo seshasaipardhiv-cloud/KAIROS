@@ -1,0 +1,103 @@
+name: CI
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  changes:
+    name: Detect changed modules
+    runs-on: ubuntu-latest
+    outputs:
+      m1: ${{ steps.filter.outputs.m1 }}
+      m2: ${{ steps.filter.outputs.m2 }}
+      m3: ${{ steps.filter.outputs.m3 }}
+      m4: ${{ steps.filter.outputs.m4 }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dorny/paths-filter@v3
+        id: filter
+        with:
+          filters: |
+            m1:
+              - 'm1-data/**'
+              - 'contracts/**'
+              - '.github/workflows/ci.yml'
+            m2:
+              - 'm2-physics/**'
+              - 'contracts/**'
+              - '.github/workflows/ci.yml'
+            m3:
+              - 'm3-decision/**'
+              - 'contracts/**'
+              - '.github/workflows/ci.yml'
+            m4:
+              - 'm4-platform/**'
+              - 'contracts/**'
+              - '.github/workflows/ci.yml'
+
+  m1-data:
+    name: m1-data (test & conformance)
+    needs: changes
+    if: ${{ github.event_name == 'workflow_dispatch' || needs.changes.outputs.m1 == 'true' }}
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Run m1-data tests (offline)
+        run: make -C m1-data test
+      - name: Run m1-data conformance (offline)
+        run: make -C m1-data conformance
+
+  m2-physics:
+    name: m2-physics (test & conformance)
+    needs: changes
+    if: ${{ github.event_name == 'workflow_dispatch' || needs.changes.outputs.m2 == 'true' }}
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Run m2-physics tests (offline)
+        run: make -C m2-physics test
+      - name: Run m2-physics conformance (offline)
+        run: make -C m2-physics conformance
+
+  m3-decision:
+    name: m3-decision (test & conformance)
+    needs: changes
+    if: ${{ github.event_name == 'workflow_dispatch' || needs.changes.outputs.m3 == 'true' }}
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Run m3-decision tests (offline)
+        run: make -C m3-decision test
+      - name: Run m3-decision conformance (offline)
+        run: make -C m3-decision conformance
+
+  m4-platform:
+    name: m4-platform (test & conformance)
+    needs: changes
+    if: ${{ github.event_name == 'workflow_dispatch' || needs.changes.outputs.m4 == 'true' }}
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Run m4-platform tests (offline)
+        run: make -C m4-platform test
+      - name: Run m4-platform conformance (offline)
+        run: make -C m4-platform conformance

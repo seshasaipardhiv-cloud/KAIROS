@@ -1,0 +1,16 @@
+# KAIROS monorepo code ownership
+# TODO: Replace placeholder handles with real GitHub @usernames before enabling branch protection.
+
+# Frozen contract — changes require PR approval from ALL 4 members.
+/contracts/    @m1-owner @m2-owner @m3-owner @m4-owner
+
+# Module ownership (1 review from next member in ring: M1 -> M2 -> M3 -> M4 -> M1)
+/m1-data/      @m1-owner
+/m2-physics/   @m2-owner
+/m3-decision/  @m3-owner
+/m4-platform/  @m4-owner
+
+# Shared integration & repo governance (empty until Part C)
+/integration/  @m1-owner @m2-owner @m3-owner @m4-owner
+/CODEOWNERS    @m1-owner @m2-owner @m3-owner @m4-owner
+/.github/      @m1-owner @m2-owner @m3-owner @m4-owner
