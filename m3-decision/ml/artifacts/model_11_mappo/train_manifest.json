@@ -1,0 +1,22 @@
+{
+  "compute_tier": "T0",
+  "config_hash": "2582cb71c36f56e0651ffd16ed521b508b5053ac3d24a7a09e13d0eee1073a7f",
+  "device": "cpu",
+  "flops": 466752,
+  "git_sha": "9e5f55f",
+  "model": "model_11_mappo",
+  "onnx_parity": {
+    "max_abs_diff": 1.1920928955078125e-07,
+    "onnx_path": "E:\\VS CODE\\Fire detection\\KAIROS\\m3-decision\\ml\\work\\weights\\mappo.onnx",
+    "onnx_sha256": "5592c1ea491612499dc318eef20e8ce1df965d2fed3354d8714d9a1b55305979",
+    "opset_version": 17,
+    "parity_passed": true,
+    "parity_tol": 0.0001,
+    "runtime": "onnxruntime_cpu",
+    "size_bytes": 61758
+  },
+  "params": 12290,
+  "seed": 31012,
+  "tag": "simulated-trained",
+  "wall_time_s": 3.311
+}

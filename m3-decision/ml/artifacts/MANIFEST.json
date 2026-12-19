@@ -1,0 +1,135 @@
+{
+  "baselines": {
+    "full_rollout": {
+      "cvar_025_J": 0.2862,
+      "fallbacks": 0,
+      "gate_violations": 0,
+      "mean_J": 0.2736,
+      "p50_latency_ms": 4.949,
+      "p95_latency_ms": 73.546,
+      "per_scenario_J": [
+        0.2902,
+        0.2589,
+        0.2822,
+        0.2756,
+        0.27,
+        0.2644
+      ],
+      "std_J": 0.0105,
+      "worst_J": 0.2902
+    },
+    "tuned_heuristic": {
+      "cvar_025_J": 67.3085,
+      "fallbacks": 0,
+      "gate_violations": 0,
+      "mean_J": 22.7541,
+      "p50_latency_ms": 0.43,
+      "p95_latency_ms": 1.832,
+      "per_scenario_J": [
+        0.2902,
+        0.2589,
+        0.2822,
+        39.3732,
+        1.076,
+        95.2438
+      ],
+      "std_J": 35.3943,
+      "worst_J": 95.2438
+    }
+  },
+  "compute_tier": "T0",
+  "config_hash": "2582cb71c36f56e0651ffd16ed521b508b5053ac3d24a7a09e13d0eee1073a7f",
+  "git_sha": "9e5f55f",
+  "schema": "witness_m3_ml_manifest_v1",
+  "survival": [
+    {
+      "baseline": "tuned_heuristic",
+      "baseline_J": 22.7541,
+      "cvar_025_J": 0.2862,
+      "gate_violations": 0,
+      "mean_J": 0.2736,
+      "model": "Model 8: AlphaFire",
+      "status": "SURVIVE"
+    },
+    {
+      "baseline": "heuristic+persist",
+      "baseline_J": 22.7541,
+      "cvar_025_J": 0.8244,
+      "gate_violations": 0,
+      "mean_J": 0.5025,
+      "model": "Model 9: World Model",
+      "status": "SURVIVE"
+    },
+    {
+      "baseline": "uniform_alphafire",
+      "baseline_J": 47.9281,
+      "cvar_025_J": 134.1846,
+      "gate_violations": 0,
+      "mean_J": 48.1414,
+      "model": "Model 10: Adversarial",
+      "status": "SURVIVE"
+    },
+    {
+      "baseline": "tuned_heuristic",
+      "baseline_J": 22.7541,
+      "cvar_025_J": 82.939,
+      "gate_violations": 0,
+      "mean_J": 27.966,
+      "model": "Model 11: MAPPO (cmp)",
+      "status": "KILL/MARGINAL"
+    },
+    {
+      "baseline": "alphafire_teacher",
+      "baseline_J": 0.2736,
+      "cvar_025_J": 77.9919,
+      "gate_violations": 0,
+      "mean_J": 26.3265,
+      "model": "S7: Distilled Policy",
+      "status": "KILL/MARGINAL"
+    }
+  ],
+  "tag": "simulated-trained",
+  "weights": [
+    {
+      "path": "alphafire.pt",
+      "sha256": "c55fd1b2861a2f48c3b91e545be17656f659fbd582e9135b7a7873de26735f84"
+    },
+    {
+      "path": "alphafire.onnx",
+      "sha256": "a13d5c690ead35cea4623e52c5c10109a57628dd38ba3931dd88c8053058fd04"
+    },
+    {
+      "path": "world_model.pt",
+      "sha256": "d78e3b26a27aceee579213a58dbb31d82285c5274ca04691df391ec25b5c5a0f"
+    },
+    {
+      "path": "world_model.onnx",
+      "sha256": "c93e91beb22d689dfc1d0f042bffa8880734100a250333629eae640dffa696fa"
+    },
+    {
+      "path": "alphafire_adversarial.pt",
+      "sha256": "aa2b77385090c4e31bf5ff66fc984fe7dc32288312dcbec25704ded4ccd0d8df"
+    },
+    {
+      "path": "alphafire_adversarial.onnx",
+      "sha256": "06247890d153641fddc082079bd18d8f14f82043074253de1d4251f846eb1499"
+    },
+    {
+      "path": "mappo.pt",
+      "sha256": "51924e289912a24e128e8c45acbc22768c54a2636ab9ae030a9f4aa4b9fa6c15"
+    },
+    {
+      "path": "mappo.onnx",
+      "sha256": "5592c1ea491612499dc318eef20e8ce1df965d2fed3354d8714d9a1b55305979"
+    },
+    {
+      "path": "distilled_policy.pt",
+      "sha256": "7bedec08bb18bbb0691475405c45ec0f0a9afd39dd94777375371ff18a71d1bd"
+    },
+    {
+      "path": "distilled_policy.onnx",
+      "sha256": "ead8999014b647895ced4b638d1455bab0eb3ea12a194a7059b92fb32850f407"
+    }
+  ],
+  "weights_dir": "work/weights"
+}

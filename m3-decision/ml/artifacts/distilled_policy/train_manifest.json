@@ -1,0 +1,22 @@
+{
+  "compute_tier": "T0",
+  "config_hash": "2582cb71c36f56e0651ffd16ed521b508b5053ac3d24a7a09e13d0eee1073a7f",
+  "device": "cpu",
+  "flops": 36992,
+  "git_sha": "9e5f55f",
+  "model": "distilled_policy",
+  "onnx_parity": {
+    "max_abs_diff": 4.76837158203125e-07,
+    "onnx_path": "E:\\VS CODE\\Fire detection\\KAIROS\\m3-decision\\ml\\work\\weights\\distilled_policy.onnx",
+    "onnx_sha256": "ead8999014b647895ced4b638d1455bab0eb3ea12a194a7059b92fb32850f407",
+    "opset_version": 17,
+    "parity_passed": true,
+    "parity_tol": 0.0001,
+    "runtime": "onnxruntime_cpu",
+    "size_bytes": 11963
+  },
+  "params": 2017,
+  "seed": 31013,
+  "tag": "simulated-trained",
+  "wall_time_s": 0.687
+}

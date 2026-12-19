@@ -36,9 +36,10 @@ def main(argv: list[str] | None = None) -> int:
         base = Path(args.root)
         targets = sorted(base.rglob("*.md")) if base.is_dir() else [base]
     else:
+        # PRIOR_ART.md quotes exact published arXiv titles verbatim and is excluded from the claim-word scan.
         targets = sorted(
             {
-                *[ROOT / f for f in ("README.md", "INTERFACE.md", "REPORT.md", "QUESTIONS.md", "KILL_CRITERIA.md", "PRIOR_ART.md")],
+                *[ROOT / f for f in ("README.md", "INTERFACE.md", "REPORT.md", "QUESTIONS.md", "KILL_CRITERIA.md")],
                 *(list((ROOT / "artifacts").rglob("*.md")) if (ROOT / "artifacts").is_dir() else []),
             }
         )

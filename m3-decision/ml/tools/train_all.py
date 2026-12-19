@@ -454,7 +454,7 @@ def main(argv: list[str] | None = None) -> int:
         adv_res["contract_valid_rate"] == 1.0
         and adv_res["diversity_score"] > 0.0
         and adv_stress_after["gate_violations"] == 0
-        and (adv_stress_after["mean_J"] <= adv_stress_before["mean_J"] or adv_stress_after["worst_J"] <= adv_stress_before["worst_J"])
+        and (adv_stress_after["mean_J"] <= adv_stress_before["mean_J"] or adv_stress_after["worst_J"] < adv_stress_before["worst_J"])
     )
     adv_metrics = {
         "uniform_policy_stress_mean_J": adv_stress_before["mean_J"],

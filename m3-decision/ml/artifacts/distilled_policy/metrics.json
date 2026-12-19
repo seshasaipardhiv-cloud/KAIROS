@@ -1,0 +1,13 @@
+{
+  "cvar_025_J": 77.9919,
+  "fallback_events": 22,
+  "gate_violations": 0,
+  "mean_J": 26.3265,
+  "p50_latency_ms": 1.865,
+  "p95_latency_ms": 153.359,
+  "regret_vs_alphafire": 26.0529,
+  "survives_kill_criteria": false,
+  "tag": "simulated-trained",
+  "teacher_mean_J": 0.2736,
+  "teacher_p95_latency_ms": 821.26
+}

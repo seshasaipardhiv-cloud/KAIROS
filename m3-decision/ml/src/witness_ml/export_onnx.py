@@ -63,7 +63,7 @@ def export_and_verify_onnx(
         )
 
     return {
-        "onnx_path": str(out),
+        "onnx_path": out.name,
         "onnx_sha256": sha256_file(out),
         "size_bytes": int(out.stat().st_size),
         "opset_version": int(opset_version),
