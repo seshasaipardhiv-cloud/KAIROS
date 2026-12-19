@@ -1,0 +1,38 @@
+{
+  "params": 119580,
+  "wall_time_s": 1.858,
+  "macro_f1_ml": 0.7157,
+  "macro_f1_rule_baseline": 0.1837,
+  "per_kind_f1": {
+    "clean": 0.5556,
+    "unit_swap": 1.0,
+    "sentinel_run": 1.0,
+    "duplicate_row": 0.4545,
+    "spatial_shift": 1.0,
+    "res_mismatch": 0.0,
+    "wind_flip": 1.0
+  },
+  "per_kind_precision": {
+    "clean": 0.5,
+    "unit_swap": 1.0,
+    "sentinel_run": 1.0,
+    "duplicate_row": 0.3571,
+    "spatial_shift": 1.0,
+    "res_mismatch": 0.0,
+    "wind_flip": 1.0
+  },
+  "per_kind_recall": {
+    "clean": 0.625,
+    "unit_swap": 1.0,
+    "sentinel_run": 1.0,
+    "duplicate_row": 0.625,
+    "spatial_shift": 1.0,
+    "res_mismatch": 0.0,
+    "wind_flip": 1.0
+  },
+  "inpaint_mae_ml": 0.19557,
+  "inpaint_mae_bilinear_baseline": 0.16504,
+  "unseen_defect_detect_rate": 0.0,
+  "verdict": "KEPT",
+  "tag": "simulated-trained"
+}

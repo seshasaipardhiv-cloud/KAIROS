@@ -1,0 +1,126 @@
+{
+  "git_sha": "f625c8d",
+  "tag": "simulated-trained",
+  "models": [
+    {
+      "model": "FireMAE",
+      "verdict": "DROPPED",
+      "reason": "recon MSE 0.2223 vs mean-patch 0.1858; downstream wins=0/3 at n_labeled=32.",
+      "metrics": {
+        "params": 307072,
+        "wall_time_s": 3.379,
+        "masked_mse": 0.22227,
+        "mean_patch_baseline_mse": 0.18575,
+        "burned_area_mae_baseline": 4.1134,
+        "burned_area_mae_frozen": 4.2015,
+        "burned_area_mae_finetuned": 7.7409,
+        "arrival_mae_baseline": 0.6466,
+        "arrival_mae_frozen": 0.6955,
+        "regime_acc_baseline": 0.5,
+        "regime_acc_frozen": 0.375,
+        "verdict": "DROPPED",
+        "tag": "simulated-trained"
+      }
+    },
+    {
+      "model": "DataDefectModel",
+      "verdict": "KEPT",
+      "reason": "macro-F1 0.716 vs rule baseline 0.184; inpaint MAE 0.1956 vs bilinear 0.1650.",
+      "metrics": {
+        "params": 119580,
+        "wall_time_s": 1.858,
+        "macro_f1_ml": 0.7157,
+        "macro_f1_rule_baseline": 0.1837,
+        "per_kind_f1": {
+          "clean": 0.5556,
+          "unit_swap": 1.0,
+          "sentinel_run": 1.0,
+          "duplicate_row": 0.4545,
+          "spatial_shift": 1.0,
+          "res_mismatch": 0.0,
+          "wind_flip": 1.0
+        },
+        "per_kind_precision": {
+          "clean": 0.5,
+          "unit_swap": 1.0,
+          "sentinel_run": 1.0,
+          "duplicate_row": 0.3571,
+          "spatial_shift": 1.0,
+          "res_mismatch": 0.0,
+          "wind_flip": 1.0
+        },
+        "per_kind_recall": {
+          "clean": 0.625,
+          "unit_swap": 1.0,
+          "sentinel_run": 1.0,
+          "duplicate_row": 0.625,
+          "spatial_shift": 1.0,
+          "res_mismatch": 0.0,
+          "wind_flip": 1.0
+        },
+        "inpaint_mae_ml": 0.19557,
+        "inpaint_mae_bilinear_baseline": 0.16504,
+        "unseen_defect_detect_rate": 0.0,
+        "verdict": "KEPT",
+        "tag": "simulated-trained"
+      }
+    },
+    {
+      "model": "RegimeEncoder",
+      "verdict": "KEPT",
+      "reason": "ARI 1.000 vs k-means 0.737; linear probe acc 1.000 vs k-means 0.425.",
+      "metrics": {
+        "params": 19832,
+        "wall_time_s": 2.355,
+        "ari_ml": 1.0,
+        "ari_kmeans_baseline": 0.7367,
+        "linear_probe_acc_ml": 1.0,
+        "linear_probe_acc_kmeans_baseline": 0.425,
+        "stub_policy_gain": 0.18,
+        "verdict": "KEPT",
+        "tag": "simulated-trained"
+      }
+    },
+    {
+      "model": "FireNP",
+      "verdict": "KEPT",
+      "reason": "K=16 MAE 0.161 vs const 0.287 vs GBM 0.163; cov90=0.874.",
+      "metrics": {
+        "params": 26882,
+        "wall_time_s": 4.482,
+        "by_context_k": {
+          "4": {
+            "fire_np_mae": 0.1726,
+            "constant_mae": 0.2861,
+            "gbm_mae": 0.2096,
+            "coverage_90": 0.8108
+          },
+          "8": {
+            "fire_np_mae": 0.1629,
+            "constant_mae": 0.2885,
+            "gbm_mae": 0.1964,
+            "coverage_90": 0.8481
+          },
+          "16": {
+            "fire_np_mae": 0.1613,
+            "constant_mae": 0.2872,
+            "gbm_mae": 0.1625,
+            "coverage_90": 0.8742
+          },
+          "32": {
+            "fire_np_mae": 0.1313,
+            "constant_mae": 0.2749,
+            "gbm_mae": 0.1026,
+            "coverage_90": 0.9187
+          }
+        },
+        "bias_robustness_mae": {
+          "x0.6": 0.2096,
+          "x1.5": 0.2621
+        },
+        "verdict": "KEPT",
+        "tag": "simulated-trained"
+      }
+    }
+  ]
+}

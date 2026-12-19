@@ -1,0 +1,14 @@
+{
+  "rows": [
+    {
+      "variant": "kmeans_summary_stats",
+      "ari": 0.7367,
+      "probe_acc": 0.425
+    },
+    {
+      "variant": "ts2vec_infonce_encoder",
+      "ari": 1.0,
+      "probe_acc": 1.0
+    }
+  ]
+}

@@ -1,0 +1,14 @@
+{
+  "rows": [
+    {
+      "variant": "rule_audit",
+      "macro_f1": 0.1837,
+      "inpaint_mae": 0.16504
+    },
+    {
+      "variant": "unet_defect_model",
+      "macro_f1": 0.7157,
+      "inpaint_mae": 0.19557
+    }
+  ]
+}
