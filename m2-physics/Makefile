@@ -2,7 +2,7 @@ PYTHON ?= python3
 CARGO ?= $(HOME)/.cargo/bin/cargo
 RUST_PATH = $(HOME)/.cargo/bin:$(PATH)
 
-.PHONY: test conformance fixtures audit rust-test rust-conformance rust-wasm rust-bench
+.PHONY: test conformance fixtures audit rust-test rust-conformance rust-wasm rust-bench track-b
 
 test:
 	$(PYTHON) -m unittest discover -s tests -p "test_*.py" -v
@@ -37,3 +37,8 @@ rust-wasm:
 rust-bench:
 	cd rust/engine && PATH="$(RUST_PATH)" $(CARGO) bench --offline --locked --bench rollout
 	cd rust/planner && PATH="$(RUST_PATH)" $(CARGO) bench --offline --locked --bench arrival_fields
+
+track-b:
+	cd rust/filter && PATH="$(RUST_PATH)" $(CARGO) run --offline --locked --bin track_b -- \
+		--config ../../simulation/track_b_config.json \
+		--out ../../results/track_b

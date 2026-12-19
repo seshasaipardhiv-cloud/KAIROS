@@ -261,6 +261,93 @@ derived filter output, not an engine trace.
 
 ### 8. Future Considerations
 
-Review the memory cost and mask-history diversity approximation during S8
-experiments. The filter's Trace summary remains a binary 0.5-probability
-projection, not the underlying model's complete state history.
+The filter's Trace summary remains a binary 0.5-probability projection, not
+the underlying model's complete state history. S8 Track B evaluation is
+recorded in D-012.
+
+## D-012 — Evaluate the particle filter on a predeclared synthetic factorial
+
+- **Date:** 2026-12-19
+- **Category:** Filter evaluation and reproducibility
+- **Status:** Implemented
+- **Related Decisions:** D-003, D-011
+- **Affected Files:** `m2-physics/simulation/track_b_config.json`,
+  `m2-physics/rust/filter/src/bin/track_b.rs`, `m2-physics/results/track_b/`,
+  `m2-physics/Makefile`, `m2-physics/SPEC.md`, `m2-physics/README.md`,
+  `m2-physics/changes.md`, and this log
+
+### 1. Context and Problem
+
+S8 requires truth-known experiments comparing the S7 filter with a
+no-assimilation baseline across coarseness, delivery latency, and cloud-gap
+conditions. The exact factorial levels and scoring conventions needed to be
+fixed before evaluation to keep the results reproducible and interpretable.
+
+### 2. Decision
+
+Use the 2x2x2 design: 2x2 versus 4x4 coarse blocks, 0 versus 10 minutes of
+delivery latency, and 0 versus 0.5 per-frame probability of complete-frame
+dropout. Run both arms on the same 12 evaluation seeds in each setting. Use a
+synthetic 16x16 engine world with 16 prior particles and no parameter tuning.
+Generate exact block-average active fractions; a dropped observation is
+represented by an all-zero mask and ignored NaN payloads.
+
+Score per-run mean active IoU, truth-reached-cell arrival MAE with a fixed
+horizon-plus-one-step imputation for missed predictions, missed-arrival
+fraction, Brier score, and 10-bin ECE. Report minimum/mean pre-resampling ESS
+fractions, count of frames below 10% ESS, and resampling count.
+
+### 3. Rationale
+
+The three binary factors make the eight required conditions explicit. Paired
+seeds isolate arm comparisons from scenario variation. The full-frame mask
+preserves the contract rule that cloud gaps are not no-fire labels. Brier and
+ECE provide probabilistic calibration diagnostics, while thresholded IoU and
+arrival error capture separate operationally relevant simulator outcomes.
+
+### 4. Alternatives Considered
+
+No experiment levels or prior seed list had been specified. The chosen values
+are synthetic stress-test settings, not empirically calibrated sensor or
+weather distributions. The 12 seeds were fixed in the committed config before
+the campaign ran. No tuning phase applies to S8.
+
+### 5. Implementation Details
+
+- Added `simulation/track_b_config.json` as the versioned design and metric
+  manifest, including all evaluation seeds and model scales.
+- Added an offline Rust runner which uses the M2 engine as the truth and
+  particle propagator, the S7 block-average operator, counter-based synthetic
+  truth/prior weather, paired arms, and CSV output.
+- Added runner tests for the eight unique design IDs, fixed seed count,
+  empty-union IoU, missed-arrival imputation, Brier/ECE, and ESS diagnostics.
+- Added per-seed `metrics.csv` and 16-row grouped `summary.csv`.
+
+### 6. Consequences and Trade-offs
+
+The experiment is intentionally small and synthetic: the grid is uniform,
+truth observations have no additive sensor noise, weather is the only
+particle-perturbed physical input, and only 12 seeds are used. The result is
+not evidence of field performance. The fixed 0.1 ESS warning threshold is a
+diagnostic convention, not a correctness or safety bound.
+
+### 7. Verification and Testing
+
+- `cargo test --offline --locked --bin track_b` passed the 4 focused runner
+  tests.
+- `make -C m2-physics track-b` completed all 192 seed/design/arm runs and
+  emitted 192 detailed rows plus 16 grouped rows.
+- Across the 96 filter runs, mean IoU was 0.834 versus 0.797 for baseline,
+  Brier score was 0.0437 versus 0.0471, and 10-bin ECE was 0.0406 versus
+  0.0439. Filter arrival MAE was worse: 6.685 versus 5.990 minutes.
+- 77 of 96 filter runs crossed the predeclared low-ESS warning threshold;
+  those runs triggered 364 resampling events in total. The baseline had no
+  weight degeneracy because it performs no assimilation.
+
+### 8. Future Considerations
+
+The experiment indicates that better active-mask overlap and Brier score do
+not guarantee better arrival-time estimates. The high low-ESS warning rate
+and worse arrival MAE are limitations to investigate with larger ensembles,
+sensor noise, alternative likelihood scales, and more varied synthetic
+landscapes before making broader claims.

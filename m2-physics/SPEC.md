@@ -180,6 +180,27 @@ def noise(seed: int, cell_id: int, step: int, stream_id: int) -> int:
 - S8: run all eight baseline/target factorial combinations with predeclared,
   recorded seed sets; report IoU, arrival-time MAE, calibration, and
   degeneracy diagnostics.
+  - Use the 2x2x2 design in `simulation/track_b_config.json`: coarse blocks
+    of 2x2 versus 4x4 fine cells, 0 versus 10 minutes of delivery latency,
+    and 0 versus 0.5 per-frame probability of dropping a complete observation.
+    Compare the same 12 recorded evaluation seeds in the no-assimilation and
+    filter arms for each design cell. No parameters are tuned in S8.
+  - The synthetic 16x16, 10 m-cell experiment runs six 10-minute weather
+    intervals with 16 prior particles. Truth wind speed and direction are
+    drawn from the frozen counter RNG; prior particles use the broader scales
+    in the config. Observations are exact block-averaged active fractions
+    (no additive sensor noise); cloud gaps are independent complete-frame
+    drops encoded with `mask=0`.
+  - Score active-mask IoU at each delivery using the 0.5 probability
+    threshold; both-empty masks score 1. Arrival MAE is over cells reached by
+    truth, with a missed estimate imputed at horizon plus one time step;
+    also report the missed-cell fraction. Calibration is Brier score plus
+    10-bin expected calibration error over all cells and delivery frames.
+    Report min/mean pre-resampling ESS fractions, frames below 0.1 ESS
+    fraction, and resampling count. The 0.1 threshold is diagnostic only.
+  - Run with `make -C m2-physics track-b`; save per-run and grouped CSVs under
+    `results/track_b/`. These simulator experiments are not operational
+    forecasts and do not establish real-world filter performance.
 - Conformance validates output keys, shapes, dtypes, C-contiguity, metadata,
   and `run_hash` against `CONTRACT_v0.1.md`.
 

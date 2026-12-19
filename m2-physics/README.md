@@ -114,6 +114,20 @@ The model summary in `state_t` is thresholded at 0.5; it is not a replacement
 for the model's complete burning/burned state history. See `SPEC.md` and
 decision D-011 for the exact likelihood, latency, resampling, and hash rules.
 
+## Track B evaluation (S8)
+
+Run the predeclared 2x2x2 coarseness/latency/cloud-gap experiment against the
+no-assimilation baseline and filter using the 12 fixed evaluation seeds:
+
+```bash
+make -C m2-physics track-b
+```
+
+The configuration is recorded in `simulation/track_b_config.json`; per-seed
+metrics and grouped summaries are written to `results/track_b/`. The report
+states metric conventions and observed degeneracy. This is a synthetic
+simulation study, not operational fire prediction.
+
 The implementation follows the documented APIs for
 [`serde_json::Value`](https://docs.rs/serde_json/1.0.157/serde_json/value/enum.Value.html),
 [`zip::ZipArchive`](https://docs.rs/zip/9.10.0/zip/read/struct.ZipArchive.html),

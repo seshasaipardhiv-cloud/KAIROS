@@ -94,4 +94,19 @@
   delayed-observation replay, resampling diversity, determinism, grid
   validation, and Trace output). The archive test checks contract shapes,
   metadata, and the `run_hash` definition.
-- S8 Track B experiments remain outstanding.
+- S8 Track B evaluation is recorded in the following section.
+
+## S8 — Track B filter evaluation
+
+- Added a predeclared 2x2x2 experiment: 2x2/4x4 coarse blocks, 0/10 minute
+  observation delivery latency, and 0/50% complete-frame cloud-gap
+  probability. Both no-assimilation and filter arms use the same 12 recorded
+  evaluation seeds; no tuning is performed.
+- Added a Rust runner over a synthetic 16x16 truth-known engine scenario,
+  exact block-average observations, a counter-RNG prior ensemble, and
+  deterministic full-frame dropout masks. Added focused design and metric
+  tests plus `make -C m2-physics track-b`.
+- Wrote `results/track_b/metrics.csv` (192 paired run rows) and
+  `results/track_b/summary.csv` (16 arm/design summaries). See
+  `results/track_b/report.md` for scoring conventions, aggregate outcomes,
+  and the observed ESS-degeneracy warning.
