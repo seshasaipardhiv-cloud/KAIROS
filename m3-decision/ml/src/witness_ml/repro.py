@@ -63,8 +63,8 @@ def count_parameters(model: nn.Module) -> int:
     return int(sum(p.numel() for p in model.parameters()))
 
 
-def estimate_linear_flops(model: nn.Module, sample_inputs: tuple[torch.Tensor, ...]) -> int:
-    """Analytical forward-pass FLOPs estimate (2 * MACs) via forward hooks on Linear/MatMul modules."""
+def estimate_model_flops(model: nn.Module, sample_inputs: tuple[torch.Tensor, ...]) -> int:
+    """Analytical forward-pass FLOPs estimate (2 * MACs) for Linear layers and SetAttentionBlock matmuls."""
     total_flops = 0
     handles = []
 
@@ -73,9 +73,21 @@ def estimate_linear_flops(model: nn.Module, sample_inputs: tuple[torch.Tensor, .
         n_out = out.numel()
         total_flops += 2 * n_out * int(module.in_features)
 
+    def attn_hook(module: nn.Module, inp: tuple[torch.Tensor, ...], out: torch.Tensor) -> None:
+        nonlocal total_flops
+        # Q @ K^T and attn @ V: each is 2 * B * H * N * N * d_head FLOPs
+        x = inp[0]
+        if x.ndim == 3:
+            b, n, _d = int(x.shape[0]), int(x.shape[1]), int(x.shape[2])
+            h = int(getattr(module, "n_heads"))
+            dh = int(getattr(module, "d_head"))
+            total_flops += 4 * b * h * n * n * dh
+
     for m in model.modules():
         if isinstance(m, nn.Linear):
             handles.append(m.register_forward_hook(linear_hook))
+        elif hasattr(m, "n_heads") and hasattr(m, "d_head") and hasattr(m, "qkv"):
+            handles.append(m.register_forward_hook(attn_hook))
 
     was_training = model.training
     model.eval()
@@ -87,6 +99,11 @@ def estimate_linear_flops(model: nn.Module, sample_inputs: tuple[torch.Tensor, .
             h.remove()
         model.train(was_training)
     return int(total_flops)
+
+
+def estimate_linear_flops(model: nn.Module, sample_inputs: tuple[torch.Tensor, ...]) -> int:
+    """Backward-compatible wrapper returning model FLOPs including self-attention matmuls."""
+    return estimate_model_flops(model, sample_inputs)
 
 
 def save_checkpoint(
@@ -108,6 +125,7 @@ def save_checkpoint(
         "seed": int(seed),
         "config_hash": str(cfg_hash),
         "torch_rng_state": torch.get_rng_state(),
+        "cuda_rng_state": torch.cuda.get_rng_state_all() if torch.cuda.is_available() else None,
         "np_rng_state": np.random.get_state(),
         "py_rng_state": random.getstate(),
     }
@@ -127,6 +145,8 @@ def load_checkpoint(
         optimizer.load_state_dict(ckpt["optimizer_state"])
     if "torch_rng_state" in ckpt:
         torch.set_rng_state(ckpt["torch_rng_state"])
+    if ckpt.get("cuda_rng_state") is not None and torch.cuda.is_available():
+        torch.cuda.set_rng_state_all(ckpt["cuda_rng_state"])
     if "np_rng_state" in ckpt:
         np.random.set_state(ckpt["np_rng_state"])
     if "py_rng_state" in ckpt:

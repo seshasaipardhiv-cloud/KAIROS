@@ -46,7 +46,7 @@ from witness_ml.ood import OODDetector
 from witness_ml.representation import SUMMARY_DIM, TOKEN_DIM, build_tokens
 from witness_ml.repro import (
     count_parameters,
-    estimate_linear_flops,
+    estimate_model_flops,
     get_git_sha,
     resolve_device,
     save_checkpoint,
@@ -132,6 +132,97 @@ def _quantile_calibration_xy(net, samples, device) -> tuple[list[float], list[fl
     return [round(float(t), 4) for t in taus], emp
 
 
+def _binned_calibration_xy(preds: np.ndarray, obs: np.ndarray, n_bins: int = 5) -> tuple[list[float], list[float]]:
+    if preds.size == 0 or obs.size == 0:
+        return [], []
+    order = np.argsort(preds)
+    p_s = preds[order]
+    o_s = obs[order]
+    k = max(1, min(int(n_bins), int(preds.size)))
+    chunks_p = np.array_split(p_s, k)
+    chunks_o = np.array_split(o_s, k)
+    xs = [round(float(np.mean(cp)), 4) for cp in chunks_p if cp.size > 0]
+    ys = [round(float(np.mean(co)), 4) for co in chunks_o if co.size > 0]
+    return xs, ys
+
+
+def _wm_reward_calibration_xy(model: LatentWorldModel, trajs: list[dict[str, Any]], device: torch.device) -> tuple[list[float], list[float]]:
+    if not trajs:
+        return [], []
+    s_all = np.concatenate([t["s"] for t in trajs], axis=0)
+    a_all = np.concatenate([t["a"] for t in trajs], axis=0)
+    r_true = np.concatenate([t["r"] for t in trajs], axis=0).astype(np.float64)
+    model.eval()
+    with torch.no_grad():
+        _ns, r_pred, _z = model(torch.from_numpy(s_all).to(device), torch.from_numpy(a_all).to(device))
+        r_hat = r_pred.cpu().numpy().astype(np.float64)
+    return _binned_calibration_xy(r_hat, r_true, n_bins=5)
+
+
+def _mappo_value_calibration_xy(net, scenarios, cfg: dict[str, Any], device: torch.device, max_steps: int) -> tuple[list[float], list[float]]:
+    max_c = int(cfg["scenario"]["max_candidates"])
+    gamma = float(cfg["mappo"]["gamma"])
+    j_sc = float(cfg["scenario"]["j_scale"])
+    max_front = max(1, int(net.cand_start) - int(cfg["scenario"]["max_units"]))
+    preds: list[float] = []
+    obs_rets: list[float] = []
+    net.eval()
+    with torch.no_grad():
+        for land, wea, scen, arr in scenarios:
+            eng = StubWildfireEngine(land, wea, scen, cfg)
+            st = eng.init_state()
+            prev_J = float(eng.compute_metrics(st)["J"])
+            step_vals: list[float] = []
+            step_rews: list[float] = []
+            for _ in range(min(max_steps, eng.horizon)):
+                cands = build_candidate_segments(eng, st, arr, max_candidates=max_c)
+                if not st.units:
+                    break
+                v_list = []
+                for ui in range(len(st.units)):
+                    feas = action_feasibility_mask(eng, st, ui, cands)
+                    tok = build_tokens(eng, st, arr, cands, active_unit_idx=ui, max_front_tokens=max_front)
+                    fm = np.zeros(max_c, dtype=np.float32)
+                    fm[: len(feas)] = feas.astype(np.float32)
+                    _lg, val = net(
+                        torch.from_numpy(tok["tokens"]).unsqueeze(0).to(device),
+                        torch.from_numpy(tok["valid_mask"]).unsqueeze(0).to(device),
+                        torch.from_numpy(fm).unsqueeze(0).to(device),
+                    )
+                    v_list.append(float(val.item()))
+                acts, _viol, _fb = mappo_actions(net, eng, st, arr, cfg, device)
+                st, _ = eng.step(st, acts, record_history=False)
+                cur_J = float(eng.compute_metrics(st)["J"])
+                step_vals.append(float(np.mean(v_list)))
+                step_rews.append(-(cur_J - prev_J) / max(j_sc, 1.0))
+                prev_J = cur_J
+            g = 0.0
+            for v_t, r_t in zip(reversed(step_vals), reversed(step_rews)):
+                g = r_t + gamma * g
+                preds.append(v_t)
+                obs_rets.append(g)
+    return _binned_calibration_xy(np.asarray(preds, np.float64), np.asarray(obs_rets, np.float64), n_bins=5)
+
+
+def _distill_confidence_calibration_xy(student, teacher, samples, device: torch.device) -> tuple[list[float], list[float]]:
+    if not samples:
+        return [], []
+    toks = torch.from_numpy(np.stack([s["tokens"] for s in samples])).to(device)
+    vm = torch.from_numpy(np.stack([s["valid_mask"] for s in samples])).to(device)
+    fm = torch.from_numpy(np.stack([s["feas_mask"] for s in samples])).to(device)
+    student.eval()
+    teacher.eval()
+    with torch.no_grad():
+        s_logits = student(toks, vm, fm)
+        t_logits, _tq = teacher(toks, vm, fm)
+        s_probs = torch.softmax(s_logits, dim=-1).cpu().numpy() * fm.cpu().numpy()
+        s_probs = s_probs / np.maximum(s_probs.sum(axis=1, keepdims=True), 1e-12)
+        t_probs = torch.softmax(t_logits, dim=-1).cpu().numpy() * fm.cpu().numpy()
+        conf = np.max(s_probs, axis=1)
+        correct = (np.argmax(s_probs, axis=1) == np.argmax(t_probs, axis=1)).astype(np.float64)
+    return _binned_calibration_xy(conf.astype(np.float64), correct, n_bins=5)
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description="Run full M3 ML v2 training, evaluation, ONNX export, and artifact bundling.")
     parser.add_argument("--tier", default="T0")
@@ -158,9 +249,11 @@ def main(argv: list[str] | None = None) -> int:
     stress_suite = build_stress_suite(cfg)
     stress_list = list(stress_suite.values())
     max_c = int(cfg["scenario"]["max_candidates"])
-    eval_steps = min(8, int(cfg["scenario"]["horizon_steps"]))
+    max_front = int(cfg["scenario"]["max_front_tokens"])
+    eval_steps = min(int(cfg["eval"]["eval_steps"]), int(cfg["scenario"]["horizon_steps"]))
     parity_tol = float(cfg["eval"]["onnx_parity_tol"])
-    n_tok = 8 + int(cfg["scenario"]["max_units"]) + max_c
+    n_tok = max_front + int(cfg["scenario"]["max_units"]) + max_c
+    n_select_adv = int(cfg["adversarial"]["n_select"])
 
     sample_toks = torch.randn(1, n_tok, TOKEN_DIM)
     sample_vm = torch.ones(1, n_tok)
@@ -320,7 +413,7 @@ def main(argv: list[str] | None = None) -> int:
             "git_sha": git_sha,
             "config_hash": cfg_h,
             "params": count_parameters(af_net),
-            "flops": estimate_linear_flops(af_net, (sample_toks, sample_vm, sample_fm)),
+            "flops": estimate_model_flops(af_net, (sample_toks, sample_vm, sample_fm)),
             "wall_time_s": round(af_wall, 3),
             "onnx_parity": af_onnx,
             "ood_detector": ood.to_dict(),
@@ -393,24 +486,20 @@ def main(argv: list[str] | None = None) -> int:
         "rollout_errors": wm_horizon_errs,
         "tag": MODEL_TAG_SIMULATED,
     }
-    h_keys = sorted(int(k) for k in wm_horizon_errs["world_model_mse_by_horizon"])
+    wm_cal_x, wm_cal_y = _wm_reward_calibration_xy(wm, ev_trajs, device)
     write_model_bundle(
         out_root / "model_9_world_model",
         "Model 9: Latent World Model + CEM MPC",
         MODEL_TAG_SIMULATED,
-        {"model": "model_9_world_model", "tag": MODEL_TAG_SIMULATED, "compute_tier": tier, "device": str(device), "seed": seed + 9, "git_sha": git_sha, "config_hash": cfg_h, "params": count_parameters(wm), "flops": estimate_linear_flops(wm, (sample_summ, sample_act)), "wall_time_s": round(wm_wall, 3), "onnx_parity": wm_onnx},
+        {"model": "model_9_world_model", "tag": MODEL_TAG_SIMULATED, "compute_tier": tier, "device": str(device), "seed": seed + 9, "git_sha": git_sha, "config_hash": cfg_h, "params": count_parameters(wm), "flops": estimate_model_flops(wm, (sample_summ, sample_act)), "wall_time_s": round(wm_wall, 3), "onnx_parity": wm_onnx},
         wm_metrics,
         [
             {"variant": "persistence_h1", "h1_mse": h1_pers, "mean_J": heur_eval["mean_J"]},
             {"variant": "world_model_cem_mpc", "h1_mse": h1_wm, "mean_J": wm_eval["mean_J"]},
         ],
         {"xlabel": "Training trajectories", "ylabel": "Held-out horizon-1 MSE", "sizes": scale_sizes, "values": wm_scale_vals},
-        (
-            [float(h) for h in h_keys],
-            [float(wm_horizon_errs["world_model_mse_by_horizon"][str(h)]) for h in h_keys],
-            "Rollout horizon (steps)",
-            "Summary MSE",
-        ),
+        (wm_cal_x, wm_cal_y, "Predicted 1-step reward (-dJ/scale)", "Observed 1-step reward (-dJ/scale)"),
+        notes="Open-loop multi-step rollout MSE vs persistence is stored in metrics.json['rollout_errors'].",
     )
     survival_rows.append({"model": "Model 9: World Model", "baseline": "heuristic+persist", "mean_J": wm_metrics["mean_J"], "baseline_J": heur_eval["mean_J"], "cvar_025_J": wm_metrics["cvar_025_J"], "gate_violations": wm_metrics["gate_violations"], "status": "SURVIVE" if wm_survives else "KILL/MARGINAL"})
 
@@ -430,7 +519,7 @@ def main(argv: list[str] | None = None) -> int:
         lambda eng, arr: eng.rollout_policy(lambda e, s: tuned_heuristic_actions(e, s, arr, max_c)[0], max_steps=5)[1]["J"],
         seed=seed + 10,
         n_candidates=int(cfg["adversarial"]["candidates_per_iter"]),
-        n_select=4,
+        n_select=n_select_adv,
     )
     adv_samples, _ = collect_warmstart_samples(adv_res["selected"], cfg, max_steps_per_scenario=2)
     adv_opt, _ = train_alphafire_on_samples(adv_net, warm_samples + adv_samples, epochs=int(cfg["adversarial"]["finetune_epochs"]), batch_size=int(cfg["alphafire"]["batch_size"]), lr=float(cfg["alphafire"]["lr"]), device=device, seed=seed + 10)
@@ -465,34 +554,48 @@ def main(argv: list[str] | None = None) -> int:
         "heuristic_stress_mean_J": heur_stress["mean_J"],
         "contract_valid_rate": adv_res["contract_valid_rate"],
         "diversity_score": adv_res["diversity_score"],
+        "selected_regrets": adv_res["regrets"],
         "gate_violations": adv_stress_after["gate_violations"],
         "survives_kill_criteria": bool(adv_survives),
         "tag": MODEL_TAG_SIMULATED,
     }
     adv_scale_vals = []
-    for k_sz in (2, 4, 6, 8):
-        r_tmp = generate_adversarial_scenarios(
-            cfg,
-            lambda eng, arr: eng.rollout_policy(lambda e, s: tuned_heuristic_actions(e, s, arr, max_c)[0], max_steps=3)[1]["J"],
-            lambda eng, arr: eng.rollout_policy(lambda e, s: [{"unit_id": u.unit_id, "kind": "hold", "cells": [], "amount": 0.0} for u in s.units], max_steps=3)[1]["J"],
-            seed=seed + k_sz,
-            n_candidates=k_sz,
-            n_select=min(3, k_sz),
+    for k_sz in scale_sizes:
+        sub_warm = warm_samples[: max(4, int(len(warm_samples) * (k_sz / max(len(train_scens), 1))))]
+        set_deterministic(seed + 250 + k_sz)
+        tmp_adv = build_alphafire_from_cfg(cfg)
+        tmp_adv.load_state_dict(af_net.state_dict())
+        train_alphafire_on_samples(
+            tmp_adv,
+            sub_warm + adv_samples,
+            epochs=int(cfg["adversarial"]["finetune_epochs"]),
+            batch_size=int(cfg["alphafire"]["batch_size"]),
+            lr=float(cfg["alphafire"]["lr"]),
+            device=device,
+            seed=seed + 250 + k_sz,
         )
-        adv_scale_vals.append(r_tmp["diversity_score"])
+        ev_adv = _eval_policy_on_scenarios(
+            stress_list,
+            cfg,
+            lambda e, s, a, _n=tmp_adv: (lambda r: (r[0], r[1], int(r[2])))(alphafire_actions(_n, e, s, a, cfg, device, n_simulations=4)),
+            max_steps=eval_steps,
+        )
+        adv_scale_vals.append(ev_adv["mean_J"])
+    adv_cal_x, adv_cal_y = _quantile_calibration_xy(adv_net, val_samples, device)
     write_model_bundle(
         out_root / "model_10_adversarial",
         "Model 10: Adversarial Scenario Designer (Minimax Regret + Diversity)",
         MODEL_TAG_SIMULATED,
-        {"model": "model_10_adversarial", "tag": MODEL_TAG_SIMULATED, "compute_tier": tier, "device": str(device), "seed": seed + 10, "git_sha": git_sha, "config_hash": cfg_h, "params": count_parameters(adv_net), "flops": estimate_linear_flops(adv_net, (sample_toks, sample_vm, sample_fm)), "wall_time_s": round(adv_wall, 3), "onnx_parity": adv_onnx},
+        {"model": "model_10_adversarial", "tag": MODEL_TAG_SIMULATED, "compute_tier": tier, "device": str(device), "seed": seed + 10, "git_sha": git_sha, "config_hash": cfg_h, "params": count_parameters(adv_net), "flops": estimate_model_flops(adv_net, (sample_toks, sample_vm, sample_fm)), "wall_time_s": round(adv_wall, 3), "onnx_parity": adv_onnx},
         adv_metrics,
         [
             {"variant": "heuristic_stress", "stress_mean_J": heur_stress["mean_J"], "stress_worst_J": heur_stress["worst_J"]},
             {"variant": "uniform_trained_alphafire", "stress_mean_J": adv_stress_before["mean_J"], "stress_worst_J": adv_stress_before["worst_J"]},
             {"variant": "adversarial_finetuned_alphafire", "stress_mean_J": adv_stress_after["mean_J"], "stress_worst_J": adv_stress_after["worst_J"]},
         ],
-        {"xlabel": "Candidate pool size", "ylabel": "Selected diversity score", "sizes": [2, 4, 6, 8], "values": adv_scale_vals},
-        ([float(i + 1) for i in range(len(adv_res["regrets"]))], [float(x) for x in adv_res["regrets"]], "Selected scenario rank", "Minimax regret"),
+        {"xlabel": "Base training scenarios (+ adversarial batch)", "ylabel": "Held-out stress mean J (lower better)", "sizes": scale_sizes, "values": adv_scale_vals},
+        (adv_cal_x, adv_cal_y, "Nominal quantile tau", "Empirical coverage"),
+        notes="Selected scenario minimax regrets and diversity score are recorded in metrics.json['selected_regrets'] and metrics.json['diversity_score'].",
     )
     survival_rows.append({"model": "Model 10: Adversarial", "baseline": "uniform_alphafire", "mean_J": adv_metrics["adversarial_policy_stress_mean_J"], "baseline_J": adv_stress_before["mean_J"], "cvar_025_J": adv_stress_after["cvar_025_J"], "gate_violations": adv_metrics["gate_violations"], "status": "SURVIVE" if adv_survives else "KILL/MARGINAL"})
 
@@ -524,12 +627,14 @@ def main(argv: list[str] | None = None) -> int:
         mp_scale_vals.append(_eval_policy_on_scenarios(eval_scens[:3], cfg, lambda e, s, a, _n=tmp_mp: (lambda r: (r[0], r[1], int(r[2])))(mappo_actions(_n, e, s, a, cfg, device)), max_steps=5)["mean_J"])
 
     mp_survives = mp_eval["gate_violations"] == 0 and mp_eval["mean_J"] <= heur_eval["mean_J"]
+    mp_cal_x, mp_cal_y = _mappo_value_calibration_xy(mp_net, eval_scens, cfg, device, max_steps=eval_steps)
     mp_metrics = {
         "mean_J": mp_eval["mean_J"],
         "cvar_025_J": mp_eval["cvar_025_J"],
         "heuristic_mean_J": heur_eval["mean_J"],
         "return_std_across_updates": mp_info["return_std_across_updates"],
         "mean_clip_frac": mp_info["mean_clip_frac"],
+        "update_returns": [round(float(x), 4) for x in mp_info["update_returns"]],
         "p95_latency_ms": mp_eval["p95_latency_ms"],
         "gate_violations": mp_eval["gate_violations"],
         "label": "comparison_baseline_not_novelty",
@@ -540,15 +645,15 @@ def main(argv: list[str] | None = None) -> int:
         out_root / "model_11_mappo",
         "Model 11: MAPPO (Comparison Baseline, NOT Novelty)",
         MODEL_TAG_SIMULATED,
-        {"model": "model_11_mappo", "tag": MODEL_TAG_SIMULATED, "compute_tier": tier, "device": str(device), "seed": seed + 11, "git_sha": git_sha, "config_hash": cfg_h, "params": count_parameters(mp_net), "flops": estimate_linear_flops(mp_net, (sample_toks, sample_vm, sample_fm)), "wall_time_s": round(mp_wall, 3), "onnx_parity": mp_onnx},
+        {"model": "model_11_mappo", "tag": MODEL_TAG_SIMULATED, "compute_tier": tier, "device": str(device), "seed": seed + 11, "git_sha": git_sha, "config_hash": cfg_h, "params": count_parameters(mp_net), "flops": estimate_model_flops(mp_net, (sample_toks, sample_vm, sample_fm)), "wall_time_s": round(mp_wall, 3), "onnx_parity": mp_onnx},
         mp_metrics,
         [
             {"variant": "tuned_heuristic_baseline", "mean_J": heur_eval["mean_J"], "return_std": 0.0},
             {"variant": "mappo_comparison", "mean_J": mp_eval["mean_J"], "return_std": mp_info["return_std_across_updates"]},
         ],
         {"xlabel": "Training scenarios", "ylabel": "Held-out mean J (lower better)", "sizes": scale_sizes, "values": mp_scale_vals},
-        ([float(i + 1) for i in range(len(mp_info["update_returns"]))], [float(x) for x in mp_info["update_returns"]], "PPO update", "Mean episode return (-dJ)"),
-        notes="Labeled strictly as a comparison baseline (not novelty). Update instability is reported directly via return_std_across_updates and mean_clip_frac.",
+        (mp_cal_x, mp_cal_y, "Predicted critic value V(s)", "Observed discounted return"),
+        notes="Labeled strictly as a comparison baseline (not novelty). Update instability is reported directly via return_std_across_updates, mean_clip_frac, and update_returns in metrics.json.",
     )
     survival_rows.append({"model": "Model 11: MAPPO (cmp)", "baseline": "tuned_heuristic", "mean_J": mp_metrics["mean_J"], "baseline_J": heur_eval["mean_J"], "cvar_025_J": mp_metrics["cvar_025_J"], "gate_violations": mp_metrics["gate_violations"], "status": "SURVIVE" if mp_survives else "KILL/MARGINAL"})
 
@@ -592,6 +697,7 @@ def main(argv: list[str] | None = None) -> int:
         train_distilled_policy(tmp_st, sub_buf, epochs=8, batch_size=16, lr=float(cfg["distill"]["lr"]), device=device, seed=seed + k_sz)
         st_scale_vals.append(_eval_policy_on_scenarios(eval_scens[:3], cfg, lambda e, s, a, _n=tmp_st: (lambda r: (r[0], r[1], int(r[2]["search_fallbacks"] > 0)))(distilled_actions_with_fallback(_n, af_net, e, s, a, cfg, device, confidence_threshold=0.0)), max_steps=5)["mean_J"])
 
+    st_cal_x, st_cal_y = _distill_confidence_calibration_xy(student, af_net, val_samples, device)
     st_metrics = {
         "mean_J": st_eval["mean_J"],
         "cvar_025_J": st_eval["cvar_025_J"],
@@ -601,6 +707,7 @@ def main(argv: list[str] | None = None) -> int:
         "p95_latency_ms": st_eval["p95_latency_ms"],
         "teacher_p95_latency_ms": af_eval_eq_budget["p95_latency_ms"],
         "fallback_events": st_eval["fallbacks"],
+        "final_kl_loss": round(float(st_losses[-1]), 6) if st_losses else 0.0,
         "gate_violations": st_eval["gate_violations"],
         "survives_kill_criteria": bool(st_survives),
         "tag": MODEL_TAG_SIMULATED,
@@ -609,22 +716,23 @@ def main(argv: list[str] | None = None) -> int:
         out_root / "distilled_policy",
         "Distilled Fast Policy (AlphaFire Student + Search Fallback)",
         MODEL_TAG_SIMULATED,
-        {"model": "distilled_policy", "tag": MODEL_TAG_SIMULATED, "compute_tier": tier, "device": str(device), "seed": seed + 12, "git_sha": git_sha, "config_hash": cfg_h, "params": count_parameters(student), "flops": estimate_linear_flops(student, (sample_toks, sample_vm, sample_fm)), "wall_time_s": round(st_wall, 3), "onnx_parity": st_onnx},
+        {"model": "distilled_policy", "tag": MODEL_TAG_SIMULATED, "compute_tier": tier, "device": str(device), "seed": seed + 12, "git_sha": git_sha, "config_hash": cfg_h, "params": count_parameters(student), "flops": estimate_model_flops(student, (sample_toks, sample_vm, sample_fm)), "wall_time_s": round(st_wall, 3), "onnx_parity": st_onnx},
         st_metrics,
         [
             {"variant": "alphafire_teacher", "mean_J": af_eval_eq_budget["mean_J"], "p95_latency_ms": af_eval_eq_budget["p95_latency_ms"]},
             {"variant": "distilled_with_fallback", "mean_J": st_eval["mean_J"], "p95_latency_ms": st_eval["p95_latency_ms"]},
         ],
         {"xlabel": "Training buffer fraction (equiv scenarios)", "ylabel": "Held-out mean J (no fallback)", "sizes": scale_sizes, "values": st_scale_vals},
-        ([float(i + 1) for i in range(len(st_losses))], [float(x) for x in st_losses], "Epoch", "Distillation KL loss"),
+        (st_cal_x, st_cal_y, "Student max predicted probability", "Empirical teacher-match accuracy"),
+        notes="Calibrates the low-confidence search fallback threshold against the AlphaFire teacher policy on held-out val samples.",
     )
     survival_rows.append({"model": "S7: Distilled Policy", "baseline": "alphafire_teacher", "mean_J": st_metrics["mean_J"], "baseline_J": af_eval_eq_budget["mean_J"], "cvar_025_J": st_metrics["cvar_025_J"], "gate_violations": st_metrics["gate_violations"], "status": "SURVIVE" if st_survives else "KILL/MARGINAL"})
 
     # Survival table + MANIFEST.json
     st_lines = [
-        "# Survival Table (`m3-ml2-v1.0`)",
+        "# Survival Table (`m3-decision/ml`)",
         "",
-        f"Tier: `{tier}` | Device: `{device}` | Git SHA: `{git_sha}` | Config hash: `{cfg_h}` | Tag: `{MODEL_TAG_SIMULATED}`",
+        f"Tier: `{tier}` | Device: `{device}` | Eval steps: `{eval_steps}`/{cfg['scenario']['horizon_steps']} | Git SHA: `{git_sha}` | Config hash: `{cfg_h}` | Tag: `{MODEL_TAG_SIMULATED}`",
         "",
         "| Model | Baseline | Model mean J | Baseline J | CVaR_0.25(J) | Gate viols | Status |",
         "| --- | --- | --- | --- | --- | --- | --- |",

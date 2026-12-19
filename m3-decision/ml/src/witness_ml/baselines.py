@@ -80,6 +80,8 @@ def full_rollout_actions(
             trial_acts = base_prefix + [act]
             s_tmp, _ = engine.step(state, trial_acts, record_history=False)
             for _ in range(max(0, int(rollout_depth) - 1)):
+                if s_tmp.tick >= engine.horizon:
+                    break
                 h_acts, _ = tuned_heuristic_actions(engine, s_tmp, arrival_fields, max_candidates=max_candidates)
                 s_tmp, _ = engine.step(s_tmp, h_acts, record_history=False)
             j_val = float(engine.compute_metrics(s_tmp)["J"])

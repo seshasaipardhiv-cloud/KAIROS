@@ -1,13 +1,14 @@
 {
-  "cvar_025_J": 77.9919,
-  "fallback_events": 22,
+  "cvar_025_J": 197.0823,
+  "fallback_events": 69,
+  "final_kl_loss": 0.581469,
   "gate_violations": 0,
-  "mean_J": 26.3265,
-  "p50_latency_ms": 1.865,
-  "p95_latency_ms": 153.359,
-  "regret_vs_alphafire": 26.0529,
-  "survives_kill_criteria": false,
+  "mean_J": 66.438,
+  "p50_latency_ms": 2.157,
+  "p95_latency_ms": 233.762,
+  "regret_vs_alphafire": 0.149,
+  "survives_kill_criteria": true,
   "tag": "simulated-trained",
-  "teacher_mean_J": 0.2736,
-  "teacher_p95_latency_ms": 821.26
+  "teacher_mean_J": 66.289,
+  "teacher_p95_latency_ms": 283.32
 }

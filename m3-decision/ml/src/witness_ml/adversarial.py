@@ -13,21 +13,46 @@ from .stubs.stub_engine import StubWildfireEngine, make_stub_scenario
 
 
 def scenario_param_vector(scenario: dict[str, Any], weather: dict[str, np.ndarray], landscape: dict[str, np.ndarray]) -> np.ndarray:
-    """Compact normalized scenario descriptor for diversity regularization."""
+    """Compact normalized scenario descriptor including wind shift & secondary ignitions for diversity."""
     g = scenario["config"]["grid"]
     rows, cols = max(int(g["rows"]) - 1, 1), max(int(g["cols"]) - 1, 1)
-    ig0 = scenario["ignitions"][0]
+    dt_min = float(g["dt_min"])
+    horizon = max(int(weather["t_min"].size), 1)
+    horizon_min = max(horizon * dt_min, 1.0)
+    igs = scenario["ignitions"]
+    ig0 = igs[0]
+    if len(igs) > 1:
+        sec_r = float(np.mean([float(x["row"]) for x in igs[1:]])) / rows
+        sec_c = float(np.mean([float(x["col"]) for x in igs[1:]])) / cols
+        sec_t = float(np.mean([float(x["t_min"]) for x in igs[1:]])) / horizon_min
+    else:
+        sec_r, sec_c, sec_t = float(ig0["row"]) / rows, float(ig0["col"]) / cols, 0.0
+
+    # Detect largest circular step change in wind_to_deg as wind_shift_step proxy
+    wd = np.asarray(weather["wind_to_deg"], dtype=np.float64)
+    if wd.size >= 2:
+        diffs = np.abs(((np.diff(wd) + 180.0) % 360.0) - 180.0)
+        shift_step_norm = float(np.argmax(diffs) + 1) / float(horizon) if float(np.max(diffs)) > 1e-3 else 0.0
+    else:
+        shift_step_norm = 0.0
+
     w_mean = float(np.mean(weather["wind_speed_ms"])) / 40.0
-    w_std = float(np.std(weather["wind_to_deg"])) / 180.0
+    w_spd_std = float(np.std(weather["wind_speed_ms"])) / 20.0
+    w_dir_std = float(np.std(weather["wind_to_deg"])) / 180.0
     moist = float(np.mean(landscape["m_dead"]))
     u_frac = float(len(scenario["units"])) / 8.0
     return np.array(
         [
             float(ig0["row"]) / rows,
             float(ig0["col"]) / cols,
-            float(len(scenario["ignitions"])) / 4.0,
+            float(len(igs)) / 4.0,
+            sec_r,
+            sec_c,
+            sec_t,
             w_mean,
-            w_std,
+            w_spd_std,
+            w_dir_std,
+            shift_step_norm,
             moist,
             u_frac,
         ],
@@ -80,12 +105,17 @@ def generate_adversarial_scenarios(
     reference_eval_fn: Callable[[StubWildfireEngine, dict[str, np.ndarray]], float],
     seed: int = 0,
     n_candidates: int | None = None,
-    n_select: int = 4,
+    n_select: int | None = None,
     diversity_weight: float | None = None,
 ) -> dict[str, Any]:
     """Generate contract-validated scenarios maximizing minimax regret + pairwise diversity."""
     adv_cfg = cfg["adversarial"]
     k_cand = int(adv_cfg["candidates_per_iter"] if n_candidates is None else n_candidates)
+    k_sel = int(adv_cfg["n_select"] if n_select is None else n_select)
+    if k_cand <= 0:
+        raise ValueError(f"n_candidates must be positive, got {k_cand}")
+    if k_sel <= 0:
+        raise ValueError(f"n_select must be positive, got {k_sel}")
     div_w = float(adv_cfg["diversity_weight"] if diversity_weight is None else diversity_weight)
     horizon = int(cfg["scenario"]["horizon_steps"])
     g = cfg["grid"]
@@ -95,7 +125,7 @@ def generate_adversarial_scenarios(
 
     pool = []
     valid_count = 0
-    for ci in range(max(1, k_cand)):
+    for ci in range(k_cand):
         sc_seed = int(seed) + ci * 73 + 11
         w_before = 360.0 * uniform01(sc_seed, 1, ci, 701)
         w_after = (w_before + 60.0 + 180.0 * uniform01(sc_seed, 2, ci, 702)) % 360.0
@@ -140,7 +170,7 @@ def generate_adversarial_scenarios(
     # Greedy submodular selection combining regret + minimum pairwise L2 distance (novelty/diversity)
     selected = []
     remaining = list(pool)
-    for _ in range(min(int(n_select), len(remaining))):
+    for _ in range(min(k_sel, len(remaining))):
         if not selected:
             best_i = max(range(len(remaining)), key=lambda i: remaining[i]["regret"])
         else:

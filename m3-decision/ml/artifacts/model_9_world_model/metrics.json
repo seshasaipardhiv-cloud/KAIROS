@@ -1,26 +1,26 @@
 {
-  "cvar_025_J": 0.8244,
+  "cvar_025_J": 160.642,
   "drift_resync_triggered": true,
   "gate_violations": 0,
-  "heuristic_mean_J": 22.7541,
-  "horizon_1_mse": 0.034284,
-  "mean_J": 0.5025,
-  "p95_latency_ms": 409.545,
-  "persistence_h1_mse": 0.050697,
+  "heuristic_mean_J": 101.2908,
+  "horizon_1_mse": 0.037386,
+  "mean_J": 53.8089,
+  "p95_latency_ms": 28.63,
+  "persistence_h1_mse": 0.061113,
   "rollout_errors": {
     "persistence_mse_by_horizon": {
-      "1": 0.050697,
-      "2": 0.011608,
-      "3": 0.003413,
-      "4": 0.025061,
-      "5": 0.008001
+      "1": 0.061113,
+      "2": 0.015081,
+      "3": 0.003422,
+      "4": 0.029717,
+      "5": 0.009369
     },
     "world_model_mse_by_horizon": {
-      "1": 0.034284,
-      "2": 0.085806,
-      "3": 0.355189,
-      "4": 1.268131,
-      "5": 3.897654
+      "1": 0.037386,
+      "2": 0.082754,
+      "3": 0.363765,
+      "4": 1.351679,
+      "5": 4.430988
     }
   },
   "survives_kill_criteria": true,

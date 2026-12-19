@@ -44,14 +44,28 @@ class TestContractConformance(unittest.TestCase):
         manifest = json.loads((art / "MANIFEST.json").read_text(encoding="utf-8"))
         self.assertEqual(manifest["tag"], "simulated-trained")
         self.assertTrue((art / "survival_table.md").is_file())
+        surv_md = (art / "survival_table.md").read_text(encoding="utf-8")
         for row in manifest.get("survival", []):
             self.assertEqual(int(row["gate_violations"]), 0)
+            matching = [ln for ln in surv_md.splitlines() if f"| {row['model']} |" in ln]
+            self.assertEqual(len(matching), 1, f"Missing/duplicate survival row for {row['model']}")
+            self.assertIn(f"**{row['status']}**", matching[0])
         for sub in ("model_8_alphafire", "model_9_world_model", "model_10_adversarial", "model_11_mappo", "distilled_policy"):
             d = art / sub
             for fname in ("model_card.md", "train_manifest.json", "metrics.json", "calibration.png", "ablation.csv", "scaling_curve.json", "scaling_curve.png"):
                 self.assertTrue((d / fname).is_file(), f"Missing {d / fname}")
             tm = json.loads((d / "train_manifest.json").read_text(encoding="utf-8"))
-            self.assertTrue(tm["onnx_parity"]["parity_passed"], f"ONNX parity not verified for {sub}")
+            op = tm["onnx_parity"]
+            self.assertTrue(op["parity_passed"], f"ONNX parity not verified for {sub}")
+            self.assertNotIn("/", op["onnx_path"])
+            self.assertNotIn("\\", op["onnx_path"])
+            self.assertNotIn(":", op["onnx_path"])
+            self.assertTrue(op.get("dynamic_batch", False))
+            self.assertIn(4, op.get("batches_verified", []))
+            sc = json.loads((d / "scaling_curve.json").read_text(encoding="utf-8"))
+            self.assertGreaterEqual(len(sc["sizes"]), 4)
+            if sub == "model_10_adversarial":
+                self.assertIn("stress", sc["ylabel"].lower())
 
 
 if __name__ == "__main__":

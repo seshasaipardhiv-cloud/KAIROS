@@ -1,22 +1,27 @@
 {
   "compute_tier": "T0",
-  "config_hash": "2582cb71c36f56e0651ffd16ed521b508b5053ac3d24a7a09e13d0eee1073a7f",
+  "config_hash": "625d5302716e381c5aa0e16d500df222e52f48a6ce65e3bc1bad38c5cb641c20",
   "device": "cpu",
-  "flops": 467264,
-  "git_sha": "9e5f55f",
+  "flops": 540992,
+  "git_sha": "8d3eff9",
   "model": "model_10_adversarial",
   "onnx_parity": {
-    "max_abs_diff": 1.1920928955078125e-06,
-    "onnx_path": "E:\\VS CODE\\Fire detection\\KAIROS\\m3-decision\\ml\\work\\weights\\alphafire_adversarial.onnx",
-    "onnx_sha256": "06247890d153641fddc082079bd18d8f14f82043074253de1d4251f846eb1499",
+    "batches_verified": [
+      1,
+      4
+    ],
+    "dynamic_batch": true,
+    "max_abs_diff": 2.384185791015625e-06,
+    "onnx_path": "alphafire_adversarial.onnx",
+    "onnx_sha256": "3269d6edfecc752b605a83687aacd15baf5b7e35288a79d23a51f9b6e713d471",
     "opset_version": 17,
     "parity_passed": true,
     "parity_tol": 0.0001,
     "runtime": "onnxruntime_cpu",
-    "size_bytes": 64955
+    "size_bytes": 69059
   },
   "params": 12554,
   "seed": 31011,
   "tag": "simulated-trained",
-  "wall_time_s": 11.763
+  "wall_time_s": 11.655
 }

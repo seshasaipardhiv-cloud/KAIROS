@@ -1,16 +1,16 @@
 {
   "sizes": [
-    2,
     4,
-    6,
-    8
+    8,
+    12,
+    16
   ],
   "values": [
-    0.65425,
-    0.704957,
-    0.535885,
-    0.549715
+    58.3354,
+    58.3354,
+    58.7294,
+    58.3354
   ],
-  "xlabel": "Candidate pool size",
-  "ylabel": "Selected diversity score"
+  "xlabel": "Base training scenarios (+ adversarial batch)",
+  "ylabel": "Held-out stress mean J (lower better)"
 }

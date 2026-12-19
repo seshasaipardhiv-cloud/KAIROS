@@ -6,10 +6,10 @@
     16
   ],
   "values": [
-    0.2771,
-    54.7494,
-    35.4858,
-    0.2771
+    36.6882,
+    82.8162,
+    82.8162,
+    30.9079
   ],
   "xlabel": "Training scenarios",
   "ylabel": "Held-out mean J (lower better)"

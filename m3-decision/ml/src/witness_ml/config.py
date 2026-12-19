@@ -56,7 +56,10 @@ def load_tier_config(tier_or_path: str | Path = "T0") -> dict[str, Any]:
     ]
     if "stress_seed_start" in sp:
         s0 = int(sp["stress_seed_start"])
-        ranges.append(("stress", range(s0, s0 + 16)))
+        s_cnt = int(sp["stress_count"])
+        if s_cnt <= 0:
+            raise ValueError(f"splits.stress_count must be positive, got {s_cnt}")
+        ranges.append(("stress", range(s0, s0 + s_cnt)))
     for i in range(len(ranges)):
         for j in range(i + 1, len(ranges)):
             n1, r1 = ranges[i]

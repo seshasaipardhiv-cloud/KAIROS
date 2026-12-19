@@ -75,7 +75,7 @@ def build_tokens(
     arrival_fields: dict[str, np.ndarray],
     candidates: list[dict[str, Any]],
     active_unit_idx: int = 0,
-    max_front_tokens: int = 8,
+    max_front_tokens: int | None = None,
     max_units: int | None = None,
     max_candidates: int | None = None,
 ) -> dict[str, np.ndarray]:
@@ -92,8 +92,13 @@ def build_tokens(
     r_denom = float(max(rows - 1, 1))
     c_denom = float(max(cols - 1, 1))
     horizon_min = float(engine.horizon * engine.dt_min)
+    max_front = int(max_front_tokens if max_front_tokens is not None else engine.cfg["scenario"]["max_front_tokens"])
     max_u = int(max_units if max_units is not None else engine.cfg["scenario"]["max_units"])
     max_c = int(max_candidates if max_candidates is not None else engine.cfg["scenario"]["max_candidates"])
+    if len(state.units) > max_u:
+        raise ValueError(f"Unit count {len(state.units)} exceeds token capacity max_units={max_u}")
+    if state.units and not (0 <= active_unit_idx < len(state.units)):
+        raise ValueError(f"active_unit_idx={active_unit_idx} out of range for {len(state.units)} units")
     t_idx = min(state.tick, engine.horizon - 1)
     w_rad = float(np.deg2rad(float(engine.weather["wind_to_deg"][t_idx])))
     total_cells = float(max(rows * cols, 1))
@@ -112,7 +117,7 @@ def build_tokens(
         pri = float(engine.landscape["asset_value"][br_i, bc_i]) + float(arrival_fields["burn_prob"][br_i, bc_i])
         front_scored.append((pri, br_i, bc_i))
     front_scored.sort(key=lambda x: (-x[0], x[1], x[2]))
-    for i in range(max_front_tokens):
+    for i in range(max_front):
         if i < len(front_scored):
             _, br, bc = front_scored[i]
             asp = float(engine.landscape["aspect_rad"][br, bc])
@@ -140,7 +145,7 @@ def build_tokens(
             valid_list.append(0.0)
 
     # 2. Variable-count Unit tokens (padded to max_u)
-    active_u = state.units[min(active_unit_idx, len(state.units) - 1)] if state.units else None
+    active_u = state.units[active_unit_idx] if state.units else None
     diag = float(np.hypot(rows, cols))
     for ui in range(max_u):
         if ui < len(state.units):
@@ -174,7 +179,7 @@ def build_tokens(
             valid_list.append(0.0)
 
     # 3. Candidate cut-segment tokens (padded to max_c)
-    kind_map = {"hold": 0.0, "observe": 0.2, "drop": 0.5, "build_line": 0.75, "direct_attack": 1.0}
+    kind_map = {"hold": 0.0, "observe": 0.2, "move": 0.35, "drop": 0.5, "build_line": 0.75, "direct_attack": 1.0}
     cand_start = len(tokens_list)
     cand_indices = np.arange(cand_start, cand_start + max_c, dtype=np.int64)
     cand_valid = np.zeros(max_c, dtype=np.float32)
@@ -257,7 +262,7 @@ class SetAttentionBlock(nn.Module):
         scores = torch.matmul(q, k.transpose(-2, -1)) / math.sqrt(float(self.d_head))
         # Mask padded keys with large negative constant (safe for float32 & ONNX)
         inv_mask = (1.0 - valid_mask).unsqueeze(1).unsqueeze(2)  # (B, 1, 1, N)
-        scores = scores - inv_mask * 1.0e4
+        scores = scores - inv_mask * 1.0e9
         attn = F.softmax(scores, dim=-1)
         out = torch.matmul(attn, v).transpose(1, 2).contiguous().view(b, n, d)
         x = x + self.proj(out)
