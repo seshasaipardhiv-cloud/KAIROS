@@ -61,3 +61,10 @@ out/
 Thumbs.db
 *.swp
 *.swo
+
+# Small, reproducible M2 contract fixtures
+!m2-physics/fixtures/
+!m2-physics/fixtures/*.npz
+!m2-physics/fixtures/**/*.npz
+!m2-physics/fixtures/*.json
+!m2-physics/fixtures/**/*.json
