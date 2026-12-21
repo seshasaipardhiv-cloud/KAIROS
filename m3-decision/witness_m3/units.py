@@ -39,6 +39,7 @@ class UnitSpec:
     observe_cost_steps: int
     can_build_line: bool
     can_suppress: bool
+    is_aerial: bool = False
 
 
 def load_unit_specs(path: str | Path | None = None) -> dict[str, UnitSpec]:
@@ -46,13 +47,15 @@ def load_unit_specs(path: str | Path | None = None) -> dict[str, UnitSpec]:
     raw = load_yaml(yaml_path)
     specs: dict[str, UnitSpec] = {}
     for name, d in raw["unit_types"].items():
+        max_slope = float(d["max_slope_deg"])
+        is_aerial = bool(d["is_aerial"]) if "is_aerial" in d else max_slope >= 89.0
         specs[name] = UnitSpec(
             unit_type=str(name),
             speed_cells_per_step=int(d["speed_cells_per_step"]),
             capacity=float(d["capacity"]),
             cooldown_steps=int(d["cooldown_steps"]),
             refill_steps=int(d["refill_steps"]),
-            max_slope_deg=float(d["max_slope_deg"]),
+            max_slope_deg=max_slope,
             suppression_effect=float(d["suppression_effect"]),
             line_build_cost_s=float(d["line_build_cost_s"]),
             can_observe=bool(d.get("can_observe", False)),
@@ -60,6 +63,7 @@ def load_unit_specs(path: str | Path | None = None) -> dict[str, UnitSpec]:
             observe_cost_steps=int(d.get("observe_cost_steps", 0)),
             can_build_line=bool(d.get("can_build_line", True)),
             can_suppress=bool(d.get("can_suppress", True)),
+            is_aerial=is_aerial,
         )
     return specs
 
@@ -103,8 +107,7 @@ class Unit:
         if self.state == UnitState.LOST:
             return self._record("IDLE", self.cell, None, "unit_already_lost", dt_s)
 
-        is_aerial = self.spec.max_slope_deg >= 89.0
-        if fire_state_at_cell == CellState.BURNING and not is_aerial:
+        if fire_state_at_cell == CellState.BURNING and not self.spec.is_aerial:
             self.state = UnitState.LOST
             self.assigned_target = None
             return self._record("WITHDRAW", self.cell, None, "overtaken_by_fire", dt_s)
@@ -225,6 +228,8 @@ class Unit:
         travel_steps: int | None = None,
     ) -> dict[str, Any]:
         """Tactical safety retreat toward `safe_cell` (records WITHDRAW action)."""
+        if self.state == UnitState.LOST:
+            raise ValueError(f"Unit {self.unit_id} is LOST and cannot withdraw")
         old = self.cell
         if travel_steps is not None:
             self.travel_cells += max(0, int(travel_steps))
@@ -232,9 +237,8 @@ class Unit:
             self.travel_cells += abs(safe_cell[0] - old[0]) + abs(safe_cell[1] - old[1])
         self.cell = safe_cell
         self.assigned_target = None
-        if self.state != UnitState.LOST:
-            self.state = UnitState.MOVING
-            self.withdraw_count += 1
+        self.state = UnitState.MOVING
+        self.withdraw_count += 1
         return self._record("WITHDRAW", old, safe_cell, reason, dt_s)
 
     def _record(

@@ -97,39 +97,82 @@ def solve_cut_with_rust(
     return json.loads(proc.stdout)
 
 
-def extract_line_target_cells(solution: dict[str, Any], state: np.ndarray) -> list[tuple[int, int]]:
-    """Extract ordered unburned primal cells adjacent to non-anchor cut edges for dispatch."""
+def extract_line_target_cells(
+    solution: dict[str, Any],
+    state: np.ndarray,
+    *,
+    protected_assets: set[tuple[int, int]] | None = None,
+    close_diagonals: bool = True,
+) -> list[tuple[int, int]]:
+    """Extract ordered unburned primal cells adjacent to non-anchor cut edges for dispatch.
+
+    When `close_diagonals=True` (default, matching 8-connected fire spread in StubEngine),
+    adds diagonal corner-closure cells at L-bends of the cut so fire cannot leap diagonally
+    between two orthogonally adjacent barrier cells. Protected asset cells are never targeted
+    for line construction (avoiding bulldozing assets).
+    """
     h, w = state.shape
+    assets = protected_assets or set()
     edges = solution.get("feasible_edges") if solution.get("is_partial") else solution.get("cut_edges", [])
     seen: set[tuple[int, int]] = set()
     targets: list[tuple[int, int]] = []
-    enclosed = {tuple(c) for c in solution.get("enclosed_cells", [])}
+    enclosed = {(int(c[0]), int(c[1])) for c in solution.get("enclosed_cells", [])}
     for e in edges:
         if e.get("is_anchor"):
             continue
         pa = e.get("primal_a")
         pb = e.get("primal_b")
         picked = False
-        # Prefer building line on the outside unburned cell
+        # Prefer building line on the outside unburned non-asset cell
         for rc in (pb, pa):
             if rc is None:
                 continue
             r, c = int(rc[0]), int(rc[1])
             if not (0 <= r < h and 0 <= c < w):
                 continue
-            if (r, c) in enclosed or (r, c) in seen:
+            if (r, c) in enclosed or (r, c) in seen or (r, c) in assets:
                 continue
             if state[r, c] == CellState.UNBURNED:
                 seen.add((r, c))
                 targets.append((r, c))
                 picked = True
                 break
-        # Non-anchor exterior boundary edge: keep the in-bounds unburned cell instead of silently dropping
+        # Non-anchor exterior boundary edge: keep the in-bounds unburned non-asset cell
         if not picked and (pa is None or pb is None):
             rc = pa if pb is None else pb
             if rc is not None:
                 r, c = int(rc[0]), int(rc[1])
-                if 0 <= r < h and 0 <= c < w and (r, c) not in seen and state[r, c] == CellState.UNBURNED:
+                if (
+                    0 <= r < h
+                    and 0 <= c < w
+                    and (r, c) not in seen
+                    and (r, c) not in assets
+                    and state[r, c] == CellState.UNBURNED
+                ):
                     seen.add((r, c))
                     targets.append((r, c))
+
+    if close_diagonals and targets and enclosed:
+        # Seal every diagonal corner around an enclosed cell whose two orthogonal neighbors
+        # are both blocked (built line or pre-existing barrier).
+        existing_barriers = {
+            (int(p[0]), int(p[1])) for p in np.argwhere(state == CellState.BARRIER)
+        }
+        blocked = existing_barriers | seen
+        corners_to_add: list[tuple[int, int]] = []
+        for er, ec in sorted(enclosed):
+            for dr in (-1, 1):
+                for dc in (-1, 1):
+                    nr, nc = er + dr, ec + dc
+                    if not (0 <= nr < h and 0 <= nc < w):
+                        continue
+                    diag = (nr, nc)
+                    if diag in enclosed or diag in blocked or diag in assets:
+                        continue
+                    orth_a = (er + dr, ec)
+                    orth_b = (er, ec + dc)
+                    if orth_a in blocked and orth_b in blocked and state[nr, nc] == CellState.UNBURNED:
+                        blocked.add(diag)
+                        corners_to_add.append(diag)
+        targets.extend(corners_to_add)
     return targets

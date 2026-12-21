@@ -50,6 +50,7 @@ class StubArrivalFields:
         *,
         current_state: np.ndarray | None = None,
         current_time_s: float = 0.0,
+        current_step_idx: int | None = None,
         base_wind_speed_mps: float | None = None,
         base_wind_dir_deg: float | None = None,
         wind_bias_deg: float = 0.0,
@@ -59,6 +60,15 @@ class StubArrivalFields:
         rng = np.random.default_rng(int(seed))
         h = int(config["grid"]["rows"])
         w = int(config["grid"]["cols"])
+        dt_s = float(config["time"]["dt_s"])
+        horizon = int(config["time"]["horizon_steps"])
+        step_offset = (
+            int(current_step_idx)
+            if current_step_idx is not None
+            else max(0, int(round(float(current_time_s) / max(dt_s, 1e-6))))
+        )
+        if current_state is not None and current_state.shape != (h, w):
+            raise ValueError(f"current_state shape {current_state.shape} != grid {(h, w)}")
         base_ws = (
             float(base_wind_speed_mps)
             if base_wind_speed_mps is not None
@@ -87,16 +97,22 @@ class StubArrivalFields:
                 sp_scale = float(max(0.25, 1.0 + rng.normal(0.0, self.spread_scale_sigma)))
                 m_cfg["weather"]["wind_speed_mps"] = max(0.0, base_ws * ws_mult)
                 m_cfg["weather"]["wind_dir_deg"] = _wrap_deg(base_wd + wd_shift)
-                # Propagate perturbation to scheduled wind events so ensemble doesn't collapse
+                # Shift future wind events relative to step_offset and drop already-elapsed ones
                 if "wind_events" in m_cfg:
                     perturbed_events = []
                     for ev in m_cfg["wind_events"]:
+                        rel_step = int(ev["step"]) - step_offset
+                        if rel_step <= 0:
+                            continue
                         ev_copy = dict(ev)
+                        ev_copy["step"] = rel_step
                         ev_copy["wind_speed_mps"] = max(0.0, float(ev["wind_speed_mps"]) * ws_mult)
                         ev_copy["wind_dir_deg"] = _wrap_deg(float(ev["wind_dir_deg"]) + wd_shift)
                         perturbed_events.append(ev_copy)
                     m_cfg["wind_events"] = perturbed_events
                 if current_state is not None:
+                    # Clamp remaining forecast horizon so replans never overshoot episode end
+                    m_cfg["time"]["horizon_steps"] = max(1, horizon - step_offset)
                     # Re-seed ignitions from BURNING; treat BOTH BARRIER and BURNED as non-burnable
                     m_cfg["ignitions"] = np.argwhere(current_state == CellState.BURNING).tolist()
                     non_burn = (current_state == CellState.BARRIER) | (current_state == CellState.BURNED)

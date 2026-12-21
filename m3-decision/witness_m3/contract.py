@@ -52,7 +52,11 @@ class Trace:
     metadata: dict[str, Any]
 
     def validate(self) -> None:
+        if self.state.ndim != 3:
+            raise ValueError(f"state must be 3D (T+1, H, W), got {self.state.ndim}D")
         t_plus_1, h, w = self.state.shape
+        if t_plus_1 < 1 or h < 1 or w < 1:
+            raise ValueError(f"Trace state dimensions must be positive, got {self.state.shape}")
         if self.state.dtype != np.uint8:
             raise ValueError(f"state dtype must be uint8, got {self.state.dtype}")
         if self.fuel.shape != (t_plus_1, h, w) or self.fuel.dtype != np.float32:
@@ -73,11 +77,16 @@ class Trace:
             raise ValueError("Invariant violated: invalid CellState code detected in Trace")
         if np.any(~np.isfinite(self.time_s)) or np.any(np.diff(self.time_s) < 0.0):
             raise ValueError("Invariant violated: non-monotonic or non-finite time_s in Trace")
-        # No reburn check: once BURNED (2), never returns to BURNING (1) or UNBURNED (0)
+        # Monotonicity checks: no reburn, BARRIER stays BARRIER, fuel never increases
         for t in range(1, t_plus_1):
             prev_burned = self.state[t - 1] == CellState.BURNED
             if np.any(prev_burned & (self.state[t] != CellState.BURNED)):
                 raise ValueError(f"Invariant violated: reburn/state change from BURNED at step {t}")
+            prev_barrier = self.state[t - 1] == CellState.BARRIER
+            if np.any(prev_barrier & (self.state[t] != CellState.BARRIER)):
+                raise ValueError(f"Invariant violated: state change from BARRIER at step {t}")
+            if np.any(self.fuel[t] > self.fuel[t - 1] + np.float32(1e-6)):
+                raise ValueError(f"Invariant violated: fuel increased at step {t}")
         prov = self.metadata.get("provenance", {})
         if prov.get("data_tag") not in {"observed", "derived", "forecast", "simulated"}:
             raise ValueError("Trace metadata missing valid provenance.data_tag")
@@ -135,7 +144,16 @@ class ArrivalFields:
                 raise ValueError(f"{name} shape {arr.shape} != {(h, w)}")
             if np.any(np.isnan(arr)):
                 raise ValueError(f"{name} must not contain NaN")
+        for name, arr in (("p20", self.p20), ("p50", self.p50), ("p80", self.p80)):
+            if np.any(arr < 0.0):
+                raise ValueError(f"{name} must be non-negative (or +inf)")
         if np.any(~np.isfinite(self.burn_prob)) or np.any(self.burn_prob < 0.0) or np.any(self.burn_prob > 1.0):
             raise ValueError("burn_prob must be finite and lie in [0, 1]")
         if np.any(self.p20 > self.p50) or np.any(self.p50 > self.p80):
             raise ValueError("Quantile monotonicity violated: require p20 <= p50 <= p80")
+        if self.members is not None:
+            for idx, m in enumerate(self.members):
+                if m.shape != (h, w):
+                    raise ValueError(f"members[{idx}] shape {m.shape} != {(h, w)}")
+                if np.any(np.isnan(m)) or np.any(m < 0.0):
+                    raise ValueError(f"members[{idx}] must be >= 0 or +inf (no NaN/negatives)")

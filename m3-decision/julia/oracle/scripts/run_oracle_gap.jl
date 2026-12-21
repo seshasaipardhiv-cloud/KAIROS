@@ -34,13 +34,13 @@ function make_random_instance(rng::AbstractRNG, idx::Int)
 
     cell_build_time_s = [round(5.0 + 15.0 * rand(rng), digits=2) for _ in 1:n]
 
-    # Mix loose, tight, and infeasible p20 profiles to stress global time-feasibility!
+    # Mix loose, tight, and infeasible p20 profiles (including p20=0.0 on fires, p20=null, and margin>0)
     regime = rand(rng)
     p20_s = Vector{Union{Nothing,Float64}}(undef, n)
     if regime < 0.55
         # Loose regime
         for i in 1:n
-            p20_s[i] = round(120.0 + 180.0 * rand(rng), digits=2)
+            p20_s[i] = rand(rng) < 0.05 ? nothing : round(120.0 + 180.0 * rand(rng), digits=2)
         end
     elseif regime < 0.85
         # Tight coupled regime (where iterative pruning vs global MIP can diverge!)
@@ -53,6 +53,13 @@ function make_random_instance(rng::AbstractRNG, idx::Int)
             p20_s[i] = round(15.0 + 25.0 * rand(rng), digits=2)
         end
     end
+    # Stress real-world fire-border semantics: half of instances set p20=0.0 on active fire cells
+    if rand(rng) < 0.5
+        for f in fires
+            p20_s[f[1] * cols + f[2] + 1] = 0.0
+        end
+    end
+    safety_margin = rand(rng) < 0.4 ? round(0.05 + 0.20 * rand(rng), digits=2) : 0.0
 
     return Dict(
         "instance_id" => "rand_$(lpad(idx, 4, '0'))_$(rows)x$(cols)",
@@ -66,7 +73,7 @@ function make_random_instance(rng::AbstractRNG, idx::Int)
         "travel_s" => round(2.0 + 8.0 * rand(rng), digits=2),
         "egress_s" => round(2.0 + 8.0 * rand(rng), digits=2),
         "boundary_is_anchor" => rand(rng) < 0.8,
-        "safety_margin_fraction" => 0.0,
+        "safety_margin_fraction" => safety_margin,
     )
 end
 
@@ -142,7 +149,7 @@ function verify_cut_solution(inst, edges, cut_edge_ids::Vector{Int}, reported_co
     total_time = travel_s + recomputed + egress_s
     for e in edges
         if (e.edge_id in cut_set) && !e.is_anchor && e.cost_s > 1e-12 && e.p20_s !== nothing
-            lim = e.p20_s * (1.0 - margin)
+            lim = e.p20_s * (1.0 - margin) - 1e-6
             if total_time > lim + 1e-5
                 return false, "time_violation: edge=$(e.edge_id) total=$(total_time) lim=$(lim)"
             end
@@ -343,12 +350,12 @@ function main()
         println(io, "| Rust feasible / Oracle infeasible | $(length(oracle_missed_feasible)) |")
         println(io, "| Independent verification failures (Rust / Oracle) | $(length(rust_invalid)) / $(length(oracle_invalid)) |")
         println(io, "| Stated relative gap threshold | $(GAP_FLAG_THRESHOLD_REL * 100)% |")
-        println(io, "| Relative gap — median | $(round(med_rel * 100, digits=4))% |")
-        println(io, "| Relative gap — p95 | $(round(p95_rel * 100, digits=4))% |")
-        println(io, "| Relative gap — worst | $(round(max_rel * 100, digits=4))% |")
-        println(io, "| Absolute gap — median | $(round(med_abs, digits=4)) s |")
-        println(io, "| Absolute gap — p95 | $(round(p95_abs, digits=4)) s |")
-        println(io, "| Absolute gap — worst | $(round(max_abs, digits=4)) s |")
+        println(io, "| Relative gap — median | $(med_rel) |")
+        println(io, "| Relative gap — p95 | $(p95_rel) |")
+        println(io, "| Relative gap — worst | $(max_rel) |")
+        println(io, "| Absolute gap — median | $(med_abs) s |")
+        println(io, "| Absolute gap — p95 | $(p95_abs) s |")
+        println(io, "| Absolute gap — worst | $(max_abs) s |")
         println(io, "| Rust batch runtime (measured) | $(round(t_rust, digits=4)) s |")
         println(io, "| Julia/JuMP+HiGHS runtime (measured) | $(round(t_oracle, digits=4)) s |")
         println(io)
@@ -388,8 +395,8 @@ function main()
     end
 
     println("ORACLE_GAP_DONE n=$(N_INSTANCES) both_feas=$(both_feasible) both_infeas=$(both_infeasible) flagged=$(length(flagged)) rust_missed=$(length(rust_missed_feasible)) oracle_missed=$(length(oracle_missed_feasible)) rust_inv=$(length(rust_invalid)) oracle_inv=$(length(oracle_invalid)) med_rel=$(med_rel) p95_rel=$(p95_rel) max_rel=$(max_rel)")
-    if !isempty(rust_invalid) || !isempty(oracle_invalid)
-        error("Oracle gap verifier reported invalid solutions: rust=$(length(rust_invalid)), oracle=$(length(oracle_invalid))")
+    if !isempty(rust_invalid) || !isempty(oracle_invalid) || !isempty(rust_missed_feasible) || !isempty(oracle_missed_feasible) || !isempty(flagged)
+        error("Oracle gap check failed: rust_inv=$(length(rust_invalid)) oracle_inv=$(length(oracle_invalid)) rust_missed=$(length(rust_missed_feasible)) oracle_missed=$(length(oracle_missed_feasible)) flagged=$(length(flagged))")
     end
 end
 

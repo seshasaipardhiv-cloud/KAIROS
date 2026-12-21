@@ -31,7 +31,15 @@ def init(
 ) -> dict[str, Any]:
     """§7: init(landscape, weather, scenario) -> SimState dict."""
     validate_contract_scenario(scenario)
+    grid = scenario["config"]["grid"]
+    exp_h, exp_w = int(grid["rows"]), int(grid["cols"])
     h, w = landscape["fuel_load_kgm2"].shape
+    if (h, w) != (exp_h, exp_w):
+        raise ValueError(f"Landscape shape {(h, w)} != scenario grid {(exp_h, exp_w)}")
+    if len(weather.get("wind_speed_ms", ())) == 0 or len(weather.get("wind_to_deg", ())) == 0:
+        raise ValueError("Weather wind arrays must be non-empty")
+    if not np.all(np.isfinite(weather["wind_speed_ms"])) or not np.all(np.isfinite(weather["wind_to_deg"])):
+        raise ValueError("Weather wind arrays must be finite")
     state = np.full((h, w), CONTRACT_STATE_UNBURNED, dtype=np.int8)
     arrival_min = np.full((h, w), np.inf, dtype=np.float32)
     burnout_min = np.full((h, w), np.inf, dtype=np.float32)
@@ -121,6 +129,8 @@ def step(
                 elif kind == "drop":
                     if amt < 0.0 or not math.isfinite(amt):
                         raise ValueError(f"drop amount must be finite and >= 0, got {amt}")
+                    if state[r, c] in (CONTRACT_STATE_NON_BURNABLE, CONTRACT_STATE_BURNED):
+                        continue
                     moist_boost[r, c] = np.float32(moist_boost[r, c] + amt)
                     suppression[r, c] = np.float32(min(1.0, float(suppression[r, c]) + 0.5 * amt))
                     events.append({"tick": tick, "type": "drop", "rc": [r, c], "amount": amt})
@@ -132,6 +142,7 @@ def step(
                         fuel_remaining[r, c] = np.float32(max(0.0, float(fuel_remaining[r, c]) * (1.0 - min(1.0, amt))))
                         fuel_cap = float(landscape["fuel_load_kgm2"][r, c])
                         if float(suppression[r, c]) >= 1.0 or float(fuel_remaining[r, c]) <= 0.25 * max(fuel_cap, 1e-6):
+                            fuel_remaining[r, c] = np.float32(0.0)
                             state[r, c] = CONTRACT_STATE_BURNED
                             burnout_min[r, c] = np.float32(t_now_min)
                             events.append({"tick": tick, "type": "extinguished", "rc": [r, c]})

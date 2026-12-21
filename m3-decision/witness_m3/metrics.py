@@ -42,9 +42,13 @@ def compute_metrics(
     asset_value_total = float(sum(float(a["value"]) for a in assets))
     assets_burned = 0
     asset_value_lost = 0.0
+    init_state = trace.state[0]
     for a in assets:
         r, c = int(a["cell"][0]), int(a["cell"][1])
-        if burned_mask[r, c]:
+        if not (0 <= r < h and 0 <= c < w):
+            raise ValueError(f"Asset {a.get('id', '?')} cell {[r, c]} out of bounds for {(h, w)}")
+        bulldozed = (init_state[r, c] != CellState.BARRIER) and (final_state[r, c] == CellState.BARRIER)
+        if burned_mask[r, c] or bulldozed:
             assets_burned += 1
             asset_value_lost += float(a["value"])
     asset_value_saved = max(0.0, asset_value_total - asset_value_lost)

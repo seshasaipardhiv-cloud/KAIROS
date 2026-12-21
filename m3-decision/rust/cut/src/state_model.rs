@@ -164,6 +164,15 @@ impl UnitModel {
                         },
                         true,
                     )
+                } else if self.mode == UnitMode::Cooldown {
+                    let mode = if self.active_task.is_some() {
+                        UnitMode::Moving
+                    } else {
+                        UnitMode::Idle
+                    };
+                    (UnitModel { mode, ..self }, true)
+                } else if self.mode == UnitMode::Refilling {
+                    (UnitModel { mode: UnitMode::Idle, ..self }, true)
                 } else {
                     (self, true)
                 }

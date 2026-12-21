@@ -16,6 +16,7 @@ unit_types:
     observe_cost_steps: 1
     can_build_line: true
     can_suppress: true
+    is_aerial: false
 
   engine_truck:
     description: "Type-3/6 style ground engine (faster on roads, slope-limited) [ASSUMPTION]"
@@ -31,6 +32,7 @@ unit_types:
     observe_cost_steps: 1
     can_build_line: true
     can_suppress: true
+    is_aerial: false
 
   dozer:
     description: "Heavy equipment for indirect containment line construction [ASSUMPTION]"
@@ -46,6 +48,7 @@ unit_types:
     observe_cost_steps: 0
     can_build_line: true
     can_suppress: true
+    is_aerial: false
 
   scout_uav:
     description: "Unmanned aerial scout for information-gathering ('observe') actions [ASSUMPTION]"
@@ -61,3 +64,4 @@ unit_types:
     observe_cost_steps: 1
     can_build_line: false
     can_suppress: false
+    is_aerial: true

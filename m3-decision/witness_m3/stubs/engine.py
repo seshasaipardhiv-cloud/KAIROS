@@ -14,7 +14,25 @@ import numpy as np
 
 from ..config import validate_scenario
 from ..contract import CellState, Trace
+from ..contract_v01 import splitmix64_noise_stub
 from ..provenance import config_hash, make_provenance
+
+
+def _stub_intensity_kw_m(
+    *,
+    heat_yield_kj_kg: float,
+    fuel_kg_m2: float,
+    base_spread_mps: float,
+    wind_coeff: float,
+    wind_speed_mps: float,
+) -> float:
+    """Shared Byram-like synthetic intensity helper used identically in init() and step()."""
+    return float(
+        max(
+            0.0,
+            heat_yield_kj_kg * (float(fuel_kg_m2) * 0.45) * (base_spread_mps * (1.0 + wind_coeff * wind_speed_mps)) * 0.12,
+        )
+    )
 
 
 @dataclass
@@ -64,17 +82,6 @@ class StubEngine:
             state[r, c] = CellState.BARRIER
             fuel[r, c] = 0.0
 
-        heat_yield = float(config.get("heat_yield_kj_kg", 18000.0))
-        base_spread = float(config.get("base_spread_mps", 0.25)) * self.spread_scale
-        init_intensity = float(max(0.0, heat_yield * (fuel_load / max(self.burn_duration_s, 1.0)) * base_spread * 20.0))
-
-        for r, c in config["ignitions"]:
-            if state[r, c] != CellState.BARRIER:
-                state[r, c] = CellState.BURNING
-                arrival[r, c] = 0.0
-                progress[r, c] = 1.0
-                intensity[r, c] = init_intensity
-
         init_ws = float(config["weather"]["wind_speed_mps"])
         init_wd = float(config["weather"]["wind_dir_deg"]) % 360.0
         if init_wd >= 360.0:
@@ -85,6 +92,23 @@ class StubEngine:
                 init_wd = float(ev["wind_dir_deg"]) % 360.0
                 if init_wd >= 360.0:
                     init_wd = 0.0
+
+        heat_yield = float(config.get("heat_yield_kj_kg", 18000.0))
+        base_spread = float(config.get("base_spread_mps", 0.25)) * self.spread_scale
+        init_intensity = _stub_intensity_kw_m(
+            heat_yield_kj_kg=heat_yield,
+            fuel_kg_m2=fuel_load,
+            base_spread_mps=base_spread,
+            wind_coeff=self.wind_coeff,
+            wind_speed_mps=init_ws,
+        )
+
+        for r, c in config["ignitions"]:
+            if state[r, c] != CellState.BARRIER:
+                state[r, c] = CellState.BURNING
+                arrival[r, c] = 0.0
+                progress[r, c] = 1.0
+                intensity[r, c] = init_intensity
 
         return EngineState(
             step_idx=0,
@@ -156,6 +180,7 @@ class StubEngine:
                             raise ValueError(f"suppression_effect must be finite and >= 0, got {eff}")
                         new_fuel[tr, tc] = max(0.0, new_fuel[tr, tc] * (1.0 - min(1.0, eff)))
                         if new_fuel[tr, tc] <= 0.25 * fuel_load:
+                            new_fuel[tr, tc] = 0.0
                             new_state[tr, tc] = CellState.BURNED
                             new_intensity[tr, tc] = 0.0
 
@@ -186,8 +211,10 @@ class StubEngine:
                     dir_dot = (dr * wy + dc * wx) / dist
                     wind_factor = max(0.25, 1.0 + self.wind_coeff * ws * dir_dot)
                     local_ros = base_spread * wind_factor
-                    # Deterministic tiny jitter for realism when seeded
-                    jitter = float(0.95 + 0.10 * rng.random())
+                    # Counter-based deterministic jitter (order-independent across cells)
+                    cell_id = int(nr) * w + int(nc)
+                    u01 = (splitmix64_noise_stub(st.seed, cell_id, st.step_idx, 0) >> 11) * (1.0 / (1 << 53))
+                    jitter = 0.95 + 0.10 * u01
                     dp = (local_ros * jitter * dt_s) / (dist * cell_size_m)
                     progress_delta[nr, nc] = max(progress_delta[nr, nc], dp)
 
@@ -197,18 +224,27 @@ class StubEngine:
                 new_state[r, c] = CellState.BURNED
                 continue
 
-            # Byram-like synthetic intensity [ASSUMPTION]: I = H * w_consumed * R (kW/m)
-            # Scaled to span low/moderate/extreme regimes under stub wind variation
-            local_i = heat_yield * (float(new_fuel[r, c]) * 0.45) * (base_spread * (1.0 + self.wind_coeff * ws)) * 0.12
-            new_intensity[r, c] = float(max(0.0, local_i))
+            new_intensity[r, c] = _stub_intensity_kw_m(
+                heat_yield_kj_kg=heat_yield,
+                fuel_kg_m2=float(new_fuel[r, c]),
+                base_spread_mps=base_spread,
+                wind_coeff=self.wind_coeff,
+                wind_speed_mps=ws,
+            )
 
         new_progress += progress_delta
         ignite_mask = (new_state == CellState.UNBURNED) & (new_progress >= 1.0)
+        new_cell_i = _stub_intensity_kw_m(
+            heat_yield_kj_kg=heat_yield,
+            fuel_kg_m2=fuel_load,
+            base_spread_mps=base_spread,
+            wind_coeff=self.wind_coeff,
+            wind_speed_mps=ws,
+        )
         for r, c in np.argwhere(ignite_mask):
             new_state[r, c] = CellState.BURNING
             new_arrival[r, c] = np.float32(next_time)
-            local_i = heat_yield * (fuel_load * 0.45) * (base_spread * (1.0 + self.wind_coeff * ws)) * 0.12
-            new_intensity[r, c] = float(max(0.0, local_i))
+            new_intensity[r, c] = new_cell_i
 
         return EngineState(
             step_idx=next_step,
