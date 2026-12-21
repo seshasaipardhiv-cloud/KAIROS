@@ -1,7 +1,15 @@
 {
   "schema": "kairos_unified_dataset_registry_v2",
-  "generated_utc": "2026-12-21T11:10:00+00:00",
+  "generated_utc": "2026-12-21T13:45:00+00:00",
   "phase5_2_updated": true,
+  "full_integration_branch": "kairos/full-project-integration",
+  "excluded_instruction_datasets": [
+    {
+      "filename": "wildfire_multimodal_instruct.csv",
+      "status": "EXCLUDED_BY_POLICY",
+      "reason": "Explicitly excluded; only wildfire_propagation_dynamics.csv and wildfire_simulation_instruct (1).csv are retained in the segregated non-evidence instructional text layer."
+    }
+  ],
   "datasets": [
     {
       "id": "eo4wildfires_phase4",

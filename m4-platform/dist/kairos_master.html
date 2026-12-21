@@ -414,6 +414,38 @@
     </div>
   </section>
 
+  <!-- ==================== FULL-PROJECT INTEGRATION (M2 RUST / M3 AUDITS / E2E SMOKE) ==================== -->
+  <div class="sec-title">
+    <h2>Full-Project Integration — M2 Rust S5–S8, M3 Audited Updates &amp; 18-Step E2E Smoke</h2>
+    <span class="badge ok">13/13 Branches Linked</span>
+    <span class="badge sim">SIMULATED SMOKE TEST</span>
+  </div>
+  <section class="p51-grid">
+    <div class="panel">
+      <div class="panel-head"><h2>M2 Rust Engine/Planner/Filter &amp; Track B S8 (0b62d78)</h2><span class="badge sim">SIMULATED</span></div>
+      <div class="panel-body">
+        <div class="sub" id="int-m2-meta">—</div>
+        <table id="tbl-int-m2"><thead><tr><th>Metric (192 rows, 16×16)</th><th>Filter</th><th>No-Obs Base</th><th>Note</th></tr></thead><tbody></tbody></table>
+      </div>
+    </div>
+    <div class="panel">
+      <div class="panel-head"><h2>M3 Audited Core (5cbf66e) &amp; ML T0 Regen (e21d7f5)</h2><span class="badge sim">SIMULATED</span></div>
+      <div class="panel-body">
+        <div class="sub" id="int-m3-meta">—</div>
+        <table id="tbl-int-m3"><thead><tr><th>Model</th><th>Mean J</th><th>Base J</th><th>CVaR-25</th><th>Status</th></tr></thead><tbody></tbody></table>
+      </div>
+    </div>
+  </section>
+  <section class="p51-full">
+    <div class="panel">
+      <div class="panel-head"><h2>18-Step Synthetic End-to-End Operational Smoke Workflow</h2><span class="badge sim" id="int-e2e-badge">Loading…</span></div>
+      <div class="panel-body">
+        <div class="sub" id="int-e2e-meta">—</div>
+        <table id="tbl-int-e2e"><thead><tr><th>#</th><th>Workflow Stage</th><th>Status</th><th>Measured Output</th></tr></thead><tbody></tbody></table>
+      </div>
+    </div>
+  </section>
+
   <!-- ==================== STRICTLY SEGREGATED INSTRUCTIONAL TEXT LAYER ==================== -->
   <div class="sec-title">
     <h2>Segregated Non-Evidence Layer — Instruction CSV Audits</h2>
@@ -819,15 +851,50 @@
       selF.addEventListener("change", () => drawP52IouScatter(p52, selF.value));
     }
 
+    function renderIntegration(ig) {
+      const m2 = ig.m2_rust_track_b;
+      document.getElementById("int-m2-meta").textContent =
+        `${m2.branch} @ ${m2.sha} (${m2.tags.join(", ")}) · Engine 64×64: ${m2.rust_engine_bench_ms} ms · Planner 32×32: ${m2.rust_planner_bench_ms} ms · Local Windows Cargo: ${m2.local_windows_cargo_available ? "YES" : "NO (Linux/CI)"}`;
+      document.querySelector("#tbl-int-m2 tbody").innerHTML = [
+        ["Active IoU", m2.active_iou_filter_vs_base[0].toFixed(3), m2.active_iou_filter_vs_base[1].toFixed(3), "Improved"],
+        ["Brier Score (↓)", m2.brier_filter_vs_base[0].toFixed(4), m2.brier_filter_vs_base[1].toFixed(4), "Improved"],
+        ["10-bin ECE (↓)", m2.ece10_filter_vs_base[0].toFixed(4), m2.ece10_filter_vs_base[1].toFixed(4), "Improved"],
+        ["Arrival MAE (min, ↓)", m2.arrival_mae_min_filter_vs_base[0].toFixed(3), m2.arrival_mae_min_filter_vs_base[1].toFixed(3), "Worse 8/8 settings!"],
+        ["ESS < 0.1 warnings", m2.low_ess_runs_lt_0_1, "0/96", `${m2.resampling_events} resamplings`],
+      ].map(([k, f, b, n]) => {
+        const col = n.startsWith("Worse") ? "var(--red)" : (n === "Improved" ? "var(--green)" : "var(--amber)");
+        return `<tr><td>${esc(k)}</td><td>${esc(f)}</td><td>${esc(b)}</td><td style="color:${col};font-weight:600;">${esc(n)}</td></tr>`;
+      }).join("");
+
+      const m3 = ig.m3_audited_updates;
+      document.getElementById("int-m3-meta").textContent =
+        `Core ${m3.core_sha}: ${m3.core_fixes} · ML ${m3.ml_sha} (cfg ${m3.ml_config_hash.slice(0, 12)}) · tuned_heuristic=${m3.baselines.tuned_heuristic_mean_J}, full_rollout=${m3.baselines.full_rollout_mean_J}`;
+      document.querySelector("#tbl-int-m3 tbody").innerHTML = m3.survival.map((r) => {
+        const col = r.status === "SURVIVE" ? "var(--green)" : "var(--red)";
+        return `<tr><td>${esc(r.model)}</td><td>${r.mean_J.toFixed(3)}</td><td>${r.baseline_J.toFixed(3)}</td><td>${r.cvar_025_J.toFixed(2)}</td><td style="color:${col};font-weight:700;">${esc(r.status)}</td></tr>`;
+      }).join("");
+
+      const e2 = ig.e2e_smoke;
+      document.getElementById("int-e2e-badge").textContent = `${e2.steps_passed}/${e2.steps_total} PASS · ${e2.elapsed_sec}s`;
+      document.getElementById("int-e2e-meta").textContent =
+        `${e2.evidence_class} · Branch: ${ig.branch} · Linked remote branches: ${ig.all_branches_linked}/13 · wildfire_multimodal_instruct excluded: ${ig.wildfire_multimodal_instruct_excluded} · Digest: ${e2.deterministic_digest.slice(0, 16)}`;
+      document.querySelector("#tbl-int-e2e tbody").innerHTML = e2.steps.map((s) => {
+        const col = s.status === "PASS" ? "var(--green)" : "var(--amber)";
+        return `<tr><td>${s.step}</td><td><code>${esc(s.name)}</code></td><td style="color:${col};font-weight:700;">${esc(s.status)}</td><td style="font-size:10px;color:var(--muted);">${esc(JSON.stringify(s.detail))}</td></tr>`;
+      }).join("");
+    }
+
     async function boot() {
-      const [r5, r51, r52] = await Promise.all([
+      const [r5, r51, r52, rig] = await Promise.all([
         fetch("phase5_master_data.json", { cache: "no-store" }),
         fetch("phase5_1_data.json", { cache: "no-store" }),
         fetch("phase5_2_data.json", { cache: "no-store" }),
+        fetch("integration_data.json", { cache: "no-store" }),
       ]);
       DATA = await r5.json();
       const P51 = await r51.json();
       const P52 = await r52.json();
+      const IG = await rig.json();
       const sel = document.getElementById("ev-select");
       const ids = Object.keys(DATA.events);
       ids.forEach((id) => { const o = document.createElement("option"); o.value = id; o.textContent = `${id} (${DATA.events[id].split})`; sel.appendChild(o); });
@@ -855,7 +922,8 @@
       render();
       renderPhase51(P51);
       renderPhase52(P52);
-      document.getElementById("p51-meta").textContent = `Phase 5.2 · 361 real EU events · Real-validated overall: NO`;
+      renderIntegration(IG);
+      document.getElementById("p51-meta").textContent = `Full Integration · 13/13 branches · Real-validated overall: NO`;
     }
     boot().catch((err) => { document.getElementById("ev-meta").textContent = `Error: ${err.message}`; });
   })();

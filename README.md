@@ -2,8 +2,8 @@
 
 **KAIROS** is an offline-capable, contract-governed research digital twin for uncertainty-aware wildfire state inference, audited physics-based propagation, risk-aware bottleneck planning, information-aware dispatch, and counterfactual accountability.
 
-> **Current Snapshot:** Branch `kairos/rigor-gap-gates` (off `origin/kairos/integration` @ `4ef412866947eb9f3f42ffb592c08b6ca7c7f0d2`).  
-> **Quick Entry:** Complete final submission bundle lives in **[submission/](submission/README.md)** — start with **[submission/QUICK_START.md](submission/QUICK_START.md)**.
+> **Current Snapshot:** Branch `kairos/full-project-integration` (integrating all 13 repository branches through Phase 5.2, M2 Rust S5–S8 / Track B, M3 B-01..B-37, and M3 ML audit #1–#23).
+> **Unified Integration Report:** **[docs/integration/UNIFIED_INTEGRATION_REPORT.md](docs/integration/UNIFIED_INTEGRATION_REPORT.md)** · **Submission Bundle:** **[submission/](submission/README.md)**.
 
 ## Problem Statement & Why KAIROS Is Different
 
@@ -22,7 +22,7 @@ See [submission/architecture/kairos_7layer_architecture.png](submission/architec
 1. **L1 Evidence & Provenance** (`m1-data/`) — `Landscape.npz`, `Weather.npz`, `Scenario.json`, `wind_to_deg`, `trust`.
 2. **L2 Observation & Evidence Extraction** (`m1-data/ml/`, `scripts/public_data/`) — `Observation.json`, `DataDefectModel`, `FireMAE v2`, `SegFormerMiT`, `MultimodalFusionNet`, P6 GP/LGB.
 3. **L3 Hidden Fire-State Inference** (`m2-physics/ml/`) — Defensive SMC + `PosteriorGenerator` (Model 7).
-4. **L4 Physics-Based Fire Propagation** (`m2-physics/py/`) — Pure-stdlib engine (`spec/physics.md`, SplitMix64 `spec/rng.md`, `1,024/1,024` golden vectors), `DiffEikonal`, `EikonalOperatorV2` (screening only).
+4. **L4 Physics-Based Fire Propagation** (`m2-physics/py/`, `m2-physics/rust/`, `kairos_phase5_1/fast_rothermel.py`) — Authoritative pure-stdlib engine & Rust S5 CLI (`spec/physics.md`, SplitMix64 `spec/rng.md`, `1,024/1,024` golden vectors), separate Rust S6 planner / Track B S7–S8 PF, vectorized Rothermel surrogate, `DiffEikonal`, `EikonalOperatorV2` (screening only).
 5. **L5 Risk-Aware Planning** (`m3-decision/`, `rigor/reachability.py`) — Min-cut / bottleneck fireline planning, CVaR-aware objective, time-dependent reachability.
 6. **L6 Information-Aware Dispatch** (`m3-decision/`, `rigor/voi.py`) — `move | build_line | drop | direct_attack | observe | hold`, VOI, `AlphaFire` / `WorldModel` / `Adversarial` (sim-trained).
 7. **L7 Accountability & Evaluation** (`m4-platform/`, `rigor/`) — `witness-validate`, CRN harness, offline Canvas 2D UI, `replay.html`, twist drills, and 8 rigor modules.
@@ -37,26 +37,38 @@ See [submission/architecture/kairos_7layer_architecture.png](submission/architec
 | **P5 FPA-FOD v2** (`33,600` records, USFS PD) | Real (tabular, non-DL) | Temporal `log1p_R² = 0.114` (XGB) / `0.112` (LGB); `PR-AUC = 0.056 / 0.052` (`4×` prev) | Median beats L2 GBDT on MAE; geo holdout collapses `XGB R²=-0.188` |
 | **P6 Weather v2** (`41,515` pairs, `24` stations) | Real (ISD PD + **Open-Meteo `CC BY 4.0`**) | LOSO `day1`: `rh_pct` GP **`10.27%`** vs raw `12.77%` (`-19.5%`); `wind cov90=0.899, KS=0.016` | LGB overfits unseen `temp_c` (`2.462 > 2.253`) |
 | **P6 GEFS v12** (`361` cases, `3` seasons, `5` mem) | Real (NOAA PD, `eccodes`) | Verified real CRPS (`2t 2.24/2.06`, `2r 8.60/9.64`, `wind 1.17/1.24`) | Severe underdispersion (`s/s=0.13–0.35`); `2t` right-skewed cold bias |
+| **Phase 5 & 5.1 Multi-Event** (`42` M2 events, CRN) | Simulated | `T4 Hybrid` `Brier 0.0502` (`8/8` wins vs `T3 ConvLSTM`); `T2b Rothermel` `0.0588` | Phase 5 heuristic replaced (`0.211 → 0.059`); `OOF` mismatch collapses physics |
+| **Phase 5.2 Real Progression** (`361` EU events; `74` ERA5-eval) | Real (`PT RECONSTRUCTED`, `NWE OBSERVED`) | `PT eval 2023–24`: `T1=0.218`, `T2b=0.200` vs `B0=0.047` (`23/24` wins) | **`NWE`: `B0=0.500` beats all models**; `PT areaCov90=0.125`; cross-region `R²<0` |
+| **M2 Rust S5–S8 / Track B** (`192` rows, `16×16`) | Simulated | `IoU 0.834 vs 0.797`, `Brier 0.0437 vs 0.0471`, `engine 55.1 ms`, `planner 127.4 ms` | Arrival MAE worse in `8/8` settings (`6.685 vs 5.990 m`); `ESS<0.1` in `77/96` runs |
+| **M3 Core `5cbf66e` & ML `e21d7f5`** | Simulated | Oracle gap `2,000/2,000` (`0` disagreements); `WorldModel J=53.81` vs `101.29` | `Model 10 Adversarial` flipped to `KILL/MARGINAL` (`66.47 vs 58.73`) |
 
-*Claim boundary: Real public datasets validate observation segmentation, retrospective size correlation, and weather error modeling only — **not** real-world fine-grid wildfire-spread forecasting.*
+*Claim boundary: Static/tabular/weather datasets validate segmentation, retrospective correlation, and forecast-error modeling only. Phase 5.2 real progression tests show partial skill on fast-growing PT fires with severe overshoot (`areaCov90=0.125`) and failure vs persistence on NW Europe (`B0=0.500`). **No** operational `100 m / 10 min`, real-world dispatch/VOI, or Western Ghats validation exists.*
 
 ## Quick Start (100% Offline, CPU)
 
 ```powershell
-# 1. Open self-contained offline replay UI (zero network)
-Start-Process m4-platform\dist\replay.html
+# 1. Serve and open unified offline Master Console (includes Blackout & Replay links)
+python -m http.server 8080 --bind 127.0.0.1 --directory m4-platform\dist
+# Open http://127.0.0.1:8080/kairos_master.html  (also /blackout.html and /replay.html)
 
 # 2. Validate a CONTRACT_v0.1 Trace.npz file
 python m4-platform\tools\witness_validate.py m2-physics\fixtures\calm-circle\trace.npz
 
-# 3. Run pure-stdlib physics reference tests (no ML deps or weights needed)
+# 3. Run the 18-step synthetic end-to-end operational smoke test
+python scripts\integration\run_e2e_operational_smoke.py
+
+# 4. Run pure-stdlib physics reference tests (no ML deps or weights needed)
 cd m2-physics; python -m unittest discover -s tests -q
 
-# 4. Run rigor test suite
-python -m pytest -q rigor\tests\test_rigor.py
+# 5. Run rigor, Phase 5/5.1/5.2, and unified integration tests
+python -m pytest -q rigor\tests\test_rigor.py kairos_phase5\tests\test_phase5.py kairos_phase5_1\tests\test_phase5_1.py kairos_phase5_2\tests\test_phase5_2.py tests\integration\test_unified_integration.py
 ```
 
 ## Key Documentation & Submission Artifacts
+
+- **Unified Full-Project Integration:** [docs/integration/UNIFIED_INTEGRATION_REPORT.md](docs/integration/UNIFIED_INTEGRATION_REPORT.md) | [CONTRIBUTION_INVENTORY.md](docs/integration/CONTRIBUTION_INVENTORY.md) | [ARCHITECTURE_AND_CONTRACT_MAP.md](docs/integration/ARCHITECTURE_AND_CONTRACT_MAP.md) | [MODEL_AND_DATASET_STATUS.md](docs/integration/MODEL_AND_DATASET_STATUS.md) | [CONFLICT_RESOLUTION_LOG.md](docs/integration/CONFLICT_RESOLUTION_LOG.md) | [END_TO_END_VALIDATION.md](docs/integration/END_TO_END_VALIDATION.md)
+- **Phase 5.2 Real-Event Validation:** [docs/phase5_2/PHASE5_2_COMPLETION_REPORT.md](docs/phase5_2/PHASE5_2_COMPLETION_REPORT.md)
+- **Phase 5.1 Reliability & Closure:** [docs/phase5_1/PHASE5_1_COMPLETION_REPORT.md](docs/phase5_1/PHASE5_1_COMPLETION_REPORT.md)
 
 - **Submission Overview:** [submission/README.md](submission/README.md)
 - **Research Paper:** [submission/paper/KAIROS_RESEARCH_PAPER.md](submission/paper/KAIROS_RESEARCH_PAPER.md) (+ `.pdf`)
@@ -79,7 +91,10 @@ python -m pytest -q rigor\tests\test_rigor.py
 | `rigor/` | 8 rigor modules (`ppc`, `credit`, `conformal_posterior`, `sensitivity`, `voi`, `scenario_grammar`, `reachability`, `failure_taxonomy`) |
 | `scripts/public_data/` | Reproducible Phase 3 & Phase 4 data, training, and GEFS decoding scripts |
 | `experiments/public_multimodal/` | Frozen Phase 3 & Phase 4 metrics, configs, plots, and local `.pt` checkpoints |
-| `data/public/` | Raw/processed real public datasets (excluded from source ZIP; see manifests) |
+| `kairos_phase5/`, `kairos_phase5_1/`, `kairos_phase5_2/` | Unified L1–L7 contract, multi-event corpus, Rothermel surrogate, segregated instruction layer, real-event geo I/O, scale bridge & inverse-crime audit |
+| `scripts/integration/`, `tests/integration/` | 18-step synthetic E2E operational smoke workflow & unified cross-module pytest suite |
+| `docs/integration/` | Complete 6-document full-project integration package |
+| `data/public/`, `data/real_progression/` | Raw/processed real public & Zenodo progression datasets (Git-ignored; see manifests & scripts) |
 | `data/external_user_dataset/` | Reserved untouched external holdout directory |
 | `submission/` | Complete final submission package |
 

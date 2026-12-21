@@ -1,7 +1,8 @@
 {
   "schema": "kairos_unified_model_registry_v2",
-  "generated_utc": "2026-12-21T11:10:00+00:00",
+  "generated_utc": "2026-12-21T13:45:00+00:00",
   "phase5_2_updated": true,
+  "full_integration_branch": "kairos/full-project-integration",
   "base_registry_v1_models": 14,
   "preserved_v1_models": [
     {
@@ -532,5 +533,83 @@
       "Archived operational forecast skill (only retrospective ERA5 tested)",
       "Cross-biome transfer to Western Ghats"
     ]
-  }
+  },
+  "newly_integrated_m2_rust_and_track_b": {
+    "source_branch": "origin/m2/physics-world-model",
+    "source_sha": "0b62d780e467188a59141adff5b776be1d96c4b0",
+    "tags": ["m2-v0.1", "m2-v0.2", "m2-v1.0"],
+    "m2_py_modified": false,
+    "host_cargo_available_windows": false,
+    "components": [
+      {
+        "id": "m2_rust_engine_s5",
+        "path": "m2-physics/rust/engine",
+        "component_type": "physics_authoritative_cli_rust",
+        "provenance": "simulated",
+        "benchmark_64x64_8ticks_ms": 55.113,
+        "benchmark_ci_ms": [55.014, 55.213],
+        "benchmark_env": "AMD Ryzen 7 7840HS Linux x86_64, rustc 1.100.1",
+        "note": "Independent offline Rust reality engine sharing CONTRACT_v0.1 Trace.npz & splitmix64 RNG; vendored crates under m2-physics/vendor/."
+      },
+      {
+        "id": "m2_rust_planner_s6",
+        "path": "m2-physics/rust/planner",
+        "component_type": "physics_fast_planner_rust",
+        "provenance": "simulated",
+        "benchmark_32x32_8ticks_8mem_ms": 127.35,
+        "benchmark_ci_ms": [127.24, 127.48],
+        "benchmark_env": "Linux x86_64, rustc 1.100.1",
+        "note": "16-neighbor supercover weather-integrated arrival-field ensemble planner emitting ArrivalFields.npz."
+      },
+      {
+        "id": "m2_rust_filter_track_b_s7_s8",
+        "path": "m2-physics/rust/filter",
+        "component_type": "statistical_particle_filter_rust",
+        "provenance": "simulated",
+        "workload": "16x16 uniform grid, 6 ticks, 16-member PF, 8 settings x 12 seeds (192 rows)",
+        "active_iou_filter_vs_baseline": [0.834, 0.797],
+        "brier_filter_vs_baseline": [0.0437, 0.0471],
+        "ece10_filter_vs_baseline": [0.0406, 0.0439],
+        "arrival_mae_min_filter_vs_baseline": [6.685, 5.990],
+        "low_ess_runs_lt_0_1": "77/96",
+        "resampling_events": 364,
+        "negative_finding": "Arrival MAE is worse in all 8/8 settings and ESS<0.1 triggers in 77/96 runs; preserved honestly."
+      }
+    ]
+  },
+  "m3_ml_e21d7f5_regenerated_t0": {
+    "source_branch": "origin/m3/ml-dispatcher",
+    "source_sha": "e21d7f5b033581b0a72715c7953bda08f27f2f55",
+    "manifest_path": "m3-decision/ml/artifacts/MANIFEST.json",
+    "manifest_git_sha_recorded": "8d3eff9",
+    "config_hash": "625d5302716e381c5aa0e16d500df222e52f48a6ce65e3bc1bad38c5cb641c20",
+    "tag": "simulated-trained",
+    "note": "Historical 8d3eff9 metrics remain preserved above under preserved_v1_models. Strict edge-case audit items #1-#23 regenerated T0 artifacts over full 18/18 horizon:",
+    "baselines": {
+      "tuned_heuristic_mean_J": 101.2908,
+      "full_rollout_mean_J": 23.0057
+    },
+    "models": [
+      {"model": "Model 8: AlphaFire", "mean_J": 66.289, "baseline_J": 101.2908, "cvar_025_J": 197.0823, "status": "SURVIVE"},
+      {"model": "Model 9: World Model", "mean_J": 53.8089, "baseline_J": 101.2908, "cvar_025_J": 160.642, "status": "SURVIVE"},
+      {"model": "Model 10: Adversarial", "mean_J": 66.4675, "baseline_J": 58.7294, "cvar_025_J": 197.3707, "status": "KILL/MARGINAL", "status_change_vs_v1": "SURVIVE -> KILL/MARGINAL"},
+      {"model": "Model 11: MAPPO (cmp)", "mean_J": 61.5411, "baseline_J": 101.2908, "cvar_025_J": 183.536, "status": "SURVIVE", "status_change_vs_v1": "KILL/MARGINAL -> SURVIVE"},
+      {"model": "S7: Distilled Policy", "mean_J": 66.438, "baseline_J": 66.289, "cvar_025_J": 197.0823, "status": "SURVIVE", "status_change_vs_v1": "KILL/MARGINAL -> SURVIVE"}
+    ]
+  },
+  "phase3_phase4_public_data_families_ref": {
+    "artifact_root": "experiments/public_multimodal/",
+    "reports": [
+      "docs/public_data/MODEL_SURVIVAL_REPORT.md",
+      "docs/public_data/PUBLIC_MULTIMODAL_TRAINING_REPORT.md",
+      "docs/public_data/PHASE4_HIGH_END_DL_REPORT.md"
+    ],
+    "families": [
+      {"id": "p1_eo4wildfires_phase4", "dataset": "EO4Wildfires (327 events, CC BY-SA 4.0)", "best": "cross_attention PR-AUC 0.7443 +/- 0.0038", "scope": "static burned area only"},
+      {"id": "p2_sen2fire_phase4", "dataset": "Sen2Fire (127 patches, CC BY 4.0)", "best": "SegFormerMiT 13ch PR-AUC 0.2308 +/- 0.0902", "scope": "static active-fire mask only"},
+      {"id": "p5_fpa_fod_v2", "dataset": "FPA-FOD v2 (33,600 records, USFS PD)", "best": "XGB temporal log1p R2=0.114, geo R2=-0.188", "scope": "retrospective discovery-time tabular"},
+      {"id": "p6_weather_v2_and_gefs", "dataset": "NOAA ISD v2 + Open-Meteo (41,515) + GEFS v12 (361)", "best": "RH GP RMSE 10.27 vs 12.77; wind cov90=0.899", "scope": "weather forecast error only"}
+    ]
+  },
+  "full_integration_smoke_ref": "experiments/integration/e2e_operational_smoke.json"
 }
