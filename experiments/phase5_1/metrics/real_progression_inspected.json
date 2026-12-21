@@ -1,0 +1,35 @@
+{
+  "day_of_burning_readme": "# Day of burning dataset: Biogeography of daily wildfire progression\n\n[https://doi.org/10.5061/dryad.2jm63xswg](https://doi.org/10.5061/dryad.2jm63xswg)\n\nDaily fire progression dataset of daily areas burned.\n\n## Description of the data and file structure\n\nVariable Descriptions:\nEcoregion_10: US EPA level 1 ecoregion fire occurred in.\ncombined.ID: concatenation of MTBS or NBAC fire.id and fire.year (year of fire's occurrence)\nfire.year: year of fire's occurrence\nfire.id: MTBS or NBAC event ID of final fire perimeter\nDOB: day of burning as day of year, numeric (1-366)\npixel.count: n 30x30m pixels per DOB region\narea.ha: DOB region area in hectares\nWithin.Ecoregion.Areal.Ex.Threshold: area burned threshold for classifying days as extreme events; defined as ecoregional mean + 2 SD\nextreme.day: binary variable, FALSE = daily area burned did not exceed Within.Ecoregion.Areal.Ex.Threshold, TRUE = daily area burned exceeded Within.Ecoregion.Areal.Ex.Threshold\nCountry: Country fire occurred in; USA for fires from MTBS, Canada for fires from NBAC\nPerim.Source: MTBS or NBAC\nn.Hotspots: n MODIS or VIIRS hotspots used for daily fire progression interpolation\nig.date: Date of ignition from MTBS or NBAC final perimeters\narea.m2: DOB region area in m2\narea.m2.cum: Cumulative area burned by a given fire on a given day of burning\nEq.Radius.m: Radius of a circle with area equal to area.m2.cum (circularized cumulative area burned)\nRadial.Growth.m.d: Daily radius increment. For day 1, previous day's radius was assumed to be 0m.\ndays.burned: total days burned per fire; same for all rows of a given fire.\nChrono.DOB: chronological day of fire progression; date of ignition is day = 1.\nDOB_Month: numeric month to which a day of burning belongs\naet_raw: actual evapotranspiration sampled from TerraClimate, in mm/month\ndef_raw: climate water deficit sampled from TerraClimate, in mm/month\naet_annual_Z: actual evapotranspiration sampled from TerraClimate, Z scored relative to pixel-wise conditions observed across the year of burning.\ndef_annual_Z: climate water deficit sampled from TerraClimate, Z scored relative to pixel-wise conditions observed across the year of burning.\n\n## Sharing/Access information\n\nThis is a section for linking to other ways to access the data, and for linking to sources the data is derived from, if any.\n\nData was derived from the following sources:\n\n*   MTBS: [https://www.mtbs.gov/](https://www.mtbs.gov/)\n*   NBAC: [https://cwfis.cfs.nrcan.gc.ca/datamart?wbdisab",
+  "nwe_progression_zip": {
+    "bytes": 152194,
+    "n_entries": 102,
+    "entries": [
+      "Fire Progression Polygons/0_Polygon.kml",
+      "Fire Progression Polygons/1_Polygon.kml",
+      "Fire Progression Polygons/10_Polygon.kml",
+      "Fire Progression Polygons/100_Polygon.kml",
+      "Fire Progression Polygons/101_Polygon.kml",
+      "Fire Progression Polygons/11_Polygon.kml",
+      "Fire Progression Polygons/12_Polygon.kml",
+      "Fire Progression Polygons/13_Polygon.kml",
+      "Fire Progression Polygons/14_Polygon.kml",
+      "Fire Progression Polygons/15_Polygon.kml",
+      "Fire Progression Polygons/16_Polygon.kml",
+      "Fire Progression Polygons/17_Polygon.kml",
+      "Fire Progression Polygons/18_Polygon.kml",
+      "Fire Progression Polygons/19_Polygon.kml",
+      "Fire Progression Polygons/2_Polygon.kml",
+      "Fire Progression Polygons/20_Polygon.kml",
+      "Fire Progression Polygons/21_Polygon.kml",
+      "Fire Progression Polygons/22_Polygon.kml",
+      "Fire Progression Polygons/23_Polygon.kml",
+      "Fire Progression Polygons/24_Polygon.kml",
+      "Fire Progression Polygons/25_Polygon.kml",
+      "Fire Progression Polygons/26_Polygon.kml",
+      "Fire Progression Polygons/27_Polygon.kml",
+      "Fire Progression Polygons/28_Polygon.kml",
+      "Fire Progression Polygons/29_Polygon.kml"
+    ],
+    "sample_kml_head": "<?xml version=\"1.0\" encoding=\"UTF-8\"?> <kml xmlns=\"http://www.opengis.net/kml/2.2\" xmlns:gx=\"http://www.google.com/kml/ext/2.2\" xmlns:xsi=\"http://www.w3.org/2001/XMLSchema-instance\" xsi:schemaLocation=\"http://www.opengis.net/kml/2.2 http://schemas.opengis.net/kml/2.2.0/ogckml22.xsd http://www.google.com/kml/ext/2.2 http://code.google.com/apis/kml/schema/kml22gx.xsd\"> \r\n<Document id=\"polygon\"> \r\n<Placemark> \r\n<Style><LineStyle><color> 5f14F0FF </color><width>2</width></LineStyle><PolyStyle><color> 501400FF </color></PolyStyle></Style> \r\n<TimeSpan> \r\n<begin>2012-03-27T02:00:00 </begin>\r\n<end>2012-03-27T12:00:00  </end>\r\n</TimeSpan> \r\n<Polygon> \r\n<outerBoundaryIs> \r\n<LinearRing> \r\n<coordinates> \r\n-3.6440574998958457,54.91518603708938,0 \r\n-3.6363479998960657,54.91314699843048,0 \r\n-3.6363479998960657,54.91314699843048,0 \r\n-3.6353604998960938,54.92122330881112,0 \r\n-3.6353604998960938,54.92122330881112,0 \r\n-3.6343729998961223,54.929297998430016,0 \r\n-3.6343729998961223,54.929297998430016,0 \r\n-3.6353274998960954,54.93044251471283,0 \r\n-3.6353274998960954,54.93044251471283,0 \r\n-3.636281999896068,54.93158699842994,0 \r\n-3.636281999896068,54.93158699842994,0 \r\n-3.639094999895988,54.9324910085893"
+  }
+}

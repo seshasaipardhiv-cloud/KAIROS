@@ -1,0 +1,13 @@
+event_id,split,regime,n_cells,emp_cov90,mean_width_min,spread_skill_ratio,mae_min,bias_min,obs_missing_prob,max_delay_steps,outlier_flag
+EV_00_R1,eval,R1_grass_windy,806,0.8747,162.2037,1.4252,27.22,22.66,0.42,4,False
+EV_01_R2,eval,R2_timber_steep,796,0.9761,197.7187,1.8785,28.89,21.52,0.42,4,False
+EV_02_R3,eval,R3_shrub_drought,614,1.0,166.3842,1.8906,22.98,2.51,0.42,4,False
+EV_03_R4,eval,R4_mixed_coastal_shift,578,1.0,216.8844,2.1489,27.86,17.83,0.42,4,False
+EV_04_R1,eval,R1_grass_windy,415,1.0,230.9339,2.9034,21.47,3.16,0.42,4,False
+EV_05_R2,eval,R2_timber_steep,541,1.0,173.5554,1.8159,21.3,-4.71,0.42,4,False
+EV_06_R3,eval,R3_shrub_drought,1004,0.9392,176.0492,1.2695,41.76,31.37,0.42,4,False
+EV_07_R4,eval,R4_mixed_coastal_shift,906,0.9603,145.7509,1.8228,21.18,17.18,0.42,4,False
+ST_00_R1,stress,R1_grass_windy,1015,0.8906,96.2552,2.2779,11.95,-0.63,0.72,6,False
+ST_01_R2,stress,R2_timber_steep,1013,0.8588,56.9331,0.8558,16.15,15.91,0.72,6,False
+ST_02_R3,stress,R3_shrub_drought,1017,0.8515,58.6295,1.5115,10.29,5.77,0.72,6,False
+ST_03_R4,stress,R4_mixed_coastal_shift,954,0.9172,71.2771,1.6853,10.48,8.12,0.72,6,False

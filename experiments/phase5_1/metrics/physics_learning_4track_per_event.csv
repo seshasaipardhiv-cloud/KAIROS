@@ -1,0 +1,13 @@
+event_id,split,regime,shift_mag_deg,brier_track1_authoritative_m2_fcst,brier_track2a_legacy_fast_planner,brier_track2b_rothermel_ens24,brier_track2c_rothermel_obs_assim,brier_track3_convlstm_ens3,brier_track4_hybrid_global,brier_track4_hybrid_perhead,winner
+EV_00_R1,eval,R1_grass_windy,84.9,0.05796,0.2244,0.06666,0.06684,0.07015,0.05945,0.05404,track4_hybrid_perhead
+EV_01_R2,eval,R2_timber_steep,46.3,0.04116,0.23963,0.06736,0.0692,0.07657,0.06523,0.05987,track1_authoritative_m2_fcst
+EV_02_R3,eval,R3_shrub_drought,103.8,0.02798,0.21374,0.04141,0.04228,0.05008,0.0399,0.03811,track1_authoritative_m2_fcst
+EV_03_R4,eval,R4_mixed_coastal_shift,86.8,0.04126,0.15618,0.04066,0.04099,0.05562,0.04075,0.03811,track4_hybrid_perhead
+EV_04_R1,eval,R1_grass_windy,99.0,0.03516,0.19581,0.04321,0.04464,0.04361,0.03902,0.03778,track1_authoritative_m2_fcst
+EV_05_R2,eval,R2_timber_steep,57.3,0.06743,0.19352,0.05576,0.05733,0.05218,0.04899,0.04726,track4_hybrid_perhead
+EV_06_R3,eval,R3_shrub_drought,147.8,0.13198,0.24573,0.09755,0.10074,0.08261,0.08108,0.07255,track4_hybrid_perhead
+EV_07_R4,eval,R4_mixed_coastal_shift,127.0,0.03511,0.21521,0.0574,0.05789,0.0842,0.05955,0.05405,track1_authoritative_m2_fcst
+ST_00_R1,stress,R1_grass_windy,153.6,0.10288,0.19424,0.06237,0.06207,0.07151,0.06004,0.06136,track4_hybrid_perhead
+ST_01_R2,stress,R2_timber_steep,165.9,0.03584,0.19182,0.06233,0.06266,0.11039,0.06479,0.06376,track1_authoritative_m2_fcst
+ST_02_R3,stress,R3_shrub_drought,150.2,0.06113,0.17051,0.04258,0.04253,0.08583,0.05029,0.04975,track2c_rothermel_obs_assim
+ST_03_R4,stress,R4_mixed_coastal_shift,139.1,0.06504,0.19384,0.04471,0.04465,0.10123,0.05469,0.05477,track2c_rothermel_obs_assim

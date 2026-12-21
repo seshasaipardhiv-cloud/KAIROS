@@ -87,6 +87,66 @@
       ],
       "dynamic_spread": true,
       "status": "VALIDATED_SIMULATED"
+    },
+    {
+      "id": "pt_firesprd_v2_zenodo_16279793",
+      "type": "real_reconstructed_fire_progression_polygons",
+      "license": "CC BY 4.0",
+      "size_mb": 240.17,
+      "events": 155,
+      "dynamic_spread": true,
+      "status": "PROBED_METADATA_ONLY_TOP_CANDIDATE",
+      "note": "Reconstructed L1 progression polygons + L2 digraph ROS/intensity (Portugal 2015-2024); 192x smaller than WildfireSpreadTS; not yet downloaded or ingested."
+    },
+    {
+      "id": "nwe_fire_progression_kml_zenodo_7019770",
+      "type": "real_viirs_overpass_progression_kml",
+      "license": "CC BY 4.0",
+      "size_mb": 2.11,
+      "kml_files": 102,
+      "dynamic_spread": true,
+      "status": "PROBED_SCHEMA_INSPECTED",
+      "note": "Sub-daily VIIRS TimeSpan polygons (NW Europe 2012-2022); lacks bundled weather/fuel/cloud masks."
+    },
+    {
+      "id": "day_of_burning_dryad_zenodo_11046212",
+      "type": "real_tabular_daily_area_progression",
+      "license": "CC0",
+      "size_mb": 12.49,
+      "events": 9636,
+      "dynamic_spread": false,
+      "status": "PROBED_README_INSPECTED",
+      "note": "Tabular daily area & circularized Eq.Radius.m (MTBS/NBAC + MODIS/VIIRS + TerraClimate); macro-scale growth distribution only, not spatial perimeter grid."
+    },
+    {
+      "id": "wildfire_propagation_dynamics_instruct",
+      "type": "instructional_text_unverified",
+      "provenance_tag": "instructional_text",
+      "sha256": "9BA574EABD4491EA2552D77007E8216B4CF21A36571E975CC95F1B588E20F117",
+      "bytes": 38318162,
+      "rows": 5000,
+      "retained_safe_instructional": 4811,
+      "quarantined": 128,
+      "excluded": 61,
+      "dynamic_spread": false,
+      "numeric_training_allowed": false,
+      "scientific_ground_truth_allowed": false,
+      "status": "AUDITED_SEGREGATED_TEXT_ONLY"
+    },
+    {
+      "id": "wildfire_simulation_instruct_1",
+      "type": "instructional_text_unverified",
+      "provenance_tag": "instructional_text",
+      "sha256": "58270B39E661EB0BFC712E58D23B8CF0E9143BDD2617D2C07027F0141D19C203",
+      "bytes": 27967087,
+      "rows": 5000,
+      "retained_safe_instructional": 1317,
+      "quarantined": 2717,
+      "excluded": 966,
+      "dynamic_spread": false,
+      "numeric_training_allowed": false,
+      "scientific_ground_truth_allowed": false,
+      "status": "AUDITED_SEGREGATED_TEXT_ONLY"
     }
   ]
 }

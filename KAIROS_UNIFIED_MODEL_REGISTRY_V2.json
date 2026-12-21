@@ -424,5 +424,54 @@
       "selected_best_overall": false,
       "selected_best_dl": false
     }
+  ],
+  "phase5_1_components": [
+    {
+      "id": "phase5_1_rothermel_matched_ens24",
+      "version": "5.1.0",
+      "subsystem": "kairos_phase5_1",
+      "component_type": "physics_ensemble_surrogate",
+      "params": 0,
+      "provenance": "simulated-evaluated",
+      "rothermel_parity_max_err_m_min": 0.0,
+      "eval_brier_mean4": 0.05875,
+      "eval_brier_ci95": [0.0486, 0.07216],
+      "stress_brier_mean4": 0.053,
+      "eval_arrival_mae_min": 18.69,
+      "eval_ppc_cov90": 0.9584,
+      "stress_ppc_cov90": 0.8332,
+      "eval_conformal_max_norm_sim100": 1.0,
+      "eval_conformal_max_norm_width_min": 286.502,
+      "note": "Exact vectorized Rothermel translation replacing broken Phase 5 heuristic (0.21053 -> 0.05875 Brier)."
+    },
+    {
+      "id": "phase5_1_hybrid_perhead_t4",
+      "version": "5.1.0",
+      "subsystem": "kairos_phase5_1",
+      "component_type": "calibrated_hybrid",
+      "provenance": "simulated-evaluated",
+      "val_only_per_head_alpha_dl": {
+        "burning_now": 0.4,
+        "affected_now": 0.8,
+        "new_affected_3": 0.3,
+        "new_affected_6": 0.1
+      },
+      "eval_brier_mean4": 0.05022,
+      "eval_brier_ci95": [0.04338, 0.05887],
+      "stress_brier_mean4": 0.05741,
+      "wins_vs_convlstm_eval": "8/8",
+      "note": "Combines reused Phase 5 ConvLSTM-ens3 with Track 2c Rothermel+ObsAssim; learning dominates affected_now while physics dominates +30m/+60m."
+    },
+    {
+      "id": "phase5_1_safe_instruction_retriever",
+      "version": "5.1.0",
+      "subsystem": "kairos_phase5_1",
+      "component_type": "non_ml_lexical_retriever",
+      "provenance": "instructional_text",
+      "verified_evidence": false,
+      "numeric_training_allowed": false,
+      "corpus_excerpts": 120,
+      "note": "Strictly segregated non-evidence text layer over audited supplied CSVs."
+    }
   ]
 }
