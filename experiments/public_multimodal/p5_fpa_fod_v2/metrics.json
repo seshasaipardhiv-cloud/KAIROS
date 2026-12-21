@@ -1,0 +1,798 @@
+{
+  "experiment_id": "P5_fpa_fod_v2",
+  "task_description": "Retrospective final-fire-size prediction using discovery-time information ONLY (NOT fine-grid spread forecasting).",
+  "dataset_path": "data\\public\\processed\\tabular\\fpa_fod_v2.parquet",
+  "dataset_sha256": "583b35cda9b162e9129d11e5fe36bbd4966367f26a9459e966acd4d26ab63962",
+  "total_rows": 33600,
+  "years": [
+    1992,
+    2024
+  ],
+  "n_years": 21,
+  "n_states": 52,
+  "doy_quantiles": {
+    "0.0": 1.0,
+    "0.1": 52.0,
+    "0.25": 88.0,
+    "0.5": 160.0,
+    "0.75": 232.0,
+    "0.9": 300.0,
+    "1.0": 366.0
+  },
+  "seeds": [
+    42,
+    101,
+    202
+  ],
+  "feature_audit": {
+    "included": {
+      "discovery_doy": "Known at discovery time (calendar day 1-366).",
+      "doy_sin": "Cyclical transform of discovery_doy.",
+      "doy_cos": "Cyclical transform of discovery_doy.",
+      "discovery_hour": "Hour parsed from discovery_time; known at discovery.",
+      "discovery_hour_missing": "Missingness indicator for discovery_time at dispatch.",
+      "latitude": "Discovery point latitude.",
+      "longitude": "Discovery point longitude.",
+      "state": "US state/territory of ignition point.",
+      "region": "Deterministic region grouping of state.",
+      "owner_descr": "Land ownership category at discovery point.",
+      "nwcg_reporting_agency": "Initial reporting agency.",
+      "source_system_type": "Source reporting system tier (FED/NONFED/INTERAGCY)."
+    },
+    "excluded": {
+      "fire_size": "TARGET / post-containment outcome.",
+      "fire_size_class": "Derived directly from final fire_size (leakage).",
+      "cont_date": "Containment date (post-event leakage).",
+      "cont_doy": "Containment day-of-year (post-event leakage).",
+      "cont_time": "Containment time (post-event leakage).",
+      "mtbs_id": "Assigned only to large fires >=1000 ac post-event (severe leakage).",
+      "nwcg_cause_classification": "Often finalized post-investigation; excluded for strict discovery-time purity.",
+      "nwcg_general_cause": "Often finalized post-investigation; excluded for strict discovery-time purity.",
+      "nwcg_cause_age_category": "Post-investigation attribute; excluded.",
+      "objectid": "Database row identifier (memorization risk).",
+      "fod_id": "Unique fire identifier (memorization risk).",
+      "fpa_id": "Unique agency fire identifier (memorization risk).",
+      "source_event_id": "Composite identifier (memorization risk).",
+      "county": "High-cardinality noisy string; lat/lon + state + region already capture geography.",
+      "fips_code": "High-cardinality identifier; partially missing.",
+      "fire_year": "Excluded from features so temporal holdout tests genuine extrapolation."
+    }
+  },
+  "temporal_holdout": {
+    "label": "temporal_1992_2017__2018_2020__2021_2024",
+    "n_train": 22400,
+    "n_val": 4800,
+    "n_test": 6400,
+    "large_rate_train": 0.01263,
+    "large_rate_test": 0.01391,
+    "baselines": {
+      "train_mean_reg": {
+        "log1p_mae": 0.93994,
+        "log1p_rmse": 1.3071,
+        "log1p_r2": -0.02845,
+        "log1p_medae": 0.86487,
+        "spearman": 0.0,
+        "acres_mae": 105.67,
+        "acres_rmse": 3842.89,
+        "acres_medae": 1.75,
+        "acres_r2": -0.00072
+      },
+      "train_median_reg": {
+        "log1p_mae": 0.74954,
+        "log1p_rmse": 1.29611,
+        "log1p_r2": -0.01124,
+        "log1p_medae": 0.59784,
+        "spearman": 0.0,
+        "acres_mae": 105.21,
+        "acres_rmse": 3842.91,
+        "acres_medae": 0.9,
+        "acres_r2": -0.00074
+      },
+      "geo_seasonal_mean_reg": {
+        "log1p_mae": 0.87185,
+        "log1p_rmse": 1.30985,
+        "log1p_r2": -0.03278,
+        "log1p_medae": 0.6597,
+        "spearman": 0.0615,
+        "acres_mae": 105.56,
+        "acres_rmse": 3842.9,
+        "acres_medae": 1.22,
+        "acres_r2": -0.00073
+      },
+      "geo_seasonal_median_reg": {
+        "log1p_mae": 0.72547,
+        "log1p_rmse": 1.35567,
+        "log1p_r2": -0.1063,
+        "log1p_medae": 0.31015,
+        "spearman": 0.221,
+        "acres_mae": 105.2,
+        "acres_rmse": 3842.93,
+        "acres_medae": 0.5,
+        "acres_r2": -0.00075
+      },
+      "train_prevalence_cls": {
+        "prevalence": 0.01391,
+        "n_pos": 89,
+        "pr_auc": 0.01391,
+        "roc_auc": 0.5,
+        "brier": 0.01371,
+        "ece10": 0.00127,
+        "threshold_val": 0.5,
+        "precision": 0.0,
+        "recall": 0.0,
+        "f1": 0.0
+      },
+      "geo_seasonal_cls": {
+        "prevalence": 0.01391,
+        "n_pos": 89,
+        "pr_auc": 0.02722,
+        "roc_auc": 0.67519,
+        "brier": 0.01381,
+        "ece10": 2e-05,
+        "threshold_val": 0.06,
+        "precision": 0.16667,
+        "recall": 0.03371,
+        "f1": 0.05607
+      }
+    },
+    "lightgbm": {
+      "seeds": [
+        {
+          "seed": 42,
+          "reg": {
+            "log1p_mae": 0.7869,
+            "log1p_rmse": 1.21712,
+            "log1p_r2": 0.10827,
+            "log1p_medae": 0.56463,
+            "spearman": 0.44998,
+            "acres_mae": 105.41,
+            "acres_rmse": 3842.85,
+            "acres_medae": 1.056,
+            "acres_r2": -0.0007
+          },
+          "cls": {
+            "prevalence": 0.01391,
+            "n_pos": 89,
+            "pr_auc": 0.05308,
+            "roc_auc": 0.77119,
+            "brier": 0.01351,
+            "ece10": 0.00414,
+            "threshold_val": 0.11,
+            "precision": 0.12121,
+            "recall": 0.04494,
+            "f1": 0.06557
+          }
+        },
+        {
+          "seed": 101,
+          "reg": {
+            "log1p_mae": 0.78422,
+            "log1p_rmse": 1.21458,
+            "log1p_r2": 0.11199,
+            "log1p_medae": 0.55319,
+            "spearman": 0.44399,
+            "acres_mae": 105.37,
+            "acres_rmse": 3842.83,
+            "acres_medae": 1.04,
+            "acres_r2": -0.00069
+          },
+          "cls": {
+            "prevalence": 0.01391,
+            "n_pos": 89,
+            "pr_auc": 0.04868,
+            "roc_auc": 0.76903,
+            "brier": 0.01356,
+            "ece10": 0.00455,
+            "threshold_val": 0.1,
+            "precision": 0.09375,
+            "recall": 0.03371,
+            "f1": 0.04959
+          }
+        },
+        {
+          "seed": 202,
+          "reg": {
+            "log1p_mae": 0.78764,
+            "log1p_rmse": 1.21565,
+            "log1p_r2": 0.11042,
+            "log1p_medae": 0.56554,
+            "spearman": 0.44401,
+            "acres_mae": 105.4,
+            "acres_rmse": 3842.83,
+            "acres_medae": 1.039,
+            "acres_r2": -0.00069
+          },
+          "cls": {
+            "prevalence": 0.01391,
+            "n_pos": 89,
+            "pr_auc": 0.05489,
+            "roc_auc": 0.77974,
+            "brier": 0.01351,
+            "ece10": 0.00395,
+            "threshold_val": 0.12,
+            "precision": 0.13158,
+            "recall": 0.05618,
+            "f1": 0.07874
+          }
+        }
+      ],
+      "mean_log1p_mae": 0.78625,
+      "std_log1p_mae": 0.00147,
+      "mean_log1p_r2": 0.11023,
+      "mean_pr_auc": 0.05222,
+      "ensemble_reg": {
+        "log1p_mae": 0.78573,
+        "log1p_rmse": 1.21454,
+        "log1p_r2": 0.11205,
+        "log1p_medae": 0.55807,
+        "spearman": 0.44792,
+        "acres_mae": 105.39,
+        "acres_rmse": 3842.84,
+        "acres_medae": 1.051,
+        "acres_r2": -0.0007
+      },
+      "ensemble_cls": {
+        "prevalence": 0.01391,
+        "n_pos": 89,
+        "pr_auc": 0.05218,
+        "roc_auc": 0.77508,
+        "brier": 0.01351,
+        "ece10": 0.00401,
+        "threshold_val": 0.11,
+        "precision": 0.11111,
+        "recall": 0.04494,
+        "f1": 0.064
+      },
+      "ci95_block_log1p_mae": [
+        0.68195,
+        0.89628
+      ],
+      "ci95_block_pr_auc": [
+        0.02986,
+        0.1076
+      ]
+    },
+    "xgboost": {
+      "seeds": [
+        {
+          "seed": 42,
+          "reg": {
+            "log1p_mae": 0.78807,
+            "log1p_rmse": 1.21588,
+            "log1p_r2": 0.11009,
+            "log1p_medae": 0.5337,
+            "spearman": 0.42749,
+            "acres_mae": 105.33,
+            "acres_rmse": 3842.8,
+            "acres_medae": 0.954,
+            "acres_r2": -0.00068
+          },
+          "cls": {
+            "prevalence": 0.01391,
+            "n_pos": 89,
+            "pr_auc": 0.05454,
+            "roc_auc": 0.75415,
+            "brier": 0.01351,
+            "ece10": 0.00387,
+            "threshold_val": 0.12,
+            "precision": 0.16667,
+            "recall": 0.01124,
+            "f1": 0.02105
+          }
+        },
+        {
+          "seed": 101,
+          "reg": {
+            "log1p_mae": 0.79013,
+            "log1p_rmse": 1.21918,
+            "log1p_r2": 0.10525,
+            "log1p_medae": 0.53896,
+            "spearman": 0.4291,
+            "acres_mae": 105.33,
+            "acres_rmse": 3842.79,
+            "acres_medae": 0.965,
+            "acres_r2": -0.00067
+          },
+          "cls": {
+            "prevalence": 0.01391,
+            "n_pos": 89,
+            "pr_auc": 0.05519,
+            "roc_auc": 0.74413,
+            "brier": 0.0135,
+            "ece10": 0.00459,
+            "threshold_val": 0.15,
+            "precision": 0.16667,
+            "recall": 0.01124,
+            "f1": 0.02105
+          }
+        },
+        {
+          "seed": 202,
+          "reg": {
+            "log1p_mae": 0.77656,
+            "log1p_rmse": 1.20946,
+            "log1p_r2": 0.11947,
+            "log1p_medae": 0.53244,
+            "spearman": 0.42026,
+            "acres_mae": 105.25,
+            "acres_rmse": 3842.72,
+            "acres_medae": 0.939,
+            "acres_r2": -0.00064
+          },
+          "cls": {
+            "prevalence": 0.01391,
+            "n_pos": 89,
+            "pr_auc": 0.05283,
+            "roc_auc": 0.74859,
+            "brier": 0.01351,
+            "ece10": 0.00379,
+            "threshold_val": 0.14,
+            "precision": 0.0,
+            "recall": 0.0,
+            "f1": 0.0
+          }
+        }
+      ],
+      "mean_log1p_mae": 0.78492,
+      "std_log1p_mae": 0.00597,
+      "mean_log1p_r2": 0.1116,
+      "mean_pr_auc": 0.05419,
+      "ensemble_reg": {
+        "log1p_mae": 0.784,
+        "log1p_rmse": 1.21338,
+        "log1p_r2": 0.11374,
+        "log1p_medae": 0.53374,
+        "spearman": 0.42931,
+        "acres_mae": 105.3,
+        "acres_rmse": 3842.77,
+        "acres_medae": 0.939,
+        "acres_r2": -0.00066
+      },
+      "ensemble_cls": {
+        "prevalence": 0.01391,
+        "n_pos": 89,
+        "pr_auc": 0.0558,
+        "roc_auc": 0.75215,
+        "brier": 0.0135,
+        "ece10": 0.00408,
+        "threshold_val": 0.12,
+        "precision": 0.1,
+        "recall": 0.01124,
+        "f1": 0.0202
+      },
+      "ci95_block_log1p_mae": [
+        0.6739,
+        0.90495
+      ],
+      "ci95_block_pr_auc": [
+        0.02711,
+        0.12879
+      ]
+    },
+    "latest_year_2024": {
+      "n": 1600,
+      "lightgbm_reg": {
+        "log1p_mae": 0.79903,
+        "log1p_rmse": 1.33014,
+        "log1p_r2": 0.06588,
+        "log1p_medae": 0.53758,
+        "spearman": 0.43665,
+        "acres_mae": 255.83,
+        "acres_rmse": 7403.65,
+        "acres_medae": 1.022,
+        "acres_r2": -0.00118
+      },
+      "xgboost_reg": {
+        "log1p_mae": 0.75954,
+        "log1p_rmse": 1.3203,
+        "log1p_r2": 0.07964,
+        "log1p_medae": 0.47762,
+        "spearman": 0.36077,
+        "acres_mae": 255.7,
+        "acres_rmse": 7403.64,
+        "acres_medae": 0.731,
+        "acres_r2": -0.00117
+      },
+      "geo_seasonal_reg": {
+        "log1p_mae": 0.83899,
+        "log1p_rmse": 1.39272,
+        "log1p_r2": -0.02409,
+        "log1p_medae": 0.58604,
+        "spearman": -0.14924,
+        "acres_mae": 255.8,
+        "acres_rmse": 7403.67,
+        "acres_medae": 1.049,
+        "acres_r2": -0.00118
+      },
+      "lightgbm_cls": {
+        "prevalence": 0.01937,
+        "n_pos": 31,
+        "pr_auc": 0.06197,
+        "roc_auc": 0.81533,
+        "brier": 0.01889,
+        "ece10": 0.00965,
+        "threshold_val": 0.11,
+        "precision": 0.0,
+        "recall": 0.0,
+        "f1": 0.0
+      },
+      "xgboost_cls": {
+        "prevalence": 0.01937,
+        "n_pos": 31,
+        "pr_auc": 0.06975,
+        "roc_auc": 0.77988,
+        "brier": 0.01876,
+        "ece10": 0.00975,
+        "threshold_val": 0.12,
+        "precision": 0.0,
+        "recall": 0.0,
+        "f1": 0.0
+      }
+    },
+    "region_diagnostics": {
+      "Alaska": {
+        "n": 34,
+        "lgb_log1p_mae": 2.1524,
+        "gs_log1p_mae": 2.799,
+        "lgb_log1p_r2": 0.1343,
+        "large_rate": 0.2353
+      },
+      "Midwest_NE": {
+        "n": 1855,
+        "lgb_log1p_mae": 0.5158,
+        "gs_log1p_mae": 0.494,
+        "lgb_log1p_r2": 0.2297,
+        "large_rate": 0.0027
+      },
+      "Mountain_West": {
+        "n": 1169,
+        "lgb_log1p_mae": 0.6942,
+        "gs_log1p_mae": 0.9519,
+        "lgb_log1p_r2": 0.068,
+        "large_rate": 0.012
+      },
+      "Pacific": {
+        "n": 807,
+        "lgb_log1p_mae": 0.9774,
+        "gs_log1p_mae": 0.9658,
+        "lgb_log1p_r2": -0.0443,
+        "large_rate": 0.0335
+      },
+      "Plains_SC": {
+        "n": 872,
+        "lgb_log1p_mae": 1.2406,
+        "gs_log1p_mae": 1.2614,
+        "lgb_log1p_r2": 0.0285,
+        "large_rate": 0.0264
+      },
+      "Southeast": {
+        "n": 1360,
+        "lgb_log1p_mae": 0.7667,
+        "gs_log1p_mae": 0.9522,
+        "lgb_log1p_r2": 0.1527,
+        "large_rate": 0.0051
+      },
+      "Southwest": {
+        "n": 303,
+        "lgb_log1p_mae": 0.9038,
+        "gs_log1p_mae": 0.9276,
+        "lgb_log1p_r2": 0.0006,
+        "large_rate": 0.0165
+      }
+    }
+  },
+  "geographic_holdout": {
+    "label": "geo_holdout_MountainWest_Southwest",
+    "n_train": 19301,
+    "n_val": 8594,
+    "n_test": 5705,
+    "large_rate_train": 0.00839,
+    "large_rate_test": 0.02629,
+    "baselines": {
+      "train_mean_reg": {
+        "log1p_mae": 1.11507,
+        "log1p_rmse": 1.53186,
+        "log1p_r2": -0.04843,
+        "log1p_medae": 0.97129,
+        "spearman": 0.0,
+        "acres_mae": 160.23,
+        "acres_rmse": 3381.33,
+        "acres_medae": 1.805,
+        "acres_r2": -0.00217
+      },
+      "train_median_reg": {
+        "log1p_mae": 0.88599,
+        "log1p_rmse": 1.49671,
+        "log1p_r2": -0.00087,
+        "log1p_medae": 0.59784,
+        "spearman": 0.0,
+        "acres_mae": 159.67,
+        "acres_rmse": 3381.37,
+        "acres_medae": 0.9,
+        "acres_r2": -0.0022
+      },
+      "geo_seasonal_mean_reg": {
+        "log1p_mae": 1.11507,
+        "log1p_rmse": 1.53186,
+        "log1p_r2": -0.04843,
+        "log1p_medae": 0.97129,
+        "spearman": 0.0,
+        "acres_mae": 160.23,
+        "acres_rmse": 3381.33,
+        "acres_medae": 1.805,
+        "acres_r2": -0.00217
+      },
+      "geo_seasonal_median_reg": {
+        "log1p_mae": 0.88599,
+        "log1p_rmse": 1.49671,
+        "log1p_r2": -0.00087,
+        "log1p_medae": 0.59784,
+        "spearman": 0.0,
+        "acres_mae": 159.67,
+        "acres_rmse": 3381.37,
+        "acres_medae": 0.9,
+        "acres_r2": -0.0022
+      },
+      "train_prevalence_cls": {
+        "prevalence": 0.02629,
+        "n_pos": 150,
+        "pr_auc": 0.02629,
+        "roc_auc": 0.5,
+        "brier": 0.02592,
+        "ece10": 0.0179,
+        "threshold_val": 0.5,
+        "precision": 0.0,
+        "recall": 0.0,
+        "f1": 0.0
+      },
+      "geo_seasonal_cls": {
+        "prevalence": 0.02629,
+        "n_pos": 150,
+        "pr_auc": 0.02629,
+        "roc_auc": 0.5,
+        "brier": 0.02592,
+        "ece10": 0.0179,
+        "threshold_val": 0.03,
+        "precision": 0.0,
+        "recall": 0.0,
+        "f1": 0.0
+      }
+    },
+    "lightgbm": {
+      "seeds": [
+        {
+          "seed": 42,
+          "reg": {
+            "log1p_mae": 0.82547,
+            "log1p_rmse": 1.47603,
+            "log1p_r2": 0.0266,
+            "log1p_medae": 0.46955,
+            "spearman": 0.24579,
+            "acres_mae": 159.57,
+            "acres_rmse": 3381.37,
+            "acres_medae": 0.675,
+            "acres_r2": -0.0022
+          },
+          "cls": {
+            "prevalence": 0.02629,
+            "n_pos": 150,
+            "pr_auc": 0.03076,
+            "roc_auc": 0.58097,
+            "brier": 0.02612,
+            "ece10": 0.02276,
+            "threshold_val": 0.04,
+            "precision": 0.0,
+            "recall": 0.0,
+            "f1": 0.0
+          }
+        },
+        {
+          "seed": 101,
+          "reg": {
+            "log1p_mae": 0.84503,
+            "log1p_rmse": 1.47117,
+            "log1p_r2": 0.03299,
+            "log1p_medae": 0.49754,
+            "spearman": 0.27867,
+            "acres_mae": 159.61,
+            "acres_rmse": 3381.37,
+            "acres_medae": 0.715,
+            "acres_r2": -0.0022
+          },
+          "cls": {
+            "prevalence": 0.02629,
+            "n_pos": 150,
+            "pr_auc": 0.02584,
+            "roc_auc": 0.49041,
+            "brier": 0.0261,
+            "ece10": 0.02228,
+            "threshold_val": 0.04,
+            "precision": 0.0,
+            "recall": 0.0,
+            "f1": 0.0
+          }
+        },
+        {
+          "seed": 202,
+          "reg": {
+            "log1p_mae": 0.86169,
+            "log1p_rmse": 1.47316,
+            "log1p_r2": 0.03037,
+            "log1p_medae": 0.53699,
+            "spearman": 0.24252,
+            "acres_mae": 159.63,
+            "acres_rmse": 3381.37,
+            "acres_medae": 0.803,
+            "acres_r2": -0.0022
+          },
+          "cls": {
+            "prevalence": 0.02629,
+            "n_pos": 150,
+            "pr_auc": 0.03548,
+            "roc_auc": 0.6068,
+            "brier": 0.02612,
+            "ece10": 0.02306,
+            "threshold_val": 0.05,
+            "precision": 0.0,
+            "recall": 0.0,
+            "f1": 0.0
+          }
+        }
+      ],
+      "mean_log1p_mae": 0.84406,
+      "std_log1p_mae": 0.0148,
+      "mean_log1p_r2": 0.02999,
+      "mean_pr_auc": 0.03069,
+      "ensemble_reg": {
+        "log1p_mae": 0.8434,
+        "log1p_rmse": 1.4719,
+        "log1p_r2": 0.03203,
+        "log1p_medae": 0.50002,
+        "spearman": 0.26986,
+        "acres_mae": 159.6,
+        "acres_rmse": 3381.37,
+        "acres_medae": 0.721,
+        "acres_r2": -0.0022
+      },
+      "ensemble_cls": {
+        "prevalence": 0.02629,
+        "n_pos": 150,
+        "pr_auc": 0.03189,
+        "roc_auc": 0.58421,
+        "brier": 0.02611,
+        "ece10": 0.0227,
+        "threshold_val": 0.04,
+        "precision": 0.0,
+        "recall": 0.0,
+        "f1": 0.0
+      },
+      "ci95_block_log1p_mae": [
+        0.74853,
+        0.97768
+      ],
+      "ci95_block_pr_auc": [
+        0.02411,
+        0.04492
+      ]
+    },
+    "xgboost": {
+      "seeds": [
+        {
+          "seed": 42,
+          "reg": {
+            "log1p_mae": 1.21279,
+            "log1p_rmse": 1.6474,
+            "log1p_r2": -0.21256,
+            "log1p_medae": 0.90871,
+            "spearman": -0.04229,
+            "acres_mae": 160.84,
+            "acres_rmse": 3381.34,
+            "acres_medae": 1.788,
+            "acres_r2": -0.00218
+          },
+          "cls": {
+            "prevalence": 0.02629,
+            "n_pos": 150,
+            "pr_auc": 0.03372,
+            "roc_auc": 0.59528,
+            "brier": 0.02579,
+            "ece10": 0.00776,
+            "threshold_val": 0.03,
+            "precision": 0.03693,
+            "recall": 0.24667,
+            "f1": 0.06424
+          }
+        },
+        {
+          "seed": 101,
+          "reg": {
+            "log1p_mae": 1.16099,
+            "log1p_rmse": 1.62102,
+            "log1p_r2": -0.17403,
+            "log1p_medae": 0.8454,
+            "spearman": -0.07259,
+            "acres_mae": 160.59,
+            "acres_rmse": 3381.35,
+            "acres_medae": 1.524,
+            "acres_r2": -0.00218
+          },
+          "cls": {
+            "prevalence": 0.02629,
+            "n_pos": 150,
+            "pr_auc": 0.03201,
+            "roc_auc": 0.58284,
+            "brier": 0.02587,
+            "ece10": 0.01052,
+            "threshold_val": 0.06,
+            "precision": 0.0402,
+            "recall": 0.05333,
+            "f1": 0.04585
+          }
+        },
+        {
+          "seed": 202,
+          "reg": {
+            "log1p_mae": 1.15829,
+            "log1p_rmse": 1.62941,
+            "log1p_r2": -0.18622,
+            "log1p_medae": 0.79451,
+            "spearman": -0.0221,
+            "acres_mae": 160.65,
+            "acres_rmse": 3381.34,
+            "acres_medae": 1.476,
+            "acres_r2": -0.00218
+          },
+          "cls": {
+            "prevalence": 0.02629,
+            "n_pos": 150,
+            "pr_auc": 0.02846,
+            "roc_auc": 0.54831,
+            "brier": 0.02593,
+            "ece10": 0.01079,
+            "threshold_val": 0.03,
+            "precision": 0.02075,
+            "recall": 0.1,
+            "f1": 0.03436
+          }
+        }
+      ],
+      "mean_log1p_mae": 1.17736,
+      "std_log1p_mae": 0.02508,
+      "mean_log1p_r2": -0.19094,
+      "mean_pr_auc": 0.0314,
+      "ensemble_reg": {
+        "log1p_mae": 1.17677,
+        "log1p_rmse": 1.63087,
+        "log1p_r2": -0.18835,
+        "log1p_medae": 0.84926,
+        "spearman": -0.04646,
+        "acres_mae": 160.68,
+        "acres_rmse": 3381.34,
+        "acres_medae": 1.591,
+        "acres_r2": -0.00218
+      },
+      "ensemble_cls": {
+        "prevalence": 0.02629,
+        "n_pos": 150,
+        "pr_auc": 0.03166,
+        "roc_auc": 0.58043,
+        "brier": 0.02585,
+        "ece10": 0.00984,
+        "threshold_val": 0.03,
+        "precision": 0.02945,
+        "recall": 0.16667,
+        "f1": 0.05005
+      },
+      "ci95_block_log1p_mae": [
+        1.05908,
+        1.29592
+      ],
+      "ci95_block_pr_auc": [
+        0.02359,
+        0.04691
+      ]
+    }
+  },
+  "elapsed_s": 8.54,
+  "pilot_v1_preserved": "experiments/public_multimodal/p5_fpa_fod/"
+}

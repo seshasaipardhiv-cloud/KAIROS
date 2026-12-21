@@ -1,0 +1,12 @@
+{
+  "smoke_manifest_count": 4,
+  "pilot52_manifest_count": 52,
+  "phase3_unique_total": 56,
+  "phase4_expand_manifest_count": 72,
+  "overlap_between_batches": [
+    "scene4/scene_4_patch_15_12.npz"
+  ],
+  "formula": "4 + 52 + 72 - 1 = 127",
+  "unique_patches_total": 127,
+  "explanation": "scene4/scene_4_patch_15_12.npz was selected independently in both pilot52_manifest.json (seed 2026) and phase4_expand_manifest.json (seed 4040), where fetch_sen2fire_range.py detected it on disk and logged status='cached' rather than duplicating it."
+}

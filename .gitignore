@@ -46,8 +46,14 @@ dist/
 .coverage
 htmlcov/
 .venv/
+.venv-kairos-train/
 venv/
 env/
+data/public/raw/
+data/public/interim/
+data/public/processed/
+experiments/public_multimodal/checkpoints/
+experiments/public_multimodal/predictions/
 
 # Node / JS (if introduced later)
 node_modules/

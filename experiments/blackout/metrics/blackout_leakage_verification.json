@@ -1,0 +1,157 @@
+{
+  "generated_utc": "2026-12-21T09:20:59.095164+00:00",
+  "all_passed": true,
+  "n_checks": 10,
+  "checks": [
+    {
+      "scenario_id": "BLIND01",
+      "cutoff_step": 18,
+      "future_thermal_rows_mutated": 14735,
+      "impossible_chronology_rows_injected": 5,
+      "future_weather_rows_mutated": 958,
+      "max_abs_diff": 0.0,
+      "per_map_max_diff": {
+        "burning_now": 0.0,
+        "affected_now": 0.0,
+        "new_affected_3": 0.0,
+        "new_affected_6": 0.0
+      },
+      "passed": true
+    },
+    {
+      "scenario_id": "BLIND01",
+      "cutoff_step": 30,
+      "future_thermal_rows_mutated": 11728,
+      "impossible_chronology_rows_injected": 5,
+      "future_weather_rows_mutated": 787,
+      "max_abs_diff": 0.0,
+      "per_map_max_diff": {
+        "burning_now": 0.0,
+        "affected_now": 0.0,
+        "new_affected_3": 0.0,
+        "new_affected_6": 0.0
+      },
+      "passed": true
+    },
+    {
+      "scenario_id": "BLIND01",
+      "cutoff_step": 42,
+      "future_thermal_rows_mutated": 9025,
+      "impossible_chronology_rows_injected": 5,
+      "future_weather_rows_mutated": 600,
+      "max_abs_diff": 0.0,
+      "per_map_max_diff": {
+        "burning_now": 0.0,
+        "affected_now": 0.0,
+        "new_affected_3": 0.0,
+        "new_affected_6": 0.0
+      },
+      "passed": true
+    },
+    {
+      "scenario_id": "BLIND01",
+      "cutoff_step": 54,
+      "future_thermal_rows_mutated": 5855,
+      "impossible_chronology_rows_injected": 5,
+      "future_weather_rows_mutated": 405,
+      "max_abs_diff": 0.0,
+      "per_map_max_diff": {
+        "burning_now": 0.0,
+        "affected_now": 0.0,
+        "new_affected_3": 0.0,
+        "new_affected_6": 0.0
+      },
+      "passed": true
+    },
+    {
+      "scenario_id": "BLIND01",
+      "cutoff_step": 66,
+      "future_thermal_rows_mutated": 2603,
+      "impossible_chronology_rows_injected": 5,
+      "future_weather_rows_mutated": 177,
+      "max_abs_diff": 0.0,
+      "per_map_max_diff": {
+        "burning_now": 0.0,
+        "affected_now": 0.0,
+        "new_affected_3": 0.0,
+        "new_affected_6": 0.0
+      },
+      "passed": true
+    },
+    {
+      "scenario_id": "BLIND02",
+      "cutoff_step": 18,
+      "future_thermal_rows_mutated": 14768,
+      "impossible_chronology_rows_injected": 5,
+      "future_weather_rows_mutated": 965,
+      "max_abs_diff": 0.0,
+      "per_map_max_diff": {
+        "burning_now": 0.0,
+        "affected_now": 0.0,
+        "new_affected_3": 0.0,
+        "new_affected_6": 0.0
+      },
+      "passed": true
+    },
+    {
+      "scenario_id": "BLIND02",
+      "cutoff_step": 30,
+      "future_thermal_rows_mutated": 11766,
+      "impossible_chronology_rows_injected": 5,
+      "future_weather_rows_mutated": 787,
+      "max_abs_diff": 0.0,
+      "per_map_max_diff": {
+        "burning_now": 0.0,
+        "affected_now": 0.0,
+        "new_affected_3": 0.0,
+        "new_affected_6": 0.0
+      },
+      "passed": true
+    },
+    {
+      "scenario_id": "BLIND02",
+      "cutoff_step": 42,
+      "future_thermal_rows_mutated": 9012,
+      "impossible_chronology_rows_injected": 5,
+      "future_weather_rows_mutated": 613,
+      "max_abs_diff": 0.0,
+      "per_map_max_diff": {
+        "burning_now": 0.0,
+        "affected_now": 0.0,
+        "new_affected_3": 0.0,
+        "new_affected_6": 0.0
+      },
+      "passed": true
+    },
+    {
+      "scenario_id": "BLIND02",
+      "cutoff_step": 54,
+      "future_thermal_rows_mutated": 5872,
+      "impossible_chronology_rows_injected": 5,
+      "future_weather_rows_mutated": 410,
+      "max_abs_diff": 0.0,
+      "per_map_max_diff": {
+        "burning_now": 0.0,
+        "affected_now": 0.0,
+        "new_affected_3": 0.0,
+        "new_affected_6": 0.0
+      },
+      "passed": true
+    },
+    {
+      "scenario_id": "BLIND02",
+      "cutoff_step": 66,
+      "future_thermal_rows_mutated": 2635,
+      "impossible_chronology_rows_injected": 5,
+      "future_weather_rows_mutated": 169,
+      "max_abs_diff": 0.0,
+      "per_map_max_diff": {
+        "burning_now": 0.0,
+        "affected_now": 0.0,
+        "new_affected_3": 0.0,
+        "new_affected_6": 0.0
+      },
+      "passed": true
+    }
+  ]
+}

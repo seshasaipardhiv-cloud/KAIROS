@@ -1,0 +1,910 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta name="color-scheme" content="dark" />
+  <title>KAIROS — THE BLACKOUT Command Dashboard</title>
+  <style>
+    :root {
+      color-scheme: dark;
+      font-family: Inter, "Segoe UI", system-ui, -apple-system, sans-serif;
+      --bg: #0b1118; --surface: #121c26; --raised: #192531; --line: #293846;
+      --text: #e8edf2; --muted: #a2b1bf; --accent: #f28a48; --teal: #70cfbe;
+      --blue: #8ebcf2; --amber: #efbb6c; --purple: #c2a3ee; --red: #ef6a5b;
+      font-size: 13.5px; line-height: 1.45;
+    }
+    * { box-sizing: border-box; }
+    [hidden] { display: none !important; }
+    body { margin: 0; background: var(--bg); color: var(--text); }
+    button, select, input { font: inherit; color: var(--text); background: var(--raised); border: 1px solid var(--line); border-radius: 6px; padding: 6px 10px; }
+    button { cursor: pointer; font-weight: 600; }
+    button:hover, select:hover { border-color: #607587; }
+    button.active, .tab-btn[aria-pressed="true"] { background: #2b3c4b; border-color: var(--accent); color: #fff; }
+    button.primary { background: var(--accent); color: #1f1209; border-color: var(--accent); }
+    a { color: var(--blue); }
+    h1, h2, h3, p { margin: 0; }
+    .topbar {
+      display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between;
+      gap: 12px; padding: 12px 20px; border-bottom: 1px solid var(--line); background: #101923;
+    }
+    .brand-row { display: flex; align-items: center; gap: 12px; }
+    .brand-mark { width: 36px; height: 36px; display: grid; place-items: center; border-radius: 8px; background: #2f1f16; border: 1px solid #7a492c; color: var(--accent); font-weight: 800; font-size: 17px; }
+    .brand { font-size: 17px; font-weight: 750; letter-spacing: .07em; }
+    .sub { font-size: 11px; color: var(--muted); }
+    .badges { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+    .badge { padding: 3px 8px; border-radius: 4px; font-size: 10px; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; border: 1px solid var(--line); color: var(--muted); white-space: nowrap; }
+    .badge.sim { color: var(--amber); background: #302419; border-color: #654a30; }
+    .badge.blind { color: var(--purple); background: #241d34; border-color: #54417a; }
+    .badge.ok { color: var(--teal); background: #142c2c; border-color: #29504d; }
+    .badge.warn { color: var(--red); background: #331919; border-color: #6c3030; }
+
+    .layout { display: grid; grid-template-columns: 310px minmax(0, 1fr) 340px; gap: 14px; padding: 14px 18px 28px; max-width: 1920px; margin: 0 auto; }
+    @media (max-width: 1260px) { .layout { grid-template-columns: 1fr; } }
+    .panel { background: var(--surface); border: 1px solid var(--line); border-radius: 8px; overflow: hidden; }
+    .panel-head { padding: 10px 14px; border-bottom: 1px solid var(--line); display: flex; align-items: center; justify-content: space-between; gap: 8px; background: #101923; }
+    .panel-head h2 { font-size: 13px; text-transform: uppercase; letter-spacing: .06em; color: #cfd9e2; }
+    .panel-body { padding: 12px 14px; display: grid; gap: 10px; }
+
+    .btn-row { display: flex; flex-wrap: wrap; gap: 6px; }
+    .seg { display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px; }
+    .seg5 { display: grid; grid-template-columns: repeat(5, 1fr); gap: 4px; }
+    .seg2 { display: grid; grid-template-columns: repeat(2, 1fr); gap: 4px; }
+    .metric-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; }
+    .metric-card { background: #0e161f; border: 1px solid var(--line); border-radius: 6px; padding: 8px 10px; }
+    .metric-card .lbl { font-size: 10px; text-transform: uppercase; letter-spacing: .05em; color: var(--muted); }
+    .metric-card .val { font-size: 18px; font-weight: 700; font-variant-numeric: tabular-nums; margin-top: 2px; }
+
+    .map-stage { position: relative; min-height: 540px; height: 540px; background: #0a0f15; }
+    #offline-canvas { width: 100%; height: 100%; display: block; object-fit: contain; cursor: crosshair; image-rendering: pixelated; }
+    #gmap-canvas { width: 100%; height: 100%; min-height: 540px; display: none; }
+    .map-overlay-hud {
+      position: absolute; top: 10px; left: 10px; right: 10px; pointer-events: none;
+      display: flex; justify-content: space-between; align-items: flex-start; gap: 8px; flex-wrap: wrap;
+    }
+    .hud-pill { background: rgba(11,17,24,.88); border: 1px solid var(--line); border-radius: 6px; padding: 5px 10px; font-size: 11px; color: var(--text); backdrop-filter: blur(4px); }
+    .hud-pill.geo-warn { border-color: #8b6a35; color: var(--amber); }
+    #cell-tooltip {
+      position: absolute; bottom: 10px; left: 10px; background: rgba(11,17,24,.92); border: 1px solid var(--line);
+      border-radius: 6px; padding: 6px 10px; font-size: 11.5px; font-variant-numeric: tabular-nums; pointer-events: none;
+    }
+    .legend-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; padding: 9px 14px; border-top: 1px solid var(--line); font-size: 11px; color: var(--muted); }
+    .grad { width: 120px; height: 10px; border-radius: 3px; border: 1px solid var(--line); }
+
+    .gmaps-config { background: #0e161f; border: 1px solid var(--line); border-radius: 6px; padding: 9px 10px; display: grid; gap: 7px; font-size: 11.5px; }
+    .gmaps-config label { color: var(--muted); font-size: 11px; display: block; margin-bottom: 2px; }
+    .gmaps-config input { width: 100%; padding: 5px 8px; font-size: 12px; }
+    .coords-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+
+    .unit-list { display: grid; gap: 7px; max-height: 360px; overflow-y: auto; }
+    .unit-item { background: #0e161f; border: 1px solid var(--line); border-radius: 6px; padding: 8px 10px; font-size: 11.5px; }
+    .unit-item .u-top { display: flex; justify-content: space-between; font-weight: 700; margin-bottom: 3px; }
+    .unit-item .u-meta { color: var(--muted); font-size: 11px; }
+
+    .layer-item { display: flex; align-items: center; gap: 7px; font-size: 12px; padding: 3px 0; cursor: pointer; }
+    .layer-item input[type="radio"], .layer-item input[type="checkbox"] { accent-color: var(--accent); margin: 0; }
+    .timeline-canvas { width: 100%; height: 155px; display: block; background: #0e161f; border: 1px solid var(--line); border-radius: 6px; }
+    table { width: 100%; border-collapse: collapse; font-size: 11px; font-variant-numeric: tabular-nums; }
+    th, td { text-align: left; padding: 4px 5px; border-bottom: 1px solid #22303c; }
+    th { color: var(--muted); font-weight: 600; }
+    .status-line { font-size: 11px; color: var(--muted); }
+    .bottom-grid { display: grid; grid-template-columns: 1.25fr 1fr; gap: 14px; padding: 0 18px 28px; max-width: 1920px; margin: 0 auto; }
+    @media (max-width: 1100px) { .bottom-grid { grid-template-columns: 1fr; } }
+  </style>
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand-row">
+      <div class="brand-mark">K</div>
+      <div>
+        <div class="brand">KAIROS — THE BLACKOUT</div>
+        <div class="sub">Evidence-scoped wind-shift wildfire posterior, delayed-packet assimilation &amp; 6-unit containment planner</div>
+      </div>
+    </div>
+    <div class="badges">
+      <span class="badge sim">Simulated Benchmark Data</span>
+      <span class="badge ok" id="badge-leak">Leakage Audit: Loading…</span>
+      <span class="badge blind" id="badge-blind">Inference Mode</span>
+      <a class="badge" href="replay.html" style="text-decoration:none; color:var(--text);">← Main Replay UI</a>
+    </div>
+  </header>
+
+  <main class="layout">
+    <!-- LEFT CONTROL & EVIDENCE COLUMN -->
+    <section class="panel">
+      <div class="panel-head"><h2>Scenario &amp; Checkpoint</h2></div>
+      <div class="panel-body">
+        <div>
+          <div class="sub" style="margin-bottom:4px;">Scenario</div>
+          <div class="seg" id="scen-btns">
+            <button data-scen="CAL01" class="tab-btn" aria-pressed="true">CAL01</button>
+            <button data-scen="BLIND01" class="tab-btn" aria-pressed="false">BLIND01</button>
+            <button data-scen="BLIND02" class="tab-btn" aria-pressed="false">BLIND02</button>
+          </div>
+          <div class="sub" id="scen-note" style="margin-top:5px;">Labelled calibration scenario (truth overlay available).</div>
+        </div>
+        <div>
+          <div class="sub" style="margin-bottom:4px;">Checkpoint Cutoff (10 min/step)</div>
+          <div class="seg5" id="step-btns">
+            <button data-step="18" class="tab-btn" aria-pressed="false">t18</button>
+            <button data-step="30" class="tab-btn" aria-pressed="false">t30</button>
+            <button data-step="42" class="tab-btn" aria-pressed="true">t42</button>
+            <button data-step="54" class="tab-btn" aria-pressed="false">t54</button>
+            <button data-step="66" class="tab-btn" aria-pressed="false">t66</button>
+          </div>
+        </div>
+
+        <hr style="border:0;border-top:1px solid var(--line);margin:2px 0;" />
+
+        <div>
+          <div class="sub" style="margin-bottom:4px;">Map Renderer</div>
+          <div class="seg2">
+            <button id="mode-offline" class="tab-btn" aria-pressed="true">Offline Canvas 2D</button>
+            <button id="mode-gmaps" class="tab-btn" aria-pressed="false">Google Maps Live</button>
+          </div>
+        </div>
+
+        <div class="gmaps-config" id="gmaps-panel" hidden>
+          <div class="sub" style="color:var(--amber);font-weight:600;">
+            API Key required only for Google Maps Live mode (never hardcoded). Offline Canvas 2D makes zero network calls.
+          </div>
+          <div>
+            <label for="gmaps-key-input">Google Maps API Key (or free Maps Demo Key)</label>
+            <input id="gmaps-key-input" type="password" placeholder="Paste GOOGLE_MAPS_API_KEY…" autocomplete="off" />
+          </div>
+          <div class="coords-2">
+            <div>
+              <label for="gmaps-lat">Anchor Lat (illustrative)</label>
+              <input id="gmaps-lat" type="number" step="0.005" value="37.75" />
+            </div>
+            <div>
+              <label for="gmaps-lng">Anchor Lng (illustrative)</label>
+              <input id="gmaps-lng" type="number" step="0.005" value="-120.00" />
+            </div>
+          </div>
+          <div class="btn-row" style="align-items:center;">
+            <select id="gmaps-type" style="flex:1;">
+              <option value="terrain">Terrain</option>
+              <option value="hybrid">Satellite Hybrid</option>
+              <option value="satellite">Satellite</option>
+              <option value="roadmap">Roadmap</option>
+            </select>
+            <button id="gmaps-load-btn" class="primary">Load Map</button>
+          </div>
+          <div class="status-line" id="gmaps-status">
+            Need a prototyping key? Mint a free daily-reset key at
+            <a href="https://mapsplatform.google.com/maps-demo-key?utm_campaign=gmp_git_agentskills_v1" target="_blank" rel="noopener">Maps Demo Key</a>.
+          </div>
+        </div>
+
+        <hr style="border:0;border-top:1px solid var(--line);margin:2px 0;" />
+
+        <div>
+          <div class="sub" style="margin-bottom:4px;">Primary Heatmap Layer</div>
+          <div id="layer-radios">
+            <label class="layer-item"><input type="radio" name="layer" value="burning_now" checked /> Burning Now Prob (t)</label>
+            <label class="layer-item"><input type="radio" name="layer" value="affected_now" /> Affected Now Prob (t)</label>
+            <label class="layer-item"><input type="radio" name="layer" value="new_30m" /> Newly Affected +30m</label>
+            <label class="layer-item"><input type="radio" name="layer" value="new_60m" /> Newly Affected +60m</label>
+            <label class="layer-item"><input type="radio" name="layer" value="uncertainty" /> Posterior Uncertainty</label>
+            <label class="layer-item"><input type="radio" name="layer" value="reliability" /> Sensor Reliability [0..1]</label>
+            <label class="layer-item"><input type="radio" name="layer" value="blackout" /> Blackout / Unobserved (last 60m)</label>
+            <label class="layer-item"><input type="radio" name="layer" value="conflict" /> Cross-Source Conflict</label>
+            <label class="layer-item"><input type="radio" name="layer" value="elevation_norm" /> Terrain Elevation (derived m)</label>
+            <label class="layer-item" id="truth-radio-wrap"><input type="radio" name="layer" value="truth_burning" /> CAL01 Truth: Burning Now</label>
+          </div>
+        </div>
+        <div>
+          <div class="sub" style="margin-bottom:4px;">Vector Overlays</div>
+          <label class="layer-item"><input type="checkbox" id="ov-units" checked /> 6 Firefighting Units &amp; Barrier Lines</label>
+          <label class="layer-item"><input type="checkbox" id="ov-wind" checked /> As-Of Wind Vector Arrow</label>
+          <label class="layer-item"><input type="checkbox" id="ov-blackout" /> Stipple Blackout Blind Cells</label>
+          <label class="layer-item"><input type="checkbox" id="ov-ign" checked /> Initial Ignition (C2015)</label>
+          <div style="margin-top:6px;">
+            <span class="sub">Overlay Opacity: <b id="op-val">78%</b></span>
+            <input type="range" id="ov-opacity" min="0.2" max="1" step="0.02" value="0.78" style="width:100%;padding:0;" />
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- CENTER INTERACTIVE MAP -->
+    <section class="panel">
+      <div class="panel-head">
+        <h2 id="map-title">64×64 Fire Posterior &amp; Forecast Map (North-Up)</h2>
+        <span class="sub" id="wind-readout">Wind TO: —</span>
+      </div>
+      <div class="map-stage">
+        <canvas id="offline-canvas" width="640" height="640"></canvas>
+        <div id="gmap-canvas"></div>
+        <div class="map-overlay-hud">
+          <div class="hud-pill" id="hud-mode">Mode: Offline Canvas 2D (0 network requests)</div>
+          <div class="hud-pill geo-warn" id="hud-georef" hidden>ILLUSTRATIVE GEOREFERENCE — Synthetic 6.4×6.4 km Grid (Not a Real Wildfire)</div>
+        </div>
+        <div id="cell-tooltip">Hover grid cell to inspect exact probability, uncertainty &amp; evidence.</div>
+      </div>
+      <div class="legend-bar">
+        <span id="legend-low">0.0</span>
+        <div class="grad" id="legend-grad"></div>
+        <span id="legend-high">1.0</span>
+        <span>• <b style="color:var(--teal);">■</b> Barrier / Attack Cells</span>
+        <span>• <b style="color:var(--blue);">●</b> Unit Start (U1–U6)</span>
+        <span>• <b style="color:var(--amber);">▲</b> Ignition C2015</span>
+        <span id="note-coord" style="margin-left:auto;">North-Up (`row 63 = North` in raw CSV)</span>
+      </div>
+    </section>
+
+    <!-- RIGHT SUMMARY & CONTAINMENT COLUMN -->
+    <section class="panel">
+      <div class="panel-head"><h2>Checkpoint Telemetry &amp; 6 Units</h2></div>
+      <div class="panel-body">
+        <div class="metric-grid" id="kpi-grid">
+          <div class="metric-card"><div class="lbl">E[Burning Now]</div><div class="val" id="k-burn">—</div></div>
+          <div class="metric-card"><div class="lbl">E[Affected Now]</div><div class="val" id="k-aff">—</div></div>
+          <div class="metric-card"><div class="lbl">E[New +30m]</div><div class="val" id="k-n30">—</div></div>
+          <div class="metric-card"><div class="lbl">E[New +60m]</div><div class="val" id="k-n60">—</div></div>
+          <div class="metric-card"><div class="lbl">Blackout Frac</div><div class="val" id="k-blk">—</div></div>
+          <div class="metric-card"><div class="lbl">Late Pkts Assim.</div><div class="val" id="k-late">—</div></div>
+          <div class="metric-card"><div class="lbl">Past Cells Revised</div><div class="val" id="k-rev">—</div></div>
+          <div class="metric-card"><div class="lbl">Mean Reliability</div><div class="val" id="k-rel">—</div></div>
+        </div>
+        <div class="sub" id="wind-shift-note">Wind shift diagnostic: —</div>
+        <hr style="border:0;border-top:1px solid var(--line);margin:2px 0;" />
+        <div style="display:flex;justify-content:space-between;align-items:center;">
+          <h3 style="font-size:12px;text-transform:uppercase;letter-spacing:.05em;color:#cfd9e2;">Containment Plan (Simulated)</h3>
+          <span class="sub" id="cap-readout">—</span>
+        </div>
+        <div class="unit-list" id="unit-list"></div>
+      </div>
+    </section>
+  </main>
+
+  <section class="bottom-grid">
+    <div class="panel">
+      <div class="panel-head">
+        <h2>Evidence Timeline: Packet Rate &amp; Event-Step vs Available-Step Lag</h2>
+        <span class="sub">Strictly filters <code>available_step &lt;= cutoff_step</code></span>
+      </div>
+      <div class="panel-body" style="grid-template-columns:1fr 1fr;gap:12px;">
+        <div>
+          <div class="sub" style="margin-bottom:4px;">Thermal Packet Volume by Event Step (Blackout Dip Highlighted)</div>
+          <canvas id="rate-canvas" class="timeline-canvas" width="460" height="155"></canvas>
+        </div>
+        <div>
+          <div class="sub" style="margin-bottom:4px;">Delayed Packets: Event Step (x) vs Available Step (y)</div>
+          <canvas id="delay-canvas" class="timeline-canvas" width="460" height="155"></canvas>
+        </div>
+      </div>
+    </div>
+
+    <div class="panel">
+      <div class="panel-head">
+        <h2>Evaluation &amp; Dev-Diagnostic Metrics (CAL01 &amp; Model 1 Only)</h2>
+        <span class="sub">Zero blind accuracy claimed</span>
+      </div>
+      <div class="panel-body">
+        <table id="eval-table">
+          <thead><tr><th>Model / Target</th><th>Split</th><th>PR-AUC</th><th>ROC-AUC</th><th>Brier</th></tr></thead>
+          <tbody></tbody>
+        </table>
+        <div class="sub" id="eval-foot"></div>
+      </div>
+    </div>
+  </section>
+
+  <script>
+  (() => {
+    "use strict";
+    const GRID = 64;
+    const CELL_M = 100;
+    const GMP_ATTRIBUTION = "gmp_git_agentskills_v1";
+
+    let DATA = null;
+    let state = {
+      scen: "CAL01",
+      step: 42,
+      layer: "burning_now",
+      mapMode: "offline",
+      opacity: 0.78,
+      ovUnits: true,
+      ovWind: true,
+      ovBlackout: false,
+      ovIgn: true,
+    };
+    const decodedCache = new Map();
+
+    // Google Maps JS state (initialized ONLY on explicit user click)
+    let gmap = null;
+    let gmapOverlay = null;
+    let gmapMarkers = [];
+    let gmapPolylines = [];
+    let gmapLoaded = false;
+    let gmapError = null;
+
+    function decodeU8(b64, key) {
+      if (decodedCache.has(key)) return decodedCache.get(key);
+      const bin = atob(b64);
+      const arr = new Uint8Array(bin.length);
+      for (let i = 0; i < bin.length; i++) arr[i] = bin.charCodeAt(i);
+      decodedCache.set(key, arr);
+      return arr;
+    }
+
+    function colorFor(layer, v01) {
+      const t = Math.max(0, Math.min(1, v01));
+      if (layer === "reliability") {
+        // dark slate -> teal -> bright cyan
+        return [Math.round(18 + 94 * t), Math.round(35 + 172 * t), Math.round(52 + 138 * t)];
+      }
+      if (layer === "uncertainty") {
+        return [Math.round(28 + 185 * t), Math.round(26 + 135 * t), Math.round(68 + 170 * (1 - 0.35 * t))];
+      }
+      if (layer === "blackout" || layer === "conflict") {
+        return layer === "conflict"
+          ? [Math.round(24 + 215 * t), Math.round(30 + 68 * t), Math.round(45 + 45 * t)]
+          : [Math.round(20 + 130 * t), Math.round(28 + 105 * t), Math.round(42 + 180 * t)];
+      }
+      if (layer === "elevation_norm") {
+        return [Math.round(32 + 150 * t), Math.round(44 + 135 * t), Math.round(40 + 95 * t)];
+      }
+      // Fire ramp (dark -> crimson -> orange -> bright yellow)
+      if (t < 0.33) {
+        const u = t / 0.33;
+        return [Math.round(18 + 130 * u), Math.round(22 + 18 * u), Math.round(34 + 20 * u)];
+      } else if (t < 0.66) {
+        const u = (t - 0.33) / 0.33;
+        return [Math.round(148 + 98 * u), Math.round(40 + 96 * u), Math.round(54 - 18 * u)];
+      } else {
+        const u = (t - 0.66) / 0.34;
+        return [Math.round(246 + 9 * u), Math.round(136 + 108 * u), Math.round(36 + 110 * u)];
+      }
+    }
+
+    function legendGradient(layer) {
+      const stops = [0, 0.25, 0.5, 0.75, 1].map((t) => {
+        const [r, g, b] = colorFor(layer, t);
+        return `rgb(${r},${g},${b}) ${Math.round(t * 100)}%`;
+      });
+      document.getElementById("legend-grad").style.background = `linear-gradient(90deg, ${stops.join(", ")})`;
+    }
+
+    function getCurrentCkpt() {
+      return DATA.scenarios[state.scen].checkpoints[String(state.step)];
+    }
+
+    function getLayerBytes(layer) {
+      if (["elevation_norm", "fuel_density"].includes(layer)) {
+        return decodeU8(DATA.static_layers_u8_b64[layer], `static:${layer}`);
+      }
+      const ck = getCurrentCkpt();
+      const k = `${state.scen}:${state.step}:${layer}`;
+      const b64 = ck.layers_u8_b64[layer] || ck.layers_u8_b64.burning_now;
+      return decodeU8(b64, k);
+    }
+
+    function renderGridToCanvas(targetCanvas, w, h, alphaScale = 1.0, showOverlays = true) {
+      const ctx = targetCanvas.getContext("2d");
+      const off = document.createElement("canvas");
+      off.width = GRID;
+      off.height = GRID;
+      const octx = off.getContext("2d");
+      const img = octx.createImageData(GRID, GRID);
+      const bytes = getLayerBytes(state.layer);
+      const blk = decodeU8(getCurrentCkpt().layers_u8_b64.blackout, `${state.scen}:${state.step}:blackout`);
+      const elev = decodeU8(DATA.static_layers_u8_b64.elevation_norm, "static:elevation_norm");
+      for (let i = 0; i < GRID * GRID; i++) {
+        const v = bytes[i] / 255.0;
+        let [r, g, b] = colorFor(state.layer, v);
+        // Subtle hillshade blend in offline mode
+        if (alphaScale >= 0.99 && state.layer !== "elevation_norm") {
+          const sh = 0.85 + 0.30 * (elev[i] / 255.0);
+          r = Math.min(255, Math.round(r * sh));
+          g = Math.min(255, Math.round(g * sh));
+          b = Math.min(255, Math.round(b * sh));
+        }
+        let a = Math.round(255 * alphaScale);
+        if (alphaScale < 0.99 && v < 0.03 && !["reliability", "blackout", "conflict", "elevation_norm"].includes(state.layer)) {
+          a = 0; // Keep Google Maps basemap crisp beneath zero-probability background!
+        } else if (alphaScale < 0.99 && state.layer === "blackout" && v < 0.5) {
+          a = 0;
+        } else if (alphaScale < 0.99 && state.layer === "conflict" && v < 0.5) {
+          a = 0;
+        }
+        img.data[i * 4] = r;
+        img.data[i * 4 + 1] = g;
+        img.data[i * 4 + 2] = b;
+        img.data[i * 4 + 3] = a;
+      }
+      octx.putImageData(img, 0, 0);
+
+      ctx.clearRect(0, 0, w, h);
+      ctx.imageSmoothingEnabled = false;
+      ctx.drawImage(off, 0, 0, w, h);
+
+      if (!showOverlays) return;
+      const sx = w / GRID, sy = h / GRID;
+
+      if (state.ovBlackout) {
+        ctx.fillStyle = "rgba(142,188,242,0.22)";
+        for (let r = 0; r < GRID; r++) {
+          for (let c = 0; c < GRID; c++) {
+            if (blk[r * GRID + c] > 127 && (r + c) % 2 === 0) {
+              ctx.fillRect(c * sx, r * sy, sx * 0.55, sy * 0.55);
+            }
+          }
+        }
+      }
+
+      const ck = getCurrentCkpt();
+      if (state.ovIgn) {
+        const [ir, ic] = DATA.scenarios[state.scen].ignition_disp_rc;
+        const x = (ic + 0.5) * sx, y = (ir + 0.5) * sy;
+        ctx.fillStyle = "#efbb6c";
+        ctx.strokeStyle = "#0b1118";
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.moveTo(x, y - 9); ctx.lineTo(x + 8, y + 6); ctx.lineTo(x - 8, y + 6); ctx.closePath();
+        ctx.fill(); ctx.stroke();
+      }
+
+      if (state.ovUnits) {
+        for (const u of ck.decisions.units) {
+          const [sr, sc] = u.start_disp_rc;
+          const [tr, tc] = u.target_disp_rc;
+          const x0 = (sc + 0.5) * sx, y0 = (sr + 0.5) * sy;
+          const x1 = (tc + 0.5) * sx, y1 = (tr + 0.5) * sy;
+          if (u.action !== "hold") {
+            ctx.strokeStyle = "rgba(112,207,190,0.85)";
+            ctx.lineWidth = 1.8;
+            ctx.setLineDash([5, 4]);
+            ctx.beginPath(); ctx.moveTo(x0, y0); ctx.lineTo(x1, y1); ctx.stroke();
+            ctx.setLineDash([]);
+            ctx.fillStyle = "#70cfbe";
+            for (const [ar, ac] of u.allocated_disp_cells) {
+              ctx.fillRect(ac * sx + 0.5, ar * sy + 0.5, Math.max(2, sx - 1), Math.max(2, sy - 1));
+            }
+          }
+          ctx.fillStyle = "#8ebcf2";
+          ctx.strokeStyle = "#0b1118";
+          ctx.lineWidth = 2;
+          ctx.beginPath(); ctx.arc(x0, y0, 7, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+          ctx.fillStyle = "#0b1118";
+          ctx.font = "bold 9px sans-serif";
+          ctx.textAlign = "center"; ctx.textBaseline = "middle";
+          ctx.fillText(u.unit_id, x0, y0 + 0.5);
+        }
+      }
+
+      if (state.ovWind) {
+        const wu = ck.wind_to_u_mean, wv = ck.wind_to_v_mean;
+        const mag = Math.hypot(wu, wv);
+        if (mag > 0.1) {
+          const cx = w - 62, cy = 78;
+          const len = Math.min(34, 14 + mag * 1.4);
+          // On North-up canvas: +east = +x, +north = -y!
+          const dx = (wu / mag) * len, dy = -(wv / mag) * len;
+          ctx.fillStyle = "rgba(11,17,24,0.80)";
+          ctx.strokeStyle = "#293846"; ctx.lineWidth = 1;
+          ctx.beginPath(); ctx.arc(cx, cy, 40, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+          ctx.strokeStyle = "#efbb6c"; ctx.lineWidth = 3;
+          ctx.beginPath(); ctx.moveTo(cx - dx * 0.55, cy - dy * 0.55); ctx.lineTo(cx + dx * 0.7, cy + dy * 0.7); ctx.stroke();
+          const ang = Math.atan2(dy, dx);
+          ctx.fillStyle = "#efbb6c";
+          ctx.beginPath();
+          ctx.moveTo(cx + dx * 0.85, cy + dy * 0.85);
+          ctx.lineTo(cx + dx * 0.45 - Math.sin(ang) * 6, cy + dy * 0.45 + Math.cos(ang) * 6);
+          ctx.lineTo(cx + dx * 0.45 + Math.sin(ang) * 6, cy + dy * 0.45 - Math.cos(ang) * 6);
+          ctx.closePath(); ctx.fill();
+          ctx.fillStyle = "#e8edf2"; ctx.font = "10px sans-serif";
+          ctx.fillText("N", cx, cy - 30);
+          ctx.fillText(`${mag.toFixed(1)} m/s`, cx, cy + 29);
+        }
+      }
+    }
+
+    function renderTimelines() {
+      const sObj = DATA.scenarios[state.scen];
+      // Packet rate canvas
+      const rc = document.getElementById("rate-canvas");
+      const rctx = rc.getContext("2d");
+      const W = rc.width, H = rc.height;
+      rctx.clearRect(0, 0, W, H);
+      const rates = sObj.packet_rate_by_step;
+      const maxR = Math.max(1, ...rates);
+      // Blackout dip band
+      const xOf = (s) => 30 + (s / 72) * (W - 44);
+      rctx.fillStyle = "rgba(242,138,72,0.12)";
+      rctx.fillRect(xOf(18), 10, xOf(42) - xOf(18), H - 30);
+      // Cutoff shade (future unavailable)
+      rctx.fillStyle = "rgba(10,15,21,0.68)";
+      rctx.fillRect(xOf(state.step), 10, xOf(72) - xOf(state.step), H - 30);
+      // Curve
+      rctx.strokeStyle = "#70cfbe"; rctx.lineWidth = 2;
+      rctx.beginPath();
+      rates.forEach((v, i) => {
+        const x = xOf(i), y = (H - 22) - (v / maxR) * (H - 36);
+        if (i === 0) rctx.moveTo(x, y); else rctx.lineTo(x, y);
+      });
+      rctx.stroke();
+      // Cutoff marker
+      rctx.strokeStyle = "#f28a48"; rctx.lineWidth = 2; rctx.setLineDash([4, 3]);
+      rctx.beginPath(); rctx.moveTo(xOf(state.step), 8); rctx.lineTo(xOf(state.step), H - 20); rctx.stroke();
+      rctx.setLineDash([]);
+      rctx.fillStyle = "#a2b1bf"; rctx.font = "10px sans-serif";
+      rctx.fillText("0", xOf(0) - 3, H - 6);
+      rctx.fillText(`t=${state.step}`, xOf(state.step) - 10, H - 6);
+      rctx.fillText("72", xOf(72) - 10, H - 6);
+      rctx.fillText(`${maxR}`, 2, 18);
+
+      // Delay scatter canvas
+      const dc = document.getElementById("delay-canvas");
+      const dctx = dc.getContext("2d");
+      dctx.clearRect(0, 0, W, H);
+      const dxOf = (s) => 28 + (s / 84) * (W - 40);
+      const dyOf = (s) => (H - 22) - (s / 84) * (H - 34);
+      // Diagonal line
+      dctx.strokeStyle = "#2f4355"; dctx.lineWidth = 1;
+      dctx.beginPath(); dctx.moveTo(dxOf(0), dyOf(0)); dctx.lineTo(dxOf(72), dyOf(72)); dctx.stroke();
+      // Horizontal cutoff line (available_step <= cutoff)
+      dctx.strokeStyle = "#f28a48"; dctx.lineWidth = 1.5; dctx.setLineDash([4, 3]);
+      dctx.beginPath(); dctx.moveTo(dxOf(0), dyOf(state.step)); dctx.lineTo(dxOf(84), dyOf(state.step)); dctx.stroke();
+      dctx.setLineDash([]);
+      for (const [ev, av] of sObj.delay_sample) {
+        dctx.fillStyle = av <= state.step ? "rgba(112,207,190,0.72)" : "rgba(162,177,191,0.22)";
+        dctx.beginPath(); dctx.arc(dxOf(ev), dyOf(av), 2.3, 0, Math.PI * 2); dctx.fill();
+      }
+      dctx.fillStyle = "#a2b1bf"; dctx.font = "10px sans-serif";
+      dctx.fillText("event_step →", W - 76, H - 6);
+      dctx.fillText("avail", 2, 16);
+      dctx.fillStyle = "#70cfbe"; dctx.fillText("teal = available", 34, 16);
+    }
+
+    function computeSyntheticBounds() {
+      const lat0 = parseFloat(document.getElementById("gmaps-lat").value) || 37.75;
+      const lng0 = parseFloat(document.getElementById("gmaps-lng").value) || -120.00;
+      const dLat = 6400 / 111320.0;
+      const dLng = 6400 / (111320.0 * Math.cos(lat0 * Math.PI / 180));
+      return {
+        center: { lat: lat0, lng: lng0 },
+        south: lat0 - dLat / 2,
+        north: lat0 + dLat / 2,
+        west: lng0 - dLng / 2,
+        east: lng0 + dLng / 2,
+      };
+    }
+
+    function rcToLatLng(dispR, c, b) {
+      const fracY = (dispR + 0.5) / GRID;
+      const fracX = (c + 0.5) / GRID;
+      return {
+        lat: b.north - fracY * (b.north - b.south),
+        lng: b.west + fracX * (b.east - b.west),
+      };
+    }
+
+    // Dynamic bootstrap loader for Google Maps JS API (NO static script tag => ZERO offline requests!)
+    function loadGoogleMapsBootstrap(apiKey) {
+      if (window.google && window.google.maps && window.google.maps.importLibrary) {
+        return Promise.resolve();
+      }
+      return new Promise((resolve, reject) => {
+        ((g) => {
+          var h, a, k, p = "The Google Maps JavaScript API", c = "google", l = "importLibrary", q = "__ib__", m = document, b = window;
+          b = b[c] || (b[c] = {});
+          var d = b.maps || (b.maps = {}), r = new Set(), e = new URLSearchParams();
+          var u = () => h || (h = new Promise(async (f, n) => {
+            a = m.createElement("script");
+            e.set("libraries", [...r] + "");
+            for (k in g) e.set(k.replace(/[A-Z]/g, (t) => "_" + t[0].toLowerCase()), g[k]);
+            e.set("callback", c + ".maps." + q);
+            a.src = `https://maps.${c}apis.com/maps/api/js?` + e;
+            d[q] = f;
+            a.onerror = () => { h = null; n(Error(p + " could not load.")); };
+            a.nonce = m.querySelector("script[nonce]")?.nonce || "";
+            m.head.append(a);
+          }));
+          d[l] = (f, ...n) => r.add(f) && u().then(() => d[l](f, ...n));
+        })({ key: apiKey, v: "weekly", language: "en", region: "US" });
+        resolve();
+      });
+    }
+
+    async function initOrRefreshGoogleMap() {
+      const statusEl = document.getElementById("gmaps-status");
+      const key = (document.getElementById("gmaps-key-input").value || window.GOOGLE_MAPS_API_KEY || "").trim();
+      if (!key) {
+        statusEl.textContent = "Enter a Google Maps API key (or Maps Demo Key) above, then click Load Map.";
+        return;
+      }
+      if (gmapError && gmapLoaded) {
+        statusEl.textContent = `Google Maps halted after error: ${gmapError}. Reload page to retry with a new key.`;
+        return;
+      }
+      try {
+        statusEl.textContent = "Loading Google Maps JS API (v=weekly)…";
+        await loadGoogleMapsBootstrap(key);
+        const { Map } = await google.maps.importLibrary("maps");
+        const { AdvancedMarkerElement, PinElement } = await google.maps.importLibrary("marker");
+        const { LatLngBounds } = await google.maps.importLibrary("core");
+        const b = computeSyntheticBounds();
+        const mapType = document.getElementById("gmaps-type").value;
+
+        if (!gmap) {
+          // NOTE: mapId is mandatory for AdvancedMarkerElement; internalUsageAttributionIds per GMP skill.
+          gmap = new Map(document.getElementById("gmap-canvas"), {
+            center: b.center,
+            zoom: 13,
+            mapTypeId: mapType,
+            mapId: "DEMO_MAP_ID",
+            internalUsageAttributionIds: [GMP_ATTRIBUTION],
+            streetViewControl: false,
+            fullscreenControl: true,
+          });
+          gmapLoaded = true;
+        } else {
+          gmap.setMapTypeId(mapType);
+          gmap.setCenter(b.center);
+        }
+
+        // Clean prior custom OverlayView, AdvancedMarkers & Polylines
+        if (gmapOverlay) gmapOverlay.setMap(null);
+        gmapMarkers.forEach((m) => { m.map = null; });
+        gmapMarkers = [];
+        gmapPolylines.forEach((pl) => pl.setMap(null));
+        gmapPolylines = [];
+
+        // Custom OverlayView using crisp HTML5 Canvas (zero WebGL dependency, replaces deprecated HeatmapLayer!)
+        class BlackoutCanvasOverlay extends google.maps.OverlayView {
+          constructor(boundsObj) {
+            super();
+            this.boundsObj = boundsObj;
+            this.canvas = null;
+          }
+          onAdd() {
+            this.canvas = document.createElement("canvas");
+            this.canvas.width = 512;
+            this.canvas.height = 512;
+            this.canvas.style.position = "absolute";
+            this.canvas.style.pointerEvents = "none";
+            this.canvas.style.imageRendering = "pixelated";
+            this.getPanes().overlayLayer.appendChild(this.canvas);
+          }
+          draw() {
+            const proj = this.getProjection();
+            if (!proj || !this.canvas) return;
+            const sw = proj.fromLatLngToDivPixel(new google.maps.LatLng(this.boundsObj.south, this.boundsObj.west));
+            const ne = proj.fromLatLngToDivPixel(new google.maps.LatLng(this.boundsObj.north, this.boundsObj.east));
+            if (!sw || !ne) return;
+            this.canvas.style.left = `${Math.round(sw.x)}px`;
+            this.canvas.style.top = `${Math.round(ne.y)}px`;
+            this.canvas.style.width = `${Math.max(1, Math.round(ne.x - sw.x))}px`;
+            this.canvas.style.height = `${Math.max(1, Math.round(sw.y - ne.y))}px`;
+            renderGridToCanvas(this.canvas, 512, 512, state.opacity, false);
+          }
+          onRemove() {
+            if (this.canvas && this.canvas.parentNode) this.canvas.parentNode.removeChild(this.canvas);
+            this.canvas = null;
+          }
+        }
+        gmapOverlay = new BlackoutCanvasOverlay(b);
+        gmapOverlay.setMap(gmap);
+
+        const ck = getCurrentCkpt();
+        if (state.ovIgn) {
+          const [ir, ic] = DATA.scenarios[state.scen].ignition_disp_rc;
+          const pin = new PinElement({ background: "#efbb6c", borderColor: "#0b1118", glyphText: "I", glyphColor: "#0b1118" });
+          const m = new AdvancedMarkerElement({ map: gmap, position: rcToLatLng(ir, ic, b), title: "Initial Ignition C2015 (synthetic)" });
+          m.append(pin);
+          gmapMarkers.push(m);
+        }
+        if (state.ovUnits) {
+          for (const u of ck.decisions.units) {
+            const pos0 = rcToLatLng(u.start_disp_rc[0], u.start_disp_rc[1], b);
+            const pin = new PinElement({ background: "#8ebcf2", borderColor: "#0b1118", glyphText: u.unit_id, glyphColor: "#0b1118", scale: 0.9 });
+            const m = new AdvancedMarkerElement({ map: gmap, position: pos0, title: `${u.unit_id}: ${u.action} -> ${u.target_cell}` });
+            m.append(pin);
+            gmapMarkers.push(m);
+            if (u.action !== "hold") {
+              const pos1 = rcToLatLng(u.target_disp_rc[0], u.target_disp_rc[1], b);
+              const line = new google.maps.Polyline({
+                map: gmap, path: [pos0, pos1], strokeColor: "#70cfbe", strokeOpacity: 0.9, strokeWeight: 2.5,
+              });
+              gmapPolylines.push(line);
+              const pinT = new PinElement({ background: "#70cfbe", borderColor: "#0b1118", glyphText: u.action === "direct_attack" ? "A" : "L", glyphColor: "#0b1118", scale: 0.72 });
+              const mt = new AdvancedMarkerElement({ map: gmap, position: pos1, title: `${u.unit_id} target ${u.target_cell} (${u.travel_time_min} min)` });
+              mt.append(pinT);
+              gmapMarkers.push(mt);
+            }
+          }
+        }
+        const bounds = new LatLngBounds({ lat: b.south, lng: b.west }, { lat: b.north, lng: b.east });
+        gmap.fitBounds(bounds, 24);
+        statusEl.textContent = "Google Maps Live active (Canvas OverlayView + AdvancedMarkerElement; synthetic grid georeference).";
+      } catch (err) {
+        gmapError = String(err && err.message ? err.message : err);
+        statusEl.textContent = `Could not load Google Maps (${gmapError}). Offline Canvas 2D remains fully operational.`;
+      }
+    }
+
+    function updateUI() {
+      if (!DATA) return;
+      const sObj = DATA.scenarios[state.scen];
+      const ck = getCurrentCkpt();
+      const aud = ck.audit;
+      const wa = aud.weather_audit;
+      const du = aud.delayed_update_summary;
+      const dec = ck.decisions;
+
+      document.getElementById("badge-blind").textContent = sObj.is_blind ? `${state.scen} — BLIND (No Truth)` : "CAL01 — Calibration (Truth Available)";
+      document.getElementById("scen-note").textContent = sObj.is_blind
+        ? "Inference-only blind scenario (no ground truth supplied; zero accuracy claimed)."
+        : "Labelled calibration scenario (CAL01 truth overlay available below).";
+
+      const truthWrap = document.getElementById("truth-radio-wrap");
+      truthWrap.hidden = !sObj.truth_available;
+      if (!sObj.truth_available && state.layer.startsWith("truth_")) {
+        state.layer = "burning_now";
+        document.querySelector('input[name="layer"][value="burning_now"]').checked = true;
+      }
+
+      document.getElementById("wind-readout").textContent =
+        `As-Of Wind TO: ${wa.domain_persist_wind_to_deg}° @ ${wa.domain_persist_wind_speed_ms} m/s (from ${wa.domain_persist_wind_from_deg}°)`;
+      document.getElementById("wind-shift-note").textContent =
+        `Wind shift (early→recent): ${wa.wind_shift_deg >= 0 ? "+" : ""}${wa.wind_shift_deg}° | Future pkts excluded: ${aud.thermal_packets_future_excluded.toLocaleString()}`;
+
+      document.getElementById("k-burn").textContent = aud.expected_counts.burning_now_sum.toFixed(1);
+      document.getElementById("k-aff").textContent = aud.expected_counts.affected_now_sum.toFixed(1);
+      document.getElementById("k-n30").textContent = aud.expected_counts.new_30m_sum.toFixed(1);
+      document.getElementById("k-n60").textContent = aud.expected_counts.new_60m_sum.toFixed(1);
+      document.getElementById("k-blk").textContent = `${(aud.fraction_cells_blackout_recent_6 * 100).toFixed(1)}%`;
+      document.getElementById("k-late").textContent = du.new_delayed_for_past_cutoff.toLocaleString();
+      document.getElementById("k-rev").textContent = du.past_cells_updated.toLocaleString();
+      document.getElementById("k-rel").textContent = aud.mean_reliability.toFixed(2);
+      document.getElementById("cap-readout").textContent = `${dec.capacity_cells_allocated}/${dec.capacity_cells_available} cells • ${dec.n_feasible_60m}/6 ≤60m`;
+
+      // Units
+      const ul = document.getElementById("unit-list");
+      ul.innerHTML = dec.units.map((u) => {
+        const tag = u.action === "hold" ? "HOLD" : u.action.toUpperCase();
+        const col = u.action === "direct_attack" ? "var(--accent)" : (u.action === "build_line" ? "var(--teal)" : "var(--muted)");
+        return `<div class="unit-item">
+          <div class="u-top"><span>${u.unit_id} (${u.start_cell}) → ${u.target_cell}</span><span style="color:${col};">${tag}</span></div>
+          <div class="u-meta">Travel: ${u.travel_time_min.toFixed(1)} min (${u.feasible_within_30m ? "≤30m ✓" : (u.feasible_within_60m ? "≤60m ✓" : ">60m")}) • Cap: ${(u.allocated_cells || []).length}/${u.capacity_cells} • Cooldown: ${u.cooldown_min}m</div>
+          <div class="u-meta" style="margin-top:2px;">${u.rationale}</div>
+        </div>`;
+      }).join("");
+
+      legendGradient(state.layer);
+      renderGridToCanvas(document.getElementById("offline-canvas"), 640, 640, 1.0, true);
+      renderTimelines();
+
+      const offC = document.getElementById("offline-canvas");
+      const gmDiv = document.getElementById("gmap-canvas");
+      const gmPanel = document.getElementById("gmaps-panel");
+      if (state.mapMode === "gmaps") {
+        offC.style.display = "none";
+        gmDiv.style.display = "block";
+        gmPanel.hidden = false;
+        document.getElementById("hud-mode").textContent = "Mode: Google Maps Live (OverlayView)";
+        document.getElementById("hud-georef").hidden = false;
+        if (gmap) {
+          if (gmapOverlay) gmapOverlay.draw();
+        }
+      } else {
+        offC.style.display = "block";
+        gmDiv.style.display = "none";
+        gmPanel.hidden = true;
+        document.getElementById("hud-mode").textContent = "Mode: Offline Canvas 2D (0 network requests)";
+        document.getElementById("hud-georef").hidden = true;
+      }
+    }
+
+    function populateEvalTable() {
+      const es = DATA.evaluation_summary;
+      document.getElementById("badge-leak").textContent = es.leakage_all_passed
+        ? `Leakage Audit: ${es.leakage_n_checks}/${es.leakage_n_checks} PASS`
+        : "Leakage Audit: FAIL";
+      const rows = [
+        [`Model 1 (${es.model1_selected})`, "5F GroupKFold", es.model1_oof.pr_auc, es.model1_oof.roc_auc, es.model1_oof.brier],
+        ["Burnability (LGB)", "5F Spatial", es.burnability.pr_auc, es.burnability.roc_auc, es.burnability.brier],
+        ["M2 Burning (Hybrid)", "Dev Diag t=66", es.locked_test_66.burning_now.hybrid_consistent.pr_auc, es.locked_test_66.burning_now.hybrid_consistent.roc_auc, es.locked_test_66.burning_now.hybrid_consistent.brier],
+        ["M2 Affected (Hybrid)", "Dev Diag t=66", es.locked_test_66.affected_now.hybrid_consistent.pr_auc, es.locked_test_66.affected_now.hybrid_consistent.roc_auc, es.locked_test_66.affected_now.hybrid_consistent.brier],
+        ["M3 +30m (Hybrid)", "Dev Diag t=66", es.locked_test_66.new_affected_3.hybrid_consistent.pr_auc, es.locked_test_66.new_affected_3.hybrid_consistent.roc_auc, es.locked_test_66.new_affected_3.hybrid_consistent.brier],
+        ["M3 +60m (Hybrid)", "Dev Diag t=66", es.locked_test_66.new_affected_6.hybrid_consistent.pr_auc, es.locked_test_66.new_affected_6.hybrid_consistent.roc_auc, es.locked_test_66.new_affected_6.hybrid_consistent.brier],
+        ["M2 Burning (Hybrid)", "4F Spatial", es.spatial_block_cv.burning_now.hybrid.pr_auc, es.spatial_block_cv.burning_now.hybrid.roc_auc, es.spatial_block_cv.burning_now.hybrid.brier],
+        ["M3 +60m (Hybrid)", "4F Spatial", es.spatial_block_cv.new_affected_6.hybrid.pr_auc, es.spatial_block_cv.new_affected_6.hybrid.roc_auc, es.spatial_block_cv.new_affected_6.hybrid.brier],
+      ];
+      document.querySelector("#eval-table tbody").innerHTML = rows.map((r) =>
+        `<tr><td>${r[0]}</td><td>${r[1]}</td><td>${r[2] ?? "—"}</td><td>${r[3] ?? "—"}</td><td>${r[4] ?? "—"}</td></tr>`
+      ).join("");
+      document.getElementById("eval-foot").textContent = `Trained on ${es.device} (torch ${es.torch_version}). Single labelled scenario (CAL01); t=66 is a development diagnostic checkpoint (inspected during Run 1→Run 2 SMC bug fix, not an untouched blind test). Synthetic benchmark only.`;
+    }
+
+    function wireEvents() {
+      document.querySelectorAll("#scen-btns button").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          state.scen = btn.dataset.scen;
+          document.querySelectorAll("#scen-btns button").forEach((b) => b.setAttribute("aria-pressed", String(b === btn)));
+          updateUI();
+          if (state.mapMode === "gmaps" && gmap) initOrRefreshGoogleMap();
+        });
+      });
+      document.querySelectorAll("#step-btns button").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          state.step = Number(btn.dataset.step);
+          document.querySelectorAll("#step-btns button").forEach((b) => b.setAttribute("aria-pressed", String(b === btn)));
+          updateUI();
+          if (state.mapMode === "gmaps" && gmap) initOrRefreshGoogleMap();
+        });
+      });
+      document.querySelectorAll('input[name="layer"]').forEach((r) => {
+        r.addEventListener("change", () => {
+          if (r.checked) { state.layer = r.value; updateUI(); }
+        });
+      });
+      document.getElementById("ov-units").addEventListener("change", (e) => { state.ovUnits = e.target.checked; updateUI(); if (state.mapMode === "gmaps" && gmap) initOrRefreshGoogleMap(); });
+      document.getElementById("ov-wind").addEventListener("change", (e) => { state.ovWind = e.target.checked; updateUI(); });
+      document.getElementById("ov-blackout").addEventListener("change", (e) => { state.ovBlackout = e.target.checked; updateUI(); });
+      document.getElementById("ov-ign").addEventListener("change", (e) => { state.ovIgn = e.target.checked; updateUI(); if (state.mapMode === "gmaps" && gmap) initOrRefreshGoogleMap(); });
+      document.getElementById("ov-opacity").addEventListener("input", (e) => {
+        state.opacity = parseFloat(e.target.value);
+        document.getElementById("op-val").textContent = `${Math.round(state.opacity * 100)}%`;
+        if (state.mapMode === "gmaps" && gmapOverlay) gmapOverlay.draw();
+      });
+
+      document.getElementById("mode-offline").addEventListener("click", () => {
+        state.mapMode = "offline";
+        document.getElementById("mode-offline").setAttribute("aria-pressed", "true");
+        document.getElementById("mode-gmaps").setAttribute("aria-pressed", "false");
+        updateUI();
+      });
+      document.getElementById("mode-gmaps").addEventListener("click", () => {
+        state.mapMode = "gmaps";
+        document.getElementById("mode-offline").setAttribute("aria-pressed", "false");
+        document.getElementById("mode-gmaps").setAttribute("aria-pressed", "true");
+        updateUI();
+      });
+      document.getElementById("gmaps-load-btn").addEventListener("click", initOrRefreshGoogleMap);
+      document.getElementById("gmaps-type").addEventListener("change", () => { if (gmap) initOrRefreshGoogleMap(); });
+
+      // Cell hover tooltip on offline canvas
+      document.getElementById("offline-canvas").addEventListener("mousemove", (e) => {
+        if (!DATA) return;
+        const rect = e.target.getBoundingClientRect();
+        const c = Math.max(0, Math.min(GRID - 1, Math.floor(((e.clientX - rect.left) / rect.width) * GRID)));
+        const dispR = Math.max(0, Math.min(GRID - 1, Math.floor(((e.clientY - rect.top) / rect.height) * GRID)));
+        const dataR = GRID - 1 - dispR;
+        const idx = dispR * GRID + c;
+        const cellId = `C${String(dataR * GRID + c).padStart(4, "0")}`;
+        const pb = (getLayerBytes("burning_now")[idx] / 255).toFixed(2);
+        const pa = (getLayerBytes("affected_now")[idx] / 255).toFixed(2);
+        const p3 = (getLayerBytes("new_30m")[idx] / 255).toFixed(2);
+        const p6 = (getLayerBytes("new_60m")[idx] / 255).toFixed(2);
+        const un = (getLayerBytes("uncertainty")[idx] / 255).toFixed(2);
+        const rl = (getLayerBytes("reliability")[idx] / 255).toFixed(2);
+        document.getElementById("cell-tooltip").textContent =
+          `${cellId} (raw r=${dataR}, c=${c}, ${c*CELL_M}m E, ${dataR*CELL_M}m N) | burn=${pb} aff=${pa} +30m=${p3} +60m=${p6} unc=${un} rel=${rl}`;
+      });
+    }
+
+    async function boot() {
+      wireEvents();
+      // Optional query param ?gmapsKey=... (user-supplied runtime key, never hardcoded)
+      const qp = new URLSearchParams(window.location.search);
+      const urlKey = qp.get("gmapsKey");
+      if (urlKey) document.getElementById("gmaps-key-input").value = urlKey;
+
+      const resp = await fetch("blackout_data.json", { cache: "no-store" });
+      if (!resp.ok) throw new Error(`HTTP ${resp.status} loading blackout_data.json`);
+      DATA = await resp.json();
+      populateEvalTable();
+      updateUI();
+    }
+
+    boot().catch((err) => {
+      document.getElementById("cell-tooltip").textContent = `Load error: ${err.message}`;
+    });
+  })();
+  </script>
+</body>
+</html>

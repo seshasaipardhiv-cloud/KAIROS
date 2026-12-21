@@ -1,0 +1,112 @@
+{
+  "scenario_id": "CAL01",
+  "cutoff_step": 18,
+  "cutoff_minute": 180,
+  "thermal_packets_avail": 4948,
+  "thermal_packets_valid_avail": 4550,
+  "thermal_packets_future_excluded": 14784,
+  "thermal_impossible_chronology_excluded": 0,
+  "weather_packets_avail": 357,
+  "weather_packets_future_excluded": 957,
+  "weather_impossible_chronology_excluded": 0,
+  "fraction_cells_observed_recent_6": 0.176,
+  "fraction_cells_blackout_recent_6": 0.824,
+  "fraction_cells_observed_ever": 0.519,
+  "fraction_cells_conflict_recent_6": 0.0054,
+  "mean_reliability": 0.1136,
+  "mean_obs_age_steps": 13.355,
+  "delayed_update_summary": {
+    "prev_cutoff": null,
+    "new_packets_total": 0,
+    "new_delayed_for_past_cutoff": 0,
+    "past_cells_updated": 0,
+    "past_belief_l1_mean": 0.0,
+    "past_belief_max_abs_delta": 0.0
+  },
+  "weather_audit": {
+    "valid_wind_packets_avail": 301,
+    "recent_6step_unique_stations": 57,
+    "max_valid_wind_event_step": 18,
+    "domain_persist_wind_to_u_ms": -6.932,
+    "domain_persist_wind_to_v_ms": -2.104,
+    "domain_persist_wind_speed_ms": 7.244,
+    "domain_persist_wind_to_deg": 253.11,
+    "domain_persist_wind_from_deg": 73.11,
+    "early_wind_to_deg": 250.94,
+    "recent_wind_to_deg": 253.17,
+    "wind_shift_deg": 2.23,
+    "wx_mean_uncertainty": 0.4461
+  },
+  "source_stats": {
+    "DRONE_A": {
+      "avail_packets": 1175,
+      "valid_packets": 1089,
+      "valid_fraction": 0.9268,
+      "anomaly_packets": 86,
+      "low_quality_packets": 81,
+      "mean_delay_steps": 2.068,
+      "mean_quality_hint": 0.794,
+      "recent_6step_valid_cells": 317,
+      "prior_reliability_weight": 0.8
+    },
+    "DRONE_B": {
+      "avail_packets": 1154,
+      "valid_packets": 1062,
+      "valid_fraction": 0.9203,
+      "anomaly_packets": 92,
+      "low_quality_packets": 79,
+      "mean_delay_steps": 2.181,
+      "mean_quality_hint": 0.803,
+      "recent_6step_valid_cells": 299,
+      "prior_reliability_weight": 0.72
+    },
+    "SAT_A": {
+      "avail_packets": 1229,
+      "valid_packets": 1125,
+      "valid_fraction": 0.9154,
+      "anomaly_packets": 104,
+      "low_quality_packets": 102,
+      "mean_delay_steps": 2.133,
+      "mean_quality_hint": 0.791,
+      "recent_6step_valid_cells": 354,
+      "prior_reliability_weight": 0.85
+    },
+    "GROUND_A": {
+      "avail_packets": 1390,
+      "valid_packets": 1274,
+      "valid_fraction": 0.9165,
+      "anomaly_packets": 116,
+      "low_quality_packets": 124,
+      "mean_delay_steps": 2.012,
+      "mean_quality_hint": 0.787,
+      "recent_6step_valid_cells": 214,
+      "prior_reliability_weight": 0.9
+    }
+  },
+  "provenance_tag": "simulated",
+  "is_blind_scenario": false,
+  "truth_available": true,
+  "expected_counts": {
+    "burning_now_sum": 98.18,
+    "affected_now_sum": 186.61,
+    "new_30m_sum": 79.33,
+    "new_60m_sum": 185.91,
+    "mean_uncertainty": 0.1298
+  },
+  "logical_consistency_violations": {
+    "burning_gt_affected": 0,
+    "new30_gt_new60": 0,
+    "new60_gt_burnable": 0,
+    "new30_gt_unburned_burnable": 0
+  },
+  "checkpoint_hashes_verified": {
+    "artifact_manifest.json": "A554F60E58CD6ADF",
+    "burnability/model_lgb.pkl": "6A63AB336BDF5338",
+    "model1_transition_hazard/model_bundle.pkl": "69461E55B29FE45E",
+    "model2_state_estimator/cnn_multihead.pt": "B72C8B06E83C47D2",
+    "model2_state_estimator/lgb_models.pkl": "81FFFA727912700E",
+    "model3_spread_forecaster/cnn_multihead.pt": "1D40026184F7A4F0",
+    "model3_spread_forecaster/lgb_models.pkl": "2DBEF041398AAE8C"
+  },
+  "npz_sha256": "FACF5180D516ACA812FD0BA743FCE992C23723A108160EB5A01EE8791A0AA290"
+}

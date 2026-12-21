@@ -1,0 +1,144 @@
+{
+  "mission": "KAIROS \u2014 THE BLACKOUT",
+  "trained_utc": "2026-12-21T09:19:12.653180+00:00",
+  "seed": 42,
+  "device": "cpu",
+  "torch_version": "2.14.1+cpu",
+  "lightgbm_version": "4.7.0",
+  "xgboost_version": "3.2.0",
+  "ignition_rc": [
+    31,
+    31
+  ],
+  "cutoffs": [
+    18,
+    30,
+    42,
+    54,
+    66
+  ],
+  "smc_config": {
+    "burnout_steps": 5,
+    "hazard_scale": 1.0,
+    "obs_nudge_gain": 0.0,
+    "obs_lik_temp": 0.08,
+    "wind_perturb_std_ms": 1.2,
+    "tuning_cutoffs": [
+      18,
+      30,
+      42
+    ],
+    "grid_results": [
+      {
+        "burnout_steps": 5,
+        "hazard_scale": 1.0,
+        "obs_nudge_gain": 0.0,
+        "train_composite_brier": 0.11647
+      },
+      {
+        "burnout_steps": 5,
+        "hazard_scale": 1.25,
+        "obs_nudge_gain": 0.0,
+        "train_composite_brier": 0.17083
+      },
+      {
+        "burnout_steps": 5,
+        "hazard_scale": 1.5,
+        "obs_nudge_gain": 0.0,
+        "train_composite_brier": 0.27379
+      },
+      {
+        "burnout_steps": 5,
+        "hazard_scale": 1.8,
+        "obs_nudge_gain": 0.0,
+        "train_composite_brier": 0.39815
+      },
+      {
+        "burnout_steps": 7,
+        "hazard_scale": 1.0,
+        "obs_nudge_gain": 0.0,
+        "train_composite_brier": 0.12323
+      },
+      {
+        "burnout_steps": 7,
+        "hazard_scale": 1.25,
+        "obs_nudge_gain": 0.0,
+        "train_composite_brier": 0.1911
+      },
+      {
+        "burnout_steps": 7,
+        "hazard_scale": 1.5,
+        "obs_nudge_gain": 0.0,
+        "train_composite_brier": 0.34392
+      },
+      {
+        "burnout_steps": 7,
+        "hazard_scale": 1.8,
+        "obs_nudge_gain": 0.0,
+        "train_composite_brier": 0.4715
+      },
+      {
+        "burnout_steps": 9,
+        "hazard_scale": 1.0,
+        "obs_nudge_gain": 0.0,
+        "train_composite_brier": 0.1286
+      },
+      {
+        "burnout_steps": 9,
+        "hazard_scale": 1.25,
+        "obs_nudge_gain": 0.0,
+        "train_composite_brier": 0.20413
+      },
+      {
+        "burnout_steps": 9,
+        "hazard_scale": 1.5,
+        "obs_nudge_gain": 0.0,
+        "train_composite_brier": 0.33402
+      },
+      {
+        "burnout_steps": 9,
+        "hazard_scale": 1.8,
+        "obs_nudge_gain": 0.0,
+        "train_composite_brier": 0.48878
+      }
+    ],
+    "obs_params": {
+      "mu_unb": 0.2025,
+      "mu_burn": 0.7642,
+      "mu_burned": 0.2949,
+      "sigma": 0.223,
+      "fitted_on_cutoffs": [
+        18,
+        30,
+        42
+      ],
+      "n_matched_obs": 1277
+    }
+  },
+  "blend_weights_val54": {
+    "burning_now_smc_lgb_cnn": [
+      0.8,
+      0.2,
+      0.0
+    ],
+    "affected_now_smc_lgb_cnn": [
+      0.4,
+      0.6,
+      0.0
+    ],
+    "new_30m_smc_lgb_cnn": [
+      0.7,
+      0.3,
+      0.0
+    ],
+    "new_60m_smc_lgb_cnn": [
+      0.7,
+      0.2,
+      0.1
+    ]
+  },
+  "model1_selected": "logistic_baseline",
+  "coordinate_convention": "raw CSV row = y_m/100 (North), col = x_m/100 (East); North-up display flips row vertically.",
+  "blind_data_used_in_training": false,
+  "elapsed_sec": 301.79
+}

@@ -1,79 +1,88 @@
-# KAIROS
+# KAIROS — An Evidence-Scoped Wildfire Digital Twin
 
-Monorepo for the KAIROS project.
+**KAIROS** is an offline-capable, contract-governed research digital twin for uncertainty-aware wildfire state inference, audited physics-based propagation, risk-aware bottleneck planning, information-aware dispatch, and counterfactual accountability.
+
+> **Current Snapshot:** Branch `kairos/rigor-gap-gates` (off `origin/kairos/integration` @ `4ef412866947eb9f3f42ffb592c08b6ca7c7f0d2`).  
+> **Quick Entry:** Complete final submission bundle lives in **[submission/](submission/README.md)** — start with **[submission/QUICK_START.md](submission/QUICK_START.md)**.
+
+## Problem Statement & Why KAIROS Is Different
+
+Wildfire state at operationally useful fine spatial and temporal resolution is rarely directly observable. Satellite detections, SAR passes, meteorological forecasts, and station logs are incomplete, delayed, noisy, and mismatched in resolution. Treating one deterministic map as ground truth hides uncertainty and causes brittle planning.
+
+KAIROS enforces **evidence scoping** under frozen **[contracts/CONTRACT_v0.1.md](contracts/CONTRACT_v0.1.md)**:
+- Every field carries provenance (`observed`, `derived`, `forecast`, or `simulated`).
+- Unobserved or cloud-masked pixels (`mask == 0`) are **never** treated as no-fire labels.
+- Learned models propose, screen, or guide—they **never bypass** audited physics invariants or safety gates.
+- Hidden fire state is preserved as uncertainty (`ArrivalFields.npz`: `p20_min`, `p50_min`, `p80_min`, `burn_prob`).
+
+## Seven-Layer Architecture
+
+See [submission/architecture/kairos_7layer_architecture.png](submission/architecture/kairos_7layer_architecture.png) and [kairos_data_inference_flow.png](submission/architecture/kairos_data_inference_flow.png):
+
+1. **L1 Evidence & Provenance** (`m1-data/`) — `Landscape.npz`, `Weather.npz`, `Scenario.json`, `wind_to_deg`, `trust`.
+2. **L2 Observation & Evidence Extraction** (`m1-data/ml/`, `scripts/public_data/`) — `Observation.json`, `DataDefectModel`, `FireMAE v2`, `SegFormerMiT`, `MultimodalFusionNet`, P6 GP/LGB.
+3. **L3 Hidden Fire-State Inference** (`m2-physics/ml/`) — Defensive SMC + `PosteriorGenerator` (Model 7).
+4. **L4 Physics-Based Fire Propagation** (`m2-physics/py/`) — Pure-stdlib engine (`spec/physics.md`, SplitMix64 `spec/rng.md`, `1,024/1,024` golden vectors), `DiffEikonal`, `EikonalOperatorV2` (screening only).
+5. **L5 Risk-Aware Planning** (`m3-decision/`, `rigor/reachability.py`) — Min-cut / bottleneck fireline planning, CVaR-aware objective, time-dependent reachability.
+6. **L6 Information-Aware Dispatch** (`m3-decision/`, `rigor/voi.py`) — `move | build_line | drop | direct_attack | observe | hold`, VOI, `AlphaFire` / `WorldModel` / `Adversarial` (sim-trained).
+7. **L7 Accountability & Evaluation** (`m4-platform/`, `rigor/`) — `witness-validate`, CRN harness, offline Canvas 2D UI, `replay.html`, twist drills, and 8 rigor modules.
+
+## Authoritative Results Summary
+
+| Track / Dataset | Data Type | Best Result vs Baseline | Negative / Preserved Finding |
+|---|---|---|---|
+| **Core M1/M2/M3 ML** | Simulated | `FireMAE v2` `MSE 0.0231`; `FireNP` `cov90 0.895`; `SMC+M7` `IoU 0.809` vs fair PF `0.681`; `AlphaFire` `J=0.274` | `FireMAE v1` `DROPPED`; `MAPPO`/`Distilled` `KILL/MARGINAL`; `EikonalV2` `PARTIAL` (`3.66 m > 2.5 m`) |
+| **P1 EO4Wildfires** (`327` real events, `CC BY-SA 4.0`) | Real (static burn mask) | **`cross_attention` `PR-AUC 0.7443 ± 0.0038`** (`+0.028` vs optical-only); `moddrop` **`+0.0208`** optical-drop recovery | `gated_fusion` `0.7203 < 0.7255 early_concat` |
+| **P2 Sen2Fire** (`127` real patches, `CC BY 4.0`) | Real (active-fire mask) | **`SegFormerMiT` `13ch` `PR-AUC 0.2308 ± 0.0902` (`4.08×` prev), `F1 0.3383`** vs `UNet` `0.1680 / 0.1525` | Scratch `Swin` (`0.084`) & `ConvNeXt` (`0.140`) `< UNet` |
+| **P5 FPA-FOD v2** (`33,600` records, USFS PD) | Real (tabular, non-DL) | Temporal `log1p_R² = 0.114` (XGB) / `0.112` (LGB); `PR-AUC = 0.056 / 0.052` (`4×` prev) | Median beats L2 GBDT on MAE; geo holdout collapses `XGB R²=-0.188` |
+| **P6 Weather v2** (`41,515` pairs, `24` stations) | Real (ISD PD + **Open-Meteo `CC BY 4.0`**) | LOSO `day1`: `rh_pct` GP **`10.27%`** vs raw `12.77%` (`-19.5%`); `wind cov90=0.899, KS=0.016` | LGB overfits unseen `temp_c` (`2.462 > 2.253`) |
+| **P6 GEFS v12** (`361` cases, `3` seasons, `5` mem) | Real (NOAA PD, `eccodes`) | Verified real CRPS (`2t 2.24/2.06`, `2r 8.60/9.64`, `wind 1.17/1.24`) | Severe underdispersion (`s/s=0.13–0.35`); `2t` right-skewed cold bias |
+
+*Claim boundary: Real public datasets validate observation segmentation, retrospective size correlation, and weather error modeling only — **not** real-world fine-grid wildfire-spread forecasting.*
+
+## Quick Start (100% Offline, CPU)
+
+```powershell
+# 1. Open self-contained offline replay UI (zero network)
+Start-Process m4-platform\dist\replay.html
+
+# 2. Validate a CONTRACT_v0.1 Trace.npz file
+python m4-platform\tools\witness_validate.py m2-physics\fixtures\calm-circle\trace.npz
+
+# 3. Run pure-stdlib physics reference tests (no ML deps or weights needed)
+cd m2-physics; python -m unittest discover -s tests -q
+
+# 4. Run rigor test suite
+python -m pytest -q rigor\tests\test_rigor.py
+```
+
+## Key Documentation & Submission Artifacts
+
+- **Submission Overview:** [submission/README.md](submission/README.md)
+- **Research Paper:** [submission/paper/KAIROS_RESEARCH_PAPER.md](submission/paper/KAIROS_RESEARCH_PAPER.md) (+ `.pdf`)
+- **Final Presentation:** [submission/presentation/KAIROS_FINAL_PRESENTATION.pptx](submission/presentation/KAIROS_FINAL_PRESENTATION.pptx) (+ `.pdf`)
+- **Results & Contributions:** [submission/FINAL_RESULTS_AND_CONTRIBUTIONS.md](submission/FINAL_RESULTS_AND_CONTRIBUTIONS.md)
+- **Demo Walkthrough:** [submission/demo/DEMO_WALKTHROUGH.md](submission/demo/DEMO_WALKTHROUGH.md)
+- **Reproducibility & Attribution:** [submission/REPRODUCIBILITY_GUIDE.md](submission/REPRODUCIBILITY_GUIDE.md) | [submission/DATA_AND_MODEL_ATTRIBUTION.md](submission/DATA_AND_MODEL_ATTRIBUTION.md)
+- **Limitations & Responsible Use:** [submission/KNOWN_LIMITATIONS.md](submission/KNOWN_LIMITATIONS.md)
+- **Rigor & Gap Gates:** [docs/rigor/KAIROS_RIGOR_AND_GAP_GATE_REPORT.md](docs/rigor/KAIROS_RIGOR_AND_GAP_GATE_REPORT.md)
 
 ## Repository Layout
 
-| Path | Owner | Notes |
-| --- | --- | --- |
-| `contracts/` | All 4 members | Frozen `CONTRACT_v0.1.md`. Change only by PR with all 4 approvals. |
-| `m1-data/` | Member 1 | Data module (use manifest + generator script — no large binaries in git). |
-| `m2-physics/` | Member 2 | Physics module. |
-| `m3-decision/` | Member 3 | Decision module. |
-| `m4-platform/` | Member 4 | Platform module. |
-| `integration/` | All 4 members | Empty until Part C. |
-| `CODEOWNERS` | All 4 members | Placeholder handles until replaced with real GitHub usernames. |
+| Path | Contents |
+|---|---|
+| `contracts/` | Frozen `CONTRACT_v0.1.md` |
+| `m1-data/` | Data pipeline, provenance, trust, core ML (`FireMAE v2`, `FireNP`, `DataDefect`, `RegimeEncoder`) |
+| `m2-physics/` | Authoritative pure-stdlib physics engine, RNG spec, `DiffEikonal`, `EikonalOperatorV2`, `PosteriorGen+SMC` |
+| `m3-decision/` | Bottleneck/min-cut planner, `contract_v01.py`, dispatch ML (`AlphaFire`, `WorldModel`, etc.) |
+| `m4-platform/` | `witness-validate`, CRN harness, Canvas 2D UI, `dist/replay.html`, twist drills |
+| `rigor/` | 8 rigor modules (`ppc`, `credit`, `conformal_posterior`, `sensitivity`, `voi`, `scenario_grammar`, `reachability`, `failure_taxonomy`) |
+| `scripts/public_data/` | Reproducible Phase 3 & Phase 4 data, training, and GEFS decoding scripts |
+| `experiments/public_multimodal/` | Frozen Phase 3 & Phase 4 metrics, configs, plots, and local `.pt` checkpoints |
+| `data/public/` | Raw/processed real public datasets (excluded from source ZIP; see manifests) |
+| `data/external_user_dataset/` | Reserved untouched external holdout directory |
+| `submission/` | Complete final submission package |
 
-## Working Rules
+## Known Limitations & Attribution Disclaimer
 
-- **Branches:** One branch per task named `m{N}/{short-topic}`. Never push directly to `main`.
-- **Pull requests & review ring:** PR into `main` with 1 review from the next member in the ring (`M1 -> M2 -> M3 -> M4 -> M1`). Reviews check **contract conformance** and **offline compliance** only. Changes under `contracts/` require approval from all 4 members.
-- **Commits:** Commit small and often; push after every green test. Use Conventional Commits (`feat:`, `fix:`, `test:`, `docs:`, `chore:`).
-- **Milestones:** Tag each module milestone as `m{N}-v0.1`, `m{N}-v0.2`, ...
-- **Cross-module requests:** Never edit another member's folder. Open an issue labelled `contract-change` or `request`.
-- **Offline verification:** Every module must pass both commands from a clean clone, offline:
-  ```bash
-  make -C m{N}-<name> test
-  make -C m{N}-<name> conformance
-  ```
-- **CI:** Path-filtered per module folder; any change under `contracts/` runs all four modules.
-- **Secrets & data:** No secrets and no large binaries in git. Use a manifest plus a generator script for datasets.
-
-## Quick Start (Unified `kairos/integration` Branch)
-
-1. **Dependencies (offline Python 3.11 environment):**
-   - Core/ML: `numpy`, `scipy`, `matplotlib`, `jsonschema`, `pyarrow`, `pandas`, `pytest`, `PyYAML`, `torch` (CPU), `scikit-learn`, `lightgbm`, `xgboost`, `onnxruntime`.
-   - Optional/subsystem-specific: `duckdb` (for `m1-data` provenance tests), `onnx` (for `m3-decision/ml` export-parity test), `cargo`/`rustc` (for `m3-decision/rust` `witness-cut` binary and M2 Rust builds), `julia`, `make`.
-2. **Models & Artifacts:**
-   - Unified registry & availability: [KAIROS_MODEL_REGISTRY.json](KAIROS_MODEL_REGISTRY.json) and [KAIROS_MODEL_AVAILABILITY.md](KAIROS_MODEL_AVAILABILITY.md) (all M1, M2, and M3 models with provenance tags, checksums, and verdicts).
-   - M1/M2 trained weights & TorchScript CPU artifacts live under `m1-data/ml/artifacts/` and `m2-physics/ml/artifacts/` (`ok=51, fail=0` SHA-256 verified).
-   - All 5 M3 `.pt` checkpoints are regenerated offline under git-ignored `m3-decision/ml/work/weights/` (`regen_pt_manifest.json`); regenerating `.onnx` requires `onnx` + `onnxscript` (`python m3-decision/ml/tools/train_all.py --tier T0`).
-   - All ML models are tagged `simulated-trained`; no real-world wildfire validation dataset is present.
-3. **Run Tests Offline (Windows PowerShell / cross-platform Python):**
-   ```powershell
-   # M1 ML (25 passed)
-   cd m1-data/ml; python -m pytest -q
-   # M2 Physics Reference Engine (19 passed, pure stdlib)
-   cd m2-physics; python -m unittest discover -s tests -v
-   # M2 ML (6 passed)
-   cd m2-physics/ml; python -m pytest -q
-   # M3 Core (57 passed, 2 skipped; 3 tests require unbuilt Rust witness-cut binary)
-   cd m3-decision; python -m pytest -q tests
-   # M3 ML (16 passed when ignoring onnx test_s8_export_parity.py)
-   cd m3-decision/ml; python -m pytest -q --ignore=tests/test_s8_export_parity.py tests
-   # M4 Platform (22 passed)
-   cd m4-platform; python -m pytest -q
-   # M1 Data (30 passed when ignoring 3 duckdb-dependent provenance tests)
-   cd m1-data; python -m pytest -q --ignore=tests/test_conformance.py --ignore=tests/test_regressions.py --ignore=tests/test_s5_provenance.py --ignore=ml
-   ```
-4. **Validate Contract Files & Launch Platform Replay:**
-   ```powershell
-   python m4-platform/tools/witness_validate.py <file.npz|file.json>
-   ```
-   See [KAIROS_GITHUB_INTEGRATION_REPORT.md](KAIROS_GITHUB_INTEGRATION_REPORT.md) and [KAIROS_SYSTEM_INTEGRATION_MAP.md](KAIROS_SYSTEM_INTEGRATION_MAP.md) for merge provenance, cross-module interoperability notes, and full verification status.
-
-## GitHub Setup Checklist
-
-Before pushing and collaborating:
-
-1. Replace `@m1-owner` … `@m4-owner` in [CODEOWNERS](CODEOWNERS) with real GitHub usernames.
-2. Create the GitHub repository and add it as `origin`:
-   ```bash
-   git remote add origin <repo-url>
-   git push -u origin main
-   ```
-3. Configure branch protection on `main`:
-   - Require pull request reviews before merging (1 approval; enforce code owner review for `contracts/`).
-   - Require status checks from CI to pass.
-   - Disallow direct pushes / force pushes.
-4. Create repository issue labels: `contract-change` and `request`.
+KAIROS is a **research prototype**, not certified for operational emergency dispatch or safety-critical firefighting. Real public datasets retain their original licenses: **Sen2Fire (`CC BY 4.0`)**, **EO4WildFires (`CC BY-SA 4.0`)**, **Open-Meteo Previous Runs (`CC BY 4.0`, attribution required)**, **USDA FPA-FOD / NOAA ISD / NOAA GEFS (US Gov Public Domain)**. See [submission/DATA_AND_MODEL_ATTRIBUTION.md](submission/DATA_AND_MODEL_ATTRIBUTION.md).

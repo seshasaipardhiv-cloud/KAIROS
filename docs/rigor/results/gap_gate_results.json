@@ -1,0 +1,511 @@
+{
+  "n1_hybrid_forecaster": {
+    "real_event_verdict": "BLOCKED",
+    "reason": "Zero real wildfire events available (see docs/rigor/paired_data_audit.md).",
+    "synthetic_diagnostic_only": true,
+    "n_train_events": 16,
+    "n_test_events": 12,
+    "mae_physics_only_min": 115.6253,
+    "mae_gbr_residual_min": 79.1544,
+    "mae_improvement_pct": 31.54,
+    "mae_improvement_ci95_min": [
+      10.9895,
+      68.9943
+    ],
+    "r2_residual_mean": -1.5392,
+    "r2_residual_ci95": [
+      -2.4851,
+      -0.6284
+    ],
+    "note": "Synthetic-only recovery check; NOT real-world N1 validation."
+  },
+  "n2_distilled_sampler": {
+    "budget_ms_source": "m3-decision/ml/configs/t0_cpu.yaml:91 (eval.latency_budget_ms=40.0)",
+    "replan_py_has_wall_clock_budget": false,
+    "weights_loaded": true,
+    "grid": [
+      16,
+      16
+    ],
+    "n_particles": 16,
+    "n_denoising_steps": 12,
+    "cold_start_ms": 22.656,
+    "warm_median_ms": 17.775,
+    "warm_p95_ms": 19.972,
+    "warm_max_ms": 21.848,
+    "samples_per_sec": 900.1,
+    "ess_per_sec": 103.7,
+    "mean_ess_ratio": 0.1152,
+    "mean_iou": 0.4259,
+    "mean_mae": 0.0774,
+    "peak_python_bytes": 141530,
+    "plain_pf_ms": 0.078,
+    "plain_pf_ess_ratio": 0.0712,
+    "plain_pf_iou": 0.3281,
+    "plain_pf_mae": 0.1267,
+    "verdict": "KILL",
+    "reason": "Full-step PosteriorGenerator + SMC warm P95=19.97 ms <= 40.0 ms T0 CPU budget -> KILL N2."
+  },
+  "n3_forecast_error_generator": {
+    "real_paired_data_verdict": "BLOCKED",
+    "reason": "Zero real paired forecast-observation data (docs/rigor/paired_data_audit.md). Do NOT train learned N3.",
+    "assumed_gp_fallback_tag": "ASSUMED",
+    "uniform_baseline_ppc": {
+      "n_events": 20,
+      "ensemble_size": 24,
+      "nominal_coverage": 0.9,
+      "empirical_coverage": 0.362,
+      "coverage_ci95": [
+        0.321,
+        0.4178
+      ],
+      "coverage_error_abs": 0.538,
+      "mean_interval_width": 1.6539,
+      "width_ci95": [
+        1.6489,
+        1.6583
+      ],
+      "event_blocked_ks_stat_median": 0.35,
+      "event_blocked_ks_pval_median": 0.0108,
+      "rank_hist_counts": [
+        692,
+        84,
+        104,
+        68,
+        61,
+        97,
+        71,
+        106,
+        78,
+        639
+      ],
+      "rank_hist_edges": [
+        0.0,
+        0.1,
+        0.2,
+        0.3,
+        0.4,
+        0.5,
+        0.6,
+        0.7,
+        0.8,
+        0.9,
+        1.0
+      ],
+      "rank_hist_norm_entropy": 0.7763,
+      "spread_skill_ratio": 0.3909,
+      "spread_skill_spearman": 0.3654,
+      "spatial_lag1_autocorr_mean": 0.9042,
+      "temporal_lag1_autocorr_mean": null
+    },
+    "assumed_gp_fallback_ppc": {
+      "n_events": 20,
+      "ensemble_size": 24,
+      "nominal_coverage": 0.9,
+      "empirical_coverage": 0.8035,
+      "coverage_ci95": [
+        0.7567,
+        0.8588
+      ],
+      "coverage_error_abs": 0.0965,
+      "mean_interval_width": 4.2624,
+      "width_ci95": [
+        4.1461,
+        4.3841
+      ],
+      "event_blocked_ks_stat_median": 0.175,
+      "event_blocked_ks_pval_median": 0.5168,
+      "rank_hist_counts": [
+        320,
+        143,
+        226,
+        153,
+        130,
+        196,
+        165,
+        239,
+        169,
+        259
+      ],
+      "rank_hist_edges": [
+        0.0,
+        0.1,
+        0.2,
+        0.3,
+        0.4,
+        0.5,
+        0.6,
+        0.7,
+        0.8,
+        0.9,
+        1.0
+      ],
+      "rank_hist_norm_entropy": 0.983,
+      "spread_skill_ratio": 0.9682,
+      "spread_skill_spearman": -0.3579,
+      "spatial_lag1_autocorr_mean": 0.9162,
+      "temporal_lag1_autocorr_mean": null
+    },
+    "plot": "docs/rigor/plots/n3_ppc_rank_hist.png"
+  },
+  "n4_suppression_deconfounding": {
+    "real_event_verdict": "BLOCKED",
+    "dinesh_md_present": false,
+    "reason": "Zero real perimeter/suppression records exist; Dinesh.md absent from repository.",
+    "negative_control_mean_spearman": -0.0113,
+    "planted_suppression_mean_spearman": -0.5195,
+    "causal_claim": false,
+    "note": "Correlation with road/asset proxies is NOT causal evidence of suppression."
+  },
+  "n5_deployment_audit": {
+    "runtime": {
+      "torch": true,
+      "onnx": false,
+      "onnxruntime": true,
+      "cargo_local": false
+    },
+    "physics_only_fallback_available": true,
+    "physics_engine_path": "m2-physics/py/engine.py",
+    "models": [
+      {
+        "id": "firemae",
+        "version": "1.0.0",
+        "subsystem": "m1-data/ml",
+        "provenance": "simulated-trained",
+        "verdict": "DROPPED",
+        "pt_present_locally": true,
+        "torchscript_present_locally": true,
+        "onnx_present_locally": false,
+        "storage": "git-ignored local .pt (metadata committed)",
+        "parity_status": "TorchScript CPU parity (CI pins torch<2.15)",
+        "quantization_ready": false,
+        "wasm_rust_status": "mock JS bridge in m4-platform (awaiting M2 engine.wasm)"
+      },
+      {
+        "id": "firemae_v2",
+        "version": "2.0.0",
+        "subsystem": "m1-data/ml",
+        "provenance": "simulated-trained",
+        "verdict": "KEPT",
+        "pt_present_locally": true,
+        "torchscript_present_locally": true,
+        "onnx_present_locally": false,
+        "storage": "git-ignored local .pt (metadata committed)",
+        "parity_status": "TorchScript CPU parity (CI pins torch<2.15)",
+        "quantization_ready": false,
+        "wasm_rust_status": "mock JS bridge in m4-platform (awaiting M2 engine.wasm)"
+      },
+      {
+        "id": "data_defect",
+        "version": "1.0.0",
+        "subsystem": "m1-data/ml",
+        "provenance": "simulated-trained",
+        "verdict": "PARTIAL",
+        "pt_present_locally": true,
+        "torchscript_present_locally": true,
+        "onnx_present_locally": false,
+        "storage": "git-ignored local .pt (metadata committed)",
+        "parity_status": "TorchScript CPU parity (CI pins torch<2.15)",
+        "quantization_ready": false,
+        "wasm_rust_status": "mock JS bridge in m4-platform (awaiting M2 engine.wasm)"
+      },
+      {
+        "id": "regime_encoder",
+        "version": "1.0.0",
+        "subsystem": "m1-data/ml",
+        "provenance": "simulated-trained",
+        "verdict": "PARTIAL",
+        "pt_present_locally": true,
+        "torchscript_present_locally": true,
+        "onnx_present_locally": false,
+        "storage": "git-ignored local .pt (metadata committed)",
+        "parity_status": "TorchScript CPU parity (CI pins torch<2.15)",
+        "quantization_ready": false,
+        "wasm_rust_status": "mock JS bridge in m4-platform (awaiting M2 engine.wasm)"
+      },
+      {
+        "id": "fire_np",
+        "version": "1.0.0",
+        "subsystem": "m1-data/ml",
+        "provenance": "simulated-trained",
+        "verdict": "KEPT",
+        "pt_present_locally": true,
+        "torchscript_present_locally": true,
+        "onnx_present_locally": false,
+        "storage": "git-ignored local .pt (metadata committed)",
+        "parity_status": "TorchScript CPU parity (CI pins torch<2.15)",
+        "quantization_ready": false,
+        "wasm_rust_status": "mock JS bridge in m4-platform (awaiting M2 engine.wasm)"
+      },
+      {
+        "id": "diff_eikonal",
+        "version": "1.0.0",
+        "subsystem": "m2-physics/ml",
+        "provenance": "physics-validated",
+        "verdict": "VALIDATED",
+        "pt_present_locally": false,
+        "torchscript_present_locally": false,
+        "onnx_present_locally": false,
+        "storage": "no weights needed (solver)",
+        "parity_status": "autograd finite-diff check",
+        "quantization_ready": false,
+        "wasm_rust_status": "mock JS bridge in m4-platform (awaiting M2 engine.wasm)"
+      },
+      {
+        "id": "eikonal_operator",
+        "version": "1.0.0",
+        "subsystem": "m2-physics/ml",
+        "provenance": "simulated-trained",
+        "verdict": "PARTIAL",
+        "pt_present_locally": true,
+        "torchscript_present_locally": true,
+        "onnx_present_locally": false,
+        "storage": "git-ignored local .pt (metadata committed)",
+        "parity_status": "TorchScript CPU parity",
+        "quantization_ready": false,
+        "wasm_rust_status": "mock JS bridge in m4-platform (awaiting M2 engine.wasm)"
+      },
+      {
+        "id": "eikonal_operator_v2",
+        "version": "2.0.0",
+        "subsystem": "m2-physics/ml",
+        "provenance": "simulated-trained",
+        "verdict": "PARTIAL",
+        "pt_present_locally": true,
+        "torchscript_present_locally": true,
+        "onnx_present_locally": false,
+        "storage": "git-ignored local .pt (metadata committed)",
+        "parity_status": "TorchScript CPU parity",
+        "quantization_ready": false,
+        "wasm_rust_status": "mock JS bridge in m4-platform (awaiting M2 engine.wasm)"
+      },
+      {
+        "id": "posterior_generator_smc",
+        "version": "1.0.0",
+        "subsystem": "m2-physics/ml",
+        "provenance": "simulated-trained",
+        "verdict": "KEPT",
+        "pt_present_locally": true,
+        "torchscript_present_locally": true,
+        "onnx_present_locally": false,
+        "storage": "git-ignored local .pt (metadata committed)",
+        "parity_status": "TorchScript CPU parity",
+        "quantization_ready": false,
+        "wasm_rust_status": "mock JS bridge in m4-platform (awaiting M2 engine.wasm)"
+      },
+      {
+        "id": "model_8_alphafire",
+        "version": "1.0.0",
+        "subsystem": "m3-decision/ml",
+        "provenance": "simulated-trained",
+        "verdict": "SURVIVE",
+        "pt_present_locally": true,
+        "torchscript_present_locally": false,
+        "onnx_present_locally": false,
+        "storage": "git-ignored m3-decision/ml/work/weights/ (MANIFEST.json committed)",
+        "parity_status": "ONNX ORT CPU parity passes in GitHub Actions CI",
+        "quantization_ready": false,
+        "wasm_rust_status": "mock JS bridge in m4-platform (awaiting M2 engine.wasm)"
+      },
+      {
+        "id": "model_9_world_model",
+        "version": "1.0.0",
+        "subsystem": "m3-decision/ml",
+        "provenance": "simulated-trained",
+        "verdict": "SURVIVE",
+        "pt_present_locally": true,
+        "torchscript_present_locally": false,
+        "onnx_present_locally": false,
+        "storage": "git-ignored m3-decision/ml/work/weights/ (MANIFEST.json committed)",
+        "parity_status": "ONNX ORT CPU parity passes in GitHub Actions CI",
+        "quantization_ready": false,
+        "wasm_rust_status": "mock JS bridge in m4-platform (awaiting M2 engine.wasm)"
+      },
+      {
+        "id": "model_10_adversarial",
+        "version": "1.0.0",
+        "subsystem": "m3-decision/ml",
+        "provenance": "simulated-trained",
+        "verdict": "SURVIVE",
+        "pt_present_locally": true,
+        "torchscript_present_locally": false,
+        "onnx_present_locally": false,
+        "storage": "git-ignored m3-decision/ml/work/weights/ (MANIFEST.json committed)",
+        "parity_status": "ONNX ORT CPU parity passes in GitHub Actions CI",
+        "quantization_ready": false,
+        "wasm_rust_status": "mock JS bridge in m4-platform (awaiting M2 engine.wasm)"
+      },
+      {
+        "id": "model_11_mappo",
+        "version": "1.0.0",
+        "subsystem": "m3-decision/ml",
+        "provenance": "simulated-trained",
+        "verdict": "KILL/MARGINAL",
+        "pt_present_locally": true,
+        "torchscript_present_locally": false,
+        "onnx_present_locally": false,
+        "storage": "git-ignored m3-decision/ml/work/weights/ (MANIFEST.json committed)",
+        "parity_status": "ONNX ORT CPU parity passes in GitHub Actions CI",
+        "quantization_ready": false,
+        "wasm_rust_status": "mock JS bridge in m4-platform (awaiting M2 engine.wasm)"
+      },
+      {
+        "id": "distilled_policy",
+        "version": "1.0.0",
+        "subsystem": "m3-decision/ml",
+        "provenance": "simulated-trained",
+        "verdict": "KILL/MARGINAL",
+        "pt_present_locally": true,
+        "torchscript_present_locally": false,
+        "onnx_present_locally": false,
+        "storage": "git-ignored m3-decision/ml/work/weights/ (MANIFEST.json committed)",
+        "parity_status": "ONNX ORT CPU parity passes in GitHub Actions CI",
+        "quantization_ready": false,
+        "wasm_rust_status": "mock JS bridge in m4-platform (awaiting M2 engine.wasm)"
+      }
+    ],
+    "summary": {
+      "total_models": 14,
+      "local_pt_present": 13,
+      "local_torchscript_present": 8,
+      "local_onnx_present": 0
+    }
+  },
+  "feature_demos": {
+    "sensitivity": {
+      "baseline_mean_J": 14.75,
+      "baseline_feasibility_rate": 1.0,
+      "n_seeds": 4,
+      "common_random_numbers": true,
+      "dominant_driver": "spread_-20pct",
+      "rows": [
+        {
+          "name": "spread_-20pct",
+          "group": "spread_mult",
+          "field": "spread_mult",
+          "delta_J_mean": -2.4,
+          "delta_J_std": 0.0,
+          "delta_ha_mean": -4.0,
+          "feasibility_rate": 1.0,
+          "feasibility_delta": 0.0,
+          "reachable_frac_delta": 0.1687
+        },
+        {
+          "name": "spread_+20pct",
+          "group": "spread_mult",
+          "field": "spread_mult",
+          "delta_J_mean": 2.4,
+          "delta_J_std": 0.0,
+          "delta_ha_mean": 4.0,
+          "feasibility_rate": 1.0,
+          "feasibility_delta": 0.0,
+          "reachable_frac_delta": -0.1125
+        },
+        {
+          "name": "obs_latency_+5min",
+          "group": "obs_latency_min",
+          "field": "obs_latency_min",
+          "delta_J_mean": 0.4,
+          "delta_J_std": 0.0,
+          "delta_ha_mean": 0.0,
+          "feasibility_rate": 1.0,
+          "feasibility_delta": 0.0,
+          "reachable_frac_delta": 0.0
+        },
+        {
+          "name": "wind_-10pct",
+          "group": "wind_speed_ms",
+          "field": "wind_speed_ms",
+          "delta_J_mean": -0.36,
+          "delta_J_std": 0.0,
+          "delta_ha_mean": -0.48,
+          "feasibility_rate": 1.0,
+          "feasibility_delta": 0.0,
+          "reachable_frac_delta": 0.0
+        },
+        {
+          "name": "wind_+10pct",
+          "group": "wind_speed_ms",
+          "field": "wind_speed_ms",
+          "delta_J_mean": 0.36,
+          "delta_J_std": 0.0,
+          "delta_ha_mean": 0.48,
+          "feasibility_rate": 1.0,
+          "feasibility_delta": 0.0,
+          "reachable_frac_delta": 0.0
+        },
+        {
+          "name": "unit_speed_-10pct",
+          "group": "unit_speed",
+          "field": "unit_speed",
+          "delta_J_mean": 0.165,
+          "delta_J_std": 0.0,
+          "delta_ha_mean": 0.0,
+          "feasibility_rate": 1.0,
+          "feasibility_delta": 0.0,
+          "reachable_frac_delta": -0.0675
+        },
+        {
+          "name": "unit_speed_+10pct",
+          "group": "unit_speed",
+          "field": "unit_speed",
+          "delta_J_mean": -0.165,
+          "delta_J_std": 0.0,
+          "delta_ha_mean": 0.0,
+          "feasibility_rate": 1.0,
+          "feasibility_delta": 0.0,
+          "reachable_frac_delta": 0.0675
+        }
+      ]
+    },
+    "unit_credit_exact_shapley": {
+      "method": "exact_shapley",
+      "exact_shapley": true,
+      "n_units": 3,
+      "n_seeds": 3,
+      "n_coalition_evals": 24,
+      "wall_time_s": 0.0001,
+      "common_random_numbers": true,
+      "mean_total_gain": 10.0,
+      "efficiency_residual": 0.0,
+      "units": [
+        {
+          "unit_id": 0,
+          "mean_credit": 4.0,
+          "ci95_low": 4.0,
+          "ci95_high": 4.0
+        },
+        {
+          "unit_id": 1,
+          "mean_credit": 6.0,
+          "ci95_low": 6.0,
+          "ci95_high": 6.0
+        },
+        {
+          "unit_id": 2,
+          "mean_credit": 0.0,
+          "ci95_low": 0.0,
+          "ci95_high": 0.0
+        }
+      ]
+    },
+    "voi_demo": {
+      "n_scenarios": 4,
+      "decision_time_min": 20.0,
+      "obs_cost_J": 0.5,
+      "mean_delta_J": 3.0,
+      "mean_net_voi_J": 2.5,
+      "net_voi_ci95": [
+        2.5,
+        2.5
+      ],
+      "mean_ha_saved": 2.5,
+      "mean_regret_reduction": null,
+      "feasibility_without_obs": 1.0,
+      "feasibility_with_obs": 1.0,
+      "mean_compute_ms_with_obs": null,
+      "secondary_kl_divergence": null,
+      "future_leakage_checked": true
+    }
+  }
+}
