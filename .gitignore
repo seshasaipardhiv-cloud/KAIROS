@@ -52,6 +52,7 @@ env/
 data/public/raw/
 data/public/interim/
 data/public/processed/
+data/real_progression/
 experiments/public_multimodal/checkpoints/
 experiments/public_multimodal/predictions/
 
