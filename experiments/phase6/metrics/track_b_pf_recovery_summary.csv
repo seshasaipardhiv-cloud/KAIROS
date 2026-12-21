@@ -1,0 +1,6 @@
+arm,n_members,obs_sigma,resample_thr,rejuv_ws_std,rejuv_wd_std,arrival_prob_thr,total_runs,active_iou_mean,brier_mean,ece10_mean,arrival_mae_min_mean,arrival_missed_frac_mean,ess_min_frac_mean,ess_mean_frac_mean,low_ess_runs_lt_0_1,resamplings_total,diversity_unique_frac_mean,wall_ms_per_run,elapsed_sec
+no_assimilation,16,0.15,0.5,0.0,0.0,0.5,96,0.7883,0.0069,0.0097,7.9293,0.0772,1.0,1.0,0,0,1.0,19.0,1.82
+PF_baseline_M16,16,0.15,0.5,0.0,0.0,0.5,96,0.8424,0.0047,0.0062,7.392,0.0481,0.388,0.7053,2,146,0.7424,18.98,1.82
+PF_tempered_rejuv_M16,16,0.35,0.35,0.2,7.5,0.5,96,0.8204,0.0056,0.0079,7.8961,0.0651,0.6541,0.8605,0,32,0.9483,19.69,1.89
+PF_tempered_rejuv_M64,64,0.35,0.4,0.2,7.5,0.5,96,0.8395,0.0048,0.008,7.1253,0.0314,0.6529,0.8617,0,34,0.9466,31.13,2.99
+PF_softarr_rejuv_M64,64,0.35,0.4,0.2,7.5,0.3,96,0.8395,0.0048,0.008,4.8125,0.0072,0.6529,0.8617,0,34,0.9466,29.6,2.84

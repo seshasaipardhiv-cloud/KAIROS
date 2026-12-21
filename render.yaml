@@ -1,12 +1,12 @@
-# Render Blueprint — KAIROS Wildfire Digital Twin (100% Static Offline-Capable Site)
+# Render Blueprint — KAIROS Wildfire Intelligence Application (Static Preview / Offline-Capable)
 # Docs: https://render.com/docs/blueprint-spec
-# Serves m4-platform/dist/ (kairos_master.html at /, plus /blackout.html and /replay.html).
+# Serves m4-platform/dist/ (app.html at /, plus /kairos_master.html, /blackout.html, and /replay.html).
 services:
   - type: web
     name: kairos-wildfire-digital-twin
     runtime: static
     branch: main
-    buildCommand: cp m4-platform/dist/kairos_master.html m4-platform/dist/index.html
+    buildCommand: cp m4-platform/dist/app.html m4-platform/dist/index.html
     staticPublishPath: m4-platform/dist
     pullRequestPreviewsEnabled: true
     headers:

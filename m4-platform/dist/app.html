@@ -1,0 +1,294 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta name="color-scheme" content="dark" />
+  <title>KAIROS — Wildfire Intelligence &amp; Decision-Support Application</title>
+  <link rel="stylesheet" href="app.css" />
+</head>
+<body>
+  <div class="app-shell" id="app-shell">
+    <!-- Persistent Navigation Rail -->
+    <nav class="rail" id="nav-rail" aria-label="Primary Navigation">
+      <button class="rail-logo" id="rail-toggle" title="Toggle Navigation Labels" aria-label="Toggle navigation sidebar">K</button>
+      <div class="rail-grp">Primary Application</div>
+      <button class="nav-item active" data-route="dashboard" title="Situational Dashboard">
+        <svg viewBox="0 0 24 24"><polygon points="3 6 9 3 15 6 21 3 21 18 15 21 9 18 3 21"/><line x1="9" y1="3" x2="9" y2="18"/><line x1="15" y1="6" x2="15" y2="21"/></svg>
+        <span class="nav-lbl">Situational Dashboard</span>
+      </button>
+      <button class="nav-item" data-route="events" title="Fire Event Explorer">
+        <svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+        <span class="nav-lbl">Fire Event Explorer</span>
+      </button>
+      <button class="nav-item" data-route="progression" title="Fire Progression & Replay">
+        <svg viewBox="0 0 24 24"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/></svg>
+        <span class="nav-lbl">Progression &amp; Replay</span>
+      </button>
+      <button class="nav-item" data-route="forecast" title="Forecast & Uncertainty">
+        <svg viewBox="0 0 24 24"><path d="M12 2c.5 4.5-3 6-3 10a5 5 0 0 0 10 0c0-3-2-5-2-7a8 8 0 0 1-5-3z"/></svg>
+        <span class="nav-lbl">Forecast &amp; Uncertainty</span>
+      </button>
+      <button class="nav-item" data-route="scenario" title="Scenario Laboratory">
+        <svg viewBox="0 0 24 24"><path d="M9 3h6v7l4.5 7.5A2 2 0 0 1 17.8 21H6.2a2 2 0 0 1-1.7-3.5L9 10z"/></svg>
+        <span class="nav-lbl">Scenario Laboratory</span>
+      </button>
+      <button class="nav-item" data-route="planner" title="Response Planner">
+        <svg viewBox="0 0 24 24"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
+        <span class="nav-lbl">Response Planner</span>
+      </button>
+      <div class="rail-sep"></div>
+      <div class="rail-grp">Research &amp; Support</div>
+      <button class="nav-item" data-route="performance" title="Model Performance">
+        <svg viewBox="0 0 24 24"><line x1="18" y1="20" x2="18" y2="10"/><line x1="12" y1="20" x2="12" y2="4"/><line x1="6" y1="20" x2="6" y2="14"/></svg>
+        <span class="nav-lbl">Model Performance</span>
+      </button>
+      <button class="nav-item" data-route="research" title="Research & Validation">
+        <svg viewBox="0 0 24 24"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/></svg>
+        <span class="nav-lbl">Research &amp; Validation</span>
+      </button>
+      <button class="nav-item" data-route="data" title="Data & Evidence">
+        <svg viewBox="0 0 24 24"><ellipse cx="12" cy="5" rx="9" ry="3"/><path d="M21 12c0 1.66-4 3-9 3s-9-1.34-9-3"/><path d="M3 5v14c0 1.66 4 3 9 3s9-1.34 9-3V5"/></svg>
+        <span class="nav-lbl">Data &amp; Evidence</span>
+      </button>
+      <button class="nav-item" data-route="registry" title="Model Registry">
+        <svg viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="14" y="14" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/></svg>
+        <span class="nav-lbl">Model Registry</span>
+      </button>
+      <div class="rail-sep"></div>
+      <button class="nav-item" data-route="blackout" title="THE BLACKOUT">
+        <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 3a9 9 0 0 0 0 18z" fill="currentColor"/></svg>
+        <span class="nav-lbl">THE BLACKOUT</span>
+      </button>
+      <button class="nav-item" data-route="replay" title="Legacy Replay">
+        <svg viewBox="0 0 24 24"><polygon points="5 3 19 12 5 21 5 3"/></svg>
+        <span class="nav-lbl">Legacy Replay</span>
+      </button>
+    </nav>
+
+    <!-- Compact Top Bar -->
+    <header class="topbar">
+      <div class="top-title">
+        <h1 id="topbar-title">KAIROS SITUATIONAL DASHBOARD</h1>
+        <span class="disclosure-pill">KAIROS — Research Prototype | Historical Event Analysis and Scenario Simulation</span>
+      </div>
+      <div class="top-spacer"></div>
+      <div class="search-wrap">
+        <svg viewBox="0 0 24 24" stroke-width="2"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+        <input type="search" id="global-search" placeholder="Search event, region, coords…" aria-label="Search wildfire events" />
+        <div class="search-dd" id="search-dd" hidden></div>
+      </div>
+      <span class="runtime-pill" id="runtime-pill">Engine: Loading…</span>
+    </header>
+
+    <!-- Main Dynamic View Area -->
+    <main class="main-area">
+      <!-- 1. SITUATIONAL DASHBOARD (MAP-CENTRIC HOMEPAGE) -->
+      <section class="view map-view active" id="view-dashboard" aria-label="Situational Dashboard">
+        <aside class="left-drawer" id="dash-left">
+          <div class="drawer-head">
+            <h2 id="ev-drawer-title">Loading event…</h2>
+            <button id="btn-collapse-left" title="Hide details" style="padding:2px 6px;font-size:11px;">✕</button>
+          </div>
+          <div class="drawer-sec">
+            <div style="display:grid;gap:5px;">
+              <div style="display:flex;gap:4px;">
+                <select id="dash-region-filter" style="flex:1;font-size:11px;padding:4px 6px;" aria-label="Filter by region">
+                  <option value="all">All Regions (373)</option>
+                  <option value="pt_eval">PT Eval Locked (24)</option>
+                  <option value="pt_firesprd_v2">Portugal All (155)</option>
+                  <option value="nwe_eval">NW Europe ERA5 (24)</option>
+                  <option value="nwe_fire_perimeters">NW Europe All (206)</option>
+                  <option value="phase5_synthetic">Synthetic Scenarios (12)</option>
+                </select>
+              </div>
+              <select id="dash-event-select" style="width:100%;font-size:11px;padding:4px 6px;" aria-label="Select event"></select>
+            </div>
+            <div class="conf-bar recon" id="ev-evidence-bar">
+              <span id="ev-evidence-lbl">RECONSTRUCTED</span>
+              <span id="ev-qc-lbl">QC —</span>
+            </div>
+            <div class="kv-grid" id="ev-kv"></div>
+            <button class="primary" id="btn-quick-forecast" style="width:100%;padding:7px;">▶ RUN FORECAST (Rothermel Ens24)</button>
+            <div id="dash-fcst-status" style="font-size:10.5px;color:var(--teal);"></div>
+          </div>
+          <div class="drawer-sec">
+            <div style="font-size:10px;text-transform:uppercase;letter-spacing:.06em;color:var(--muted);font-weight:700;">Workspace Modules</div>
+            <div class="action-pills">
+              <button class="action-pill" data-jump="progression">Timeline &amp; Replay</button>
+              <button class="action-pill" data-jump="progression">Weather (ERA5)</button>
+              <button class="action-pill" data-jump="events">Event Explorer</button>
+              <button class="action-pill" data-jump="forecast">Forecast &amp; Unc.</button>
+              <button class="action-pill" data-jump="scenario">Scenario Lab</button>
+              <button class="action-pill" data-jump="planner">Response Planner</button>
+              <button class="action-pill" data-jump="performance">Model Perf.</button>
+              <button class="action-pill" data-jump="research">Reports</button>
+            </div>
+          </div>
+          <div class="drawer-sec">
+            <div style="font-size:10.5px;font-weight:700;color:var(--text);" id="donut-title">Observation Source Mix</div>
+            <div class="donut-wrap">
+              <svg id="ev-donut" viewBox="0 0 100 100" width="96" height="96"></svg>
+              <div class="donut-legend" id="ev-donut-legend"></div>
+            </div>
+          </div>
+          <div class="drawer-sec" style="border-bottom:0;">
+            <div class="note-box warn" style="font-size:10px;" id="dash-region-note">
+              Historical research data only — not live satellite detection or real-time dispatch.
+            </div>
+          </div>
+        </aside>
+
+        <div class="map-stage">
+          <canvas id="map-canvas"></canvas>
+          <div class="map-top-left">
+            <button class="map-chip toggle" id="btn-show-left" hidden>☰ Details</button>
+            <span class="map-chip" id="map-chip-mode">3D Perspective</span>
+            <span class="map-chip" id="map-chip-wx" hidden>Wind —</span>
+            <button class="map-chip toggle" id="btn-show-right" hidden>Layers ☰</button>
+          </div>
+          <div class="map-toast" id="map-toast" hidden></div>
+          <div class="map-hover-tip" id="map-hover-tip" hidden></div>
+
+          <div class="map-right-tools">
+            <button class="map-tool-btn active" id="btn-map-3d" title="Toggle 3D Perspective">3D</button>
+            <button class="map-tool-btn" id="btn-map-2d" title="Flat 2D Map">2D</button>
+            <button class="map-tool-btn" id="btn-map-fit" title="Reset Fit to Event">⌖</button>
+            <button class="map-tool-btn" id="btn-map-zin" title="Zoom In">+</button>
+            <button class="map-tool-btn" id="btn-map-zout" title="Zoom Out">−</button>
+          </div>
+
+          <div class="map-timeline-bar">
+            <button id="tl-reset" title="Reset to first observation">↺</button>
+            <button id="tl-prev" title="Previous timestamp">◀</button>
+            <button id="tl-play" class="teal-btn" title="Play / Pause historical progression">▶</button>
+            <button id="tl-next" title="Next timestamp">▶|</button>
+            <input type="range" id="tl-slider" min="0" max="0" value="0" aria-label="Observation timestep" />
+            <span class="tl-ts" id="tl-ts">—</span>
+          </div>
+
+          <div class="map-attrib" id="map-attrib">KAIROS Self-Contained Vector Grid (100% offline)</div>
+          <div class="map-scale-bar"><span id="map-scale-lbl">1 km</span><div class="scale-line" id="map-scale-line" style="width:68px;"></div></div>
+        </div>
+
+        <aside class="right-drawer" id="dash-right">
+          <div class="drawer-head">
+            <h2>Layers</h2>
+            <button id="btn-collapse-right" title="Hide layers" style="padding:2px 6px;font-size:11px;">✕</button>
+          </div>
+          <div class="drawer-sec">
+            <div class="layer-grp-head"><span>Basemap</span><span class="badge ok">Offline Default</span></div>
+            <label class="layer-row"><input type="radio" name="basemap" value="dark_vector" checked /> <span class="txt">Dark Vector (Offline)</span></label>
+            <label class="layer-row"><input type="radio" name="basemap" value="flat_grid" /> <span class="txt">Metric Cell Grid (Offline)</span></label>
+            <label class="layer-row"><input type="radio" name="basemap" value="esri_sat" /> <span class="txt">Satellite + 3D Terrain (Online*)</span></label>
+            <label class="layer-row"><input type="radio" name="basemap" value="opentopo" /> <span class="txt">Topographic + 3D DEM (Online*)</span></label>
+            <div style="display:grid;gap:3px;margin-top:4px;">
+              <div style="display:flex;justify-content:space-between;font-size:10px;color:var(--muted);"><span>Terrain Exaggeration</span><span id="exag-lbl">2.2×</span></div>
+              <input type="range" id="terrain-exag" min="1.0" max="4.0" step="0.2" value="2.2" />
+              <div style="font-size:9.5px;color:var(--cyan);" id="dem-stats-lbl">Offline flat reference plane (0 external requests)</div>
+            </div>
+            <div style="font-size:9.5px;color:var(--dim);">*Online tiles + AWS Terrarium DEM load ONLY when selected; graceful offline fallback.</div>
+          </div>
+          <div class="drawer-sec">
+            <div class="layer-grp-head"><span>Fires &amp; Progression</span></div>
+            <div class="layer-row"><label><input type="checkbox" data-layer="prog_current" checked /> <span class="txt">Current Perimeter</span></label><span class="badge recon" id="badge-cur-prov">Recon</span></div>
+            <div class="layer-row"><label><input type="checkbox" data-layer="prog_all" checked /> <span class="txt">Historical Progression</span></label><span class="badge recon" id="badge-all-prov">Recon</span></div>
+            <div class="layer-row"><label><input type="checkbox" data-layer="prog_t0" checked /> <span class="txt">Initial Perimeter (t₀)</span></label><span class="badge recon">t₀</span></div>
+            <div class="layer-row"><label><input type="checkbox" data-layer="derived_vectors" checked /> <span class="txt">Derived Front Vectors</span></label><span class="badge der">Der</span></div>
+          </div>
+          <div class="drawer-sec">
+            <div class="layer-grp-head"><span>Forecast &amp; Weather</span></div>
+            <div class="layer-row"><label><input type="checkbox" data-layer="model_forecast" checked /> <span class="txt">Spread Forecast</span></label><span class="badge fcst">Fcst</span></div>
+            <div class="layer-row"><label><input type="checkbox" data-layer="uncertainty_env" checked /> <span class="txt">Uncertainty Envelope</span></label><span class="badge der">Der</span></div>
+            <div class="layer-row"><label><input type="checkbox" data-layer="weather_wind" checked /> <span class="txt">ERA5 Wind Vectors</span></label><span class="badge fcst">ERA5</span></div>
+          </div>
+          <div class="drawer-sec">
+            <div class="layer-grp-head"><span>Overlays</span></div>
+            <div class="layer-row"><label><input type="checkbox" data-layer="metric_grid" /> <span class="txt">Metric Grid Lines</span></label><span class="badge der">Grid</span></div>
+            <div class="layer-row"><label><input type="checkbox" data-layer="response_units" checked /> <span class="txt">Simulated Response Units</span></label><span class="badge sim">Sim</span></div>
+            <div style="display:grid;gap:3px;margin-top:4px;">
+              <div style="display:flex;justify-content:space-between;font-size:10.5px;color:var(--muted);"><span>Overlay Opacity</span><span id="opacity-lbl">72%</span></div>
+              <input type="range" id="layer-opacity" min="15" max="100" value="72" />
+            </div>
+            <div style="display:grid;gap:3px;margin-top:6px;padding-top:6px;border-top:1px solid var(--line);font-size:10px;color:var(--muted);">
+              <div style="font-weight:700;color:var(--text);">Unit / Drop Types <span class="badge sim">SIMULATED</span></div>
+              <div style="display:flex;align-items:center;gap:6px;"><span class="swatch" style="background:#2e9ad6;border-radius:50%;"></span> Aerial Water / Retardant</div>
+              <div style="display:flex;align-items:center;gap:6px;"><span class="swatch" style="background:#3a89c9;border-radius:50%;"></span> Hand Crew / Engine</div>
+              <div style="display:flex;align-items:center;gap:6px;"><span class="swatch" style="background:#58c9b9;"></span> Min-Cut Containment Line</div>
+              <div style="display:flex;align-items:center;gap:6px;"><span class="swatch" style="background:#e58c34;border-radius:50%;"></span> Initial Ignition (t₀)</div>
+            </div>
+          </div>
+          <div class="drawer-sec" style="border-bottom:0;">
+            <div class="layer-grp-head"><span>6 Evidence Classes</span></div>
+            <div style="display:flex;flex-wrap:wrap;gap:4px;">
+              <span class="badge sim">Synthetic</span>
+              <span class="badge recon">Reconstructed</span>
+              <span class="badge obs">Observed</span>
+              <span class="badge der">Derived</span>
+              <span class="badge fcst">Forecast ERA5</span>
+              <span class="badge txt">Instr. Text</span>
+            </div>
+          </div>
+        </aside>
+      </section>
+
+      <!-- 2. FIRE EVENT EXPLORER -->
+      <section class="view" id="view-events"></section>
+
+      <!-- 3. FIRE PROGRESSION & REPLAY -->
+      <section class="view" id="view-progression"></section>
+
+      <!-- 4. FORECAST & UNCERTAINTY -->
+      <section class="view" id="view-forecast"></section>
+
+      <!-- 5. SCENARIO LABORATORY -->
+      <section class="view" id="view-scenario"></section>
+
+      <!-- 6. RESPONSE PLANNER -->
+      <section class="view" id="view-planner"></section>
+
+      <!-- 7. MODEL PERFORMANCE -->
+      <section class="view" id="view-performance"></section>
+
+      <!-- 8. RESEARCH & VALIDATION -->
+      <section class="view" id="view-research"></section>
+
+      <!-- 9. DATA & EVIDENCE -->
+      <section class="view" id="view-data"></section>
+
+      <!-- 10. MODEL REGISTRY -->
+      <section class="view" id="view-registry"></section>
+
+      <!-- 11. THE BLACKOUT -->
+      <section class="view" id="view-blackout">
+        <div class="embed-shell">
+          <div class="iframe-bar">
+            <span><b>THE BLACKOUT</b> — Synthetic Benchmark Mission Dashboard <span class="badge sim">SIMULATED</span></span>
+            <a href="blackout.html" target="_blank" rel="noopener" class="badge obs">Open Fullscreen ↗</a>
+          </div>
+          <iframe class="iframe-view" id="frame-blackout" title="THE BLACKOUT Dashboard"></iframe>
+        </div>
+      </section>
+
+      <!-- 12. LEGACY REPLAY -->
+      <section class="view" id="view-replay">
+        <div class="embed-shell">
+          <div class="iframe-bar">
+            <span><b>Legacy Replay &amp; Evaluation Archive</b> — Historical Phase 5.2/6 Console &amp; Replay <span class="badge der">ARCHIVE</span></span>
+            <div style="display:flex;gap:8px;">
+              <a href="kairos_master.html" target="_blank" rel="noopener" class="badge fcst">Open Phase 6 Console ↗</a>
+              <a href="replay.html" target="_blank" rel="noopener" class="badge obs">Open Replay ↗</a>
+            </div>
+          </div>
+          <iframe class="iframe-view" id="frame-replay" title="Legacy Replay"></iframe>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <script src="app_engine.js"></script>
+  <script src="app_map3d.js"></script>
+  <script src="app_views.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
