@@ -221,8 +221,12 @@ jobs:
               re.compile(r"(?i)(password|api_key|secret_key)\s*[:=]\s*['\"][A-Za-z0-9/+_\-]{12,}['\"]"),
           ]
           files = subprocess.check_output(["git", "ls-files"], text=True).splitlines()
+          # Third-party vendored proptest regex test fixtures (click_1 / raven_0), not secrets.
+          allowlist = {"m2-physics/vendor/proptest-1.12.0/src/regex-contrib/crates_regex.rs"}
           hits = []
           for f in files:
+              if f in allowlist:
+                  continue
               p = Path(f)
               if p.suffix.lower() in {".png", ".jpg", ".npz", ".pt", ".onnx", ".pdf"}:
                   continue

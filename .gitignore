@@ -65,6 +65,13 @@ out/
 **/target/
 /m2-physics/.cargo-home/
 
+# Preserve vendored Cargo crate sources/fixtures matching build/, target/, or *.bin
+!m2-physics/vendor/**/target/
+!m2-physics/vendor/**/target/**
+!m2-physics/vendor/**/build/
+!m2-physics/vendor/**/build/**
+!m2-physics/vendor/**/*.bin
+
 # IDE & OS
 .vscode/
 .idea/
