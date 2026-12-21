@@ -1,0 +1,634 @@
+{
+  "l1_shp_count": 223,
+  "l1_years": {
+    "2015": 3,
+    "2016": 16,
+    "2017": 27,
+    "2018": 1,
+    "2019": 13,
+    "2020": 15,
+    "2021": 5,
+    "2022": 45,
+    "2023": 54,
+    "2024": 44
+  },
+  "l1_crs": {
+    "EPSG:32629": 187,
+    "EPSG:4326": 36
+  },
+  "l1_col_schemas": [
+    {
+      "count": 95,
+      "cols": [
+        "burn_perio",
+        "date_hour",
+        "id",
+        "source",
+        "type",
+        "zp_link"
+      ]
+    },
+    {
+      "count": 49,
+      "cols": [
+        "burn_period",
+        "date_hour",
+        "id",
+        "source",
+        "type",
+        "zp_link"
+      ]
+    },
+    {
+      "count": 23,
+      "cols": [
+        "ACQ_DATE",
+        "ACQ_TIME",
+        "BRIGHTNESS",
+        "BRIGHT_T31",
+        "CONFIDENCE",
+        "DAYNIGHT",
+        "FRP",
+        "INSTRUMENT",
+        "LATITUDE",
+        "LONGITUDE",
+        "SATELLITE",
+        "SCAN",
+        "TRACK",
+        "TYPE",
+        "VERSION",
+        "datahh"
+      ]
+    },
+    {
+      "count": 13,
+      "cols": [
+        "bperiod",
+        "date_hour",
+        "id",
+        "source",
+        "type",
+        "zp_link"
+      ]
+    },
+    {
+      "count": 12,
+      "cols": [
+        "Name",
+        "burn_period",
+        "date_hour",
+        "id",
+        "source",
+        "type",
+        "zp_link"
+      ]
+    },
+    {
+      "count": 6,
+      "cols": [
+        "burn_perio",
+        "date_hour",
+        "distance",
+        "id",
+        "source",
+        "type",
+        "zp_link"
+      ]
+    },
+    {
+      "count": 3,
+      "cols": [
+        "burn_per_2",
+        "burn_perio",
+        "date_hou_2",
+        "date_hour",
+        "id",
+        "id_2",
+        "source",
+        "source_2",
+        "type",
+        "type_2",
+        "zp_link",
+        "zp_link_2"
+      ]
+    },
+    {
+      "count": 2,
+      "cols": [
+        "area",
+        "burn_perio",
+        "date_hour",
+        "id",
+        "source",
+        "type",
+        "zp_link"
+      ]
+    },
+    {
+      "count": 2,
+      "cols": [
+        "area",
+        "burn_period",
+        "date_hour",
+        "id",
+        "source",
+        "type",
+        "zp_link"
+      ]
+    },
+    {
+      "count": 2,
+      "cols": [
+        "Name",
+        "burn_perio",
+        "date_hour",
+        "id",
+        "source",
+        "type",
+        "zp_link"
+      ]
+    },
+    {
+      "count": 2,
+      "cols": [
+        "ACQ_DATE",
+        "ACQ_TIME",
+        "BRIGHTNESS",
+        "BRIGHT_T31",
+        "CONFIDENCE",
+        "DAYNIGHT",
+        "FRP",
+        "INSTRUMENT",
+        "LATITUDE",
+        "LONGITUDE",
+        "SATELLITE",
+        "SCAN",
+        "TRACK",
+        "VERSION",
+        "data_hora"
+      ]
+    },
+    {
+      "count": 1,
+      "cols": [
+        "burn_perio",
+        "burn_period",
+        "date_hour",
+        "id",
+        "source",
+        "type",
+        "zp_link"
+      ]
+    },
+    {
+      "count": 1,
+      "cols": [
+        "area",
+        "burn_perio",
+        "date_hour",
+        "source",
+        "type",
+        "zp_link"
+      ]
+    },
+    {
+      "count": 1,
+      "cols": [
+        "area",
+        "burn_perio",
+        "burn_period",
+        "date_hour",
+        "id",
+        "source",
+        "type",
+        "zp_link"
+      ]
+    },
+    {
+      "count": 1,
+      "cols": [
+        "burn_per_1",
+        "burn_perio",
+        "date_hour",
+        "id",
+        "source",
+        "type",
+        "zp_link"
+      ]
+    },
+    {
+      "count": 1,
+      "cols": [
+        "burn_perio",
+        "date_hour",
+        "fname",
+        "id",
+        "source",
+        "type",
+        "zp_link"
+      ]
+    },
+    {
+      "count": 1,
+      "cols": [
+        "Name",
+        "Shape_Area",
+        "Shape_Leng",
+        "burn_perio",
+        "date_hour",
+        "id",
+        "source",
+        "type",
+        "zp_link"
+      ]
+    },
+    {
+      "count": 1,
+      "cols": [
+        "bperiod",
+        "bperiod_2",
+        "date_hou_2",
+        "date_hour",
+        "id",
+        "id_2",
+        "source",
+        "source_2",
+        "type",
+        "type_2",
+        "zp_link",
+        "zp_link_2"
+      ]
+    },
+    {
+      "count": 1,
+      "cols": [
+        "DDMLat",
+        "DDMLon",
+        "DMSLat",
+        "DMSLon",
+        "DataCriaca",
+        "DataEdicao",
+        "Dist_Proje",
+        "Estado",
+        "EstadoPont",
+        "GlobalID",
+        "Local_Fren",
+        "NomeCriado",
+        "NomeEditor",
+        "NumOcorren",
+        "Observacoe",
+        "POINT_X",
+        "POINT_Y",
+        "UTM_BANDS"
+      ]
+    },
+    {
+      "count": 1,
+      "cols": [
+        "burn_perio",
+        "date_hour",
+        "source",
+        "type",
+        "zp_link"
+      ]
+    },
+    {
+      "count": 1,
+      "cols": [
+        "GRATE",
+        "ROS",
+        "area",
+        "burn_perio",
+        "date_hour",
+        "distance",
+        "duration",
+        "source",
+        "type",
+        "zp_link"
+      ]
+    },
+    {
+      "count": 1,
+      "cols": [
+        "area",
+        "bperiod",
+        "date_hour",
+        "id",
+        "source",
+        "type",
+        "zp_link"
+      ]
+    },
+    {
+      "count": 1,
+      "cols": [
+        "id"
+      ]
+    }
+  ],
+  "sample_by_yr": {
+    "2015": {
+      "file": "L1_FireProgressions\\2015\\Gouveia_10082015\\progression_Gouveia_100815.shp",
+      "crs": "EPSG:32629",
+      "n_feats": 11,
+      "sample_props": {
+        "id": 1,
+        "type": "z",
+        "date_hour": "2015-08-10 14:30",
+        "source": "fserv",
+        "zp_link": 1,
+        "burn_period": 1
+      },
+      "sample_props_2": {
+        "id": 99,
+        "type": "a",
+        "date_hour": "na",
+        "source": "sat",
+        "zp_link": 0,
+        "burn_period": 0
+      }
+    },
+    "2016": {
+      "file": "L1_FireProgressions\\2016\\Agueda_08082016\\progression_Agueda_080816.shp",
+      "crs": "EPSG:32629",
+      "n_feats": 27,
+      "sample_props": {
+        "id": 23,
+        "type": "z",
+        "date_hour": "2016-08-08 04:00",
+        "source": "sat",
+        "zp_link": 1,
+        "burn_period": 1
+      },
+      "sample_props_2": {
+        "id": 2,
+        "type": "p",
+        "date_hour": "2016-08-09 02:30",
+        "source": "sat",
+        "zp_link": 2,
+        "burn_period": 2
+      }
+    },
+    "2017": {
+      "file": "L1_FireProgressions\\2017\\Abrantes_09082017\\progression_Abrantes_090817.shp",
+      "crs": "EPSG:32629",
+      "n_feats": 22,
+      "sample_props": {
+        "id": 3,
+        "type": "p",
+        "date_hour": "2017-08-10 03:00",
+        "zp_link": 1,
+        "burn_period": 2,
+        "source": "fops,sat"
+      },
+      "sample_props_2": {
+        "id": 4,
+        "type": "p",
+        "date_hour": "2017-08-10 03:00",
+        "zp_link": 1,
+        "burn_period": 2,
+        "source": "fops,sat"
+      }
+    },
+    "2018": {
+      "file": "L1_FireProgressions\\2018\\Monchique_03082018\\progression_Monchique_030818_NEW.shp",
+      "crs": "EPSG:32629",
+      "n_feats": 88,
+      "sample_props": {
+        "id": 1.0,
+        "type": "z",
+        "date_hour": "2018-08-03 13:30",
+        "source": "fserv",
+        "zp_link": 1,
+        "burn_period": 1
+      },
+      "sample_props_2": {
+        "id": 99.0,
+        "type": "p",
+        "date_hour": "uncertain",
+        "source": "sat",
+        "zp_link": 0,
+        "burn_period": 0
+      }
+    },
+    "2019": {
+      "file": "L1_FireProgressions\\2019\\Agueda_05092019\\Progression_Agueda050919.shp",
+      "crs": "EPSG:32629",
+      "n_feats": 25,
+      "sample_props": {
+        "id": 99,
+        "type": "p",
+        "date_hour": "uncertain",
+        "source": "sat",
+        "zp_link": 0,
+        "burn_perio": 0
+      },
+      "sample_props_2": {
+        "id": 5,
+        "type": "p",
+        "date_hour": "2019-09-05 18:00",
+        "source": "fops",
+        "zp_link": 0,
+        "burn_perio": 1
+      }
+    },
+    "2020": {
+      "file": "L1_FireProgressions\\2020\\Aljezur_19062020\\Progression_Aljezur_190620.shp",
+      "crs": "EPSG:4326",
+      "n_feats": 17,
+      "sample_props": {
+        "Name": "Aljezur_190620",
+        "id": 1,
+        "type": "p",
+        "date_hour": "2020-06-19 15:00",
+        "source": "sat",
+        "zp_link": 1,
+        "burn_period": 1
+      },
+      "sample_props_2": {
+        "Name": "Aljezur_190620",
+        "id": 3,
+        "type": "p",
+        "date_hour": "2020-06-19 17:00",
+        "source": "airb,fops",
+        "zp_link": 1,
+        "burn_period": 1
+      }
+    },
+    "2021": {
+      "file": "L1_FireProgressions\\2021\\CastroMarim_16082021\\Progression_CastroMarim_160821.shp",
+      "crs": "EPSG:32629",
+      "n_feats": 29,
+      "sample_props": {
+        "Name": "C_Marim1608",
+        "id": 4,
+        "type": "p",
+        "date_hour": "2021-08-16 04:00",
+        "source": "fops, sat",
+        "zp_link": 1,
+        "burn_period": 1
+      },
+      "sample_props_2": {
+        "Name": "C_Marim1608",
+        "id": 6,
+        "type": "p",
+        "date_hour": "2021-08-16 07:30",
+        "source": "fops, sat",
+        "zp_link": 1,
+        "burn_period": 1
+      }
+    },
+    "2022": {
+      "file": "L1_FireProgressions\\2022\\apagar_buffer.shp",
+      "crs": "EPSG:32629",
+      "n_feats": 1,
+      "sample_props": {
+        "id": 36,
+        "date_hour": "2024-09-17 20:00",
+        "type": "p",
+        "zp_link": 4,
+        "bperiod": 3,
+        "source": "sat"
+      },
+      "sample_props_2": null
+    },
+    "2023": {
+      "file": "L1_FireProgressions\\2023\\Abrantes_29082023\\Abrantes_29082023.shp",
+      "crs": "EPSG:32629",
+      "n_feats": 4,
+      "sample_props": {
+        "id": 3,
+        "type": "p",
+        "date_hour": "uncertain",
+        "source": "airb",
+        "zp_link": 0,
+        "burn_perio": 0
+      },
+      "sample_props_2": {
+        "id": 99,
+        "type": "a",
+        "date_hour": "na",
+        "source": "fserv",
+        "zp_link": 0,
+        "burn_perio": 0
+      }
+    },
+    "2024": {
+      "file": "L1_FireProgressions\\2024\\Alvaiazere_11092024\\Progression_Alvaiazere_11092024.shp",
+      "crs": "EPSG:32629",
+      "n_feats": 4,
+      "sample_props": {
+        "id": 2,
+        "type": "p",
+        "date_hour": "2024-09-11 17:30",
+        "source": "airb",
+        "zp_link": 1,
+        "burn_perio": 1
+      },
+      "sample_props_2": {
+        "id": 4,
+        "type": "p",
+        "date_hour": "uncertain",
+        "source": "p",
+        "zp_link": 0,
+        "burn_perio": 0
+      }
+    }
+  },
+  "l2_crs": "EPSG:4326",
+  "l2_n_feats": 3118,
+  "l2_cols": [
+    "fid",
+    "fname",
+    "year",
+    "id",
+    "type",
+    "sdate",
+    "edate",
+    "inidoy",
+    "enddoy",
+    "source",
+    "zp_link",
+    "burn_period",
+    "area",
+    "growth_rate",
+    "ros_i",
+    "ros_p",
+    "spdir_i",
+    "spdir_p",
+    "int_i",
+    "int_p",
+    "duration_i",
+    "duration_p",
+    "qc"
+  ],
+  "l2_sample": {
+    "fid": 1,
+    "fname": "Gouveia_10082015",
+    "year": 2015,
+    "id": 1,
+    "type": "z",
+    "sdate": "2015-08-10 14:30",
+    "edate": "na",
+    "inidoy": -1.0,
+    "enddoy": -1.0,
+    "source": "fserv",
+    "zp_link": 1,
+    "burn_period": 1,
+    "area": -1.0,
+    "growth_rate": -1.0,
+    "ros_i": -1.0,
+    "ros_p": -1.0,
+    "spdir_i": -1.0,
+    "spdir_p": -1.0,
+    "int_i": -1.0,
+    "int_p": -1.0,
+    "duration_i": -1.0,
+    "duration_p": -1.0,
+    "qc": 2
+  },
+  "l3_crs": "EPSG:4326",
+  "l3_n_feats": 465,
+  "l3_cols": [
+    "fid",
+    "fname",
+    "burn_period",
+    "year",
+    "sdate",
+    "edate",
+    "qc",
+    "inidoy",
+    "enddoy",
+    "duration",
+    "area",
+    "growth_rate",
+    "ros",
+    "spdir",
+    "max_ros",
+    "fli",
+    "FRE",
+    "FRE_perc",
+    "FRE_flux"
+  ],
+  "l3_sample": {
+    "fid": 29,
+    "fname": "Abrantes_09082017",
+    "burn_period": 1,
+    "year": 2017,
+    "sdate": "2017-08-09 18:00",
+    "edate": "2017-08-09 23:00",
+    "qc": 3,
+    "inidoy": 221.75,
+    "enddoy": 221.958333,
+    "duration": 5.0,
+    "area": 501.25,
+    "growth_rate": 100.25016,
+    "ros": 1199.641053,
+    "spdir": 155.744885,
+    "max_ros": 1199.641053,
+    "fli": 14302.974677,
+    "FRE": -1,
+    "FRE_perc": 0,
+    "FRE_flux": -1
+  }
+}

@@ -1,6 +1,7 @@
 {
   "schema": "kairos_unified_model_registry_v2",
-  "generated_utc": "2026-12-21T10:08:39.977788+00:00",
+  "generated_utc": "2026-12-21T11:10:00+00:00",
+  "phase5_2_updated": true,
   "base_registry_v1_models": 14,
   "preserved_v1_models": [
     {
@@ -473,5 +474,63 @@
       "corpus_excerpts": 120,
       "note": "Strictly segregated non-evidence text layer over audited supplied CSVs."
     }
-  ]
+  ],
+  "phase5_2_external_validation_notes": {
+    "artifact": "experiments/phase5_2/metrics/real_event_validation.json",
+    "inverse_crime_artifact": "experiments/phase5_2/metrics/inverse_crime_audit.json",
+    "zero_retraining_on_real_data": true,
+    "weather_provenance": "RETROSPECTIVE_ERA5_OPEN_METEO_ARCHIVE (NOT archived operational forecast)",
+    "tracks_preserved_frozen": true,
+    "overall_real_world_validated": false,
+    "inverse_crime_audit_simulated": {
+      "in_family_nominal_n8_brier": {"T1_M2": 0.05475, "T2b_Roth": 0.05783, "T3_Conv": 0.06429, "T4_Hyb": 0.05009},
+      "out_of_family_n28_brier": {"T1_M2": 0.14742, "T2b_Roth": 0.10852, "T3_Conv": 0.07299, "T4_Hyb": 0.07281},
+      "out_of_family_ppc_cov90_mean": 0.5657,
+      "min_perturbation_cov90": {"ellipse_lbr_1.2_round": 0.1131},
+      "conclusion": "Phase 5/5.1 physics advantage is an in-family simulator effect; hidden structural mismatch flips ranking to T3/T4 and collapses coverage."
+    },
+    "real_event_soft_iou": {
+      "pt_eval_2023_2024_n24_reconstructed": {
+        "B0_persistence": 0.0465,
+        "T1_M2_era5": 0.2177,
+        "T1_M2_persisted": 0.2248,
+        "T2b_Rothermel_Ens24": 0.1997,
+        "T3_ConvLSTM_ens3_zeroshot": 0.0821,
+        "T4_Hybrid_zeroshot": 0.1793,
+        "ens24_area_cov90": 0.125,
+        "ring_cov90_overshoot_artifact": 0.9566,
+        "t2b_beats_b0": "23/24",
+        "t4_beats_t2b": "5/24"
+      },
+      "nwe_external_region_test_n24_observed_viirs": {
+        "B0_persistence": 0.5004,
+        "T1_M2_era5": 0.455,
+        "T1_M2_persisted": 0.4576,
+        "T2b_Rothermel_Ens24": 0.2807,
+        "T3_ConvLSTM_ens3_zeroshot": 0.1329,
+        "T4_Hybrid_zeroshot": 0.2341,
+        "ens24_area_cov90": 0.75,
+        "ens24_mean_width_ha": 1957.94,
+        "ring_cov90": 0.6703,
+        "t2b_beats_b0": "6/24",
+        "t4_beats_t2b": "5/24"
+      }
+    },
+    "cross_region_area_growth_transfer_ridge": {
+      "pt_forward_time_26_to_24": {"baseline_mae": 1.1896, "ridge_mae": 1.0231, "r2": 0.3668, "beats_baseline": true},
+      "pt_to_nwe_50_to_24": {"baseline_mae": 0.9199, "ridge_mae": 1.717, "r2": -3.4769, "beats_baseline": false},
+      "nwe_to_pt_24_to_24": {"baseline_mae": 1.3921, "ridge_mae": 2.3949, "r2": -1.8688, "beats_baseline": false}
+    },
+    "l2_derived_descriptor_audit_n448": {
+      "ros_median_rel_error": 1.543,
+      "wind_vs_spdir_median_deg": 51.0
+    },
+    "unsupported_claims": [
+      "100m/10min real-time operational wildfire forecast",
+      "Real-world 90% conformal coverage guarantee",
+      "Real-world dispatch/VOI/suppression validation",
+      "Archived operational forecast skill (only retrospective ERA5 tested)",
+      "Cross-biome transfer to Western Ghats"
+    ]
+  }
 }

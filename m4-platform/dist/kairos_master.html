@@ -4,7 +4,7 @@
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <meta name="color-scheme" content="dark" />
-  <title>KAIROS Phase 5.1 — Reliability &amp; Evidence-Scoped Command Console</title>
+  <title>KAIROS Phase 5.2 — Real-Event Validation &amp; Evidence-Scoped Console</title>
   <style>
     :root {
       color-scheme: dark;
@@ -30,6 +30,7 @@
     .badges { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
     .badge { padding: 3px 8px; border-radius: 4px; font-size: 10px; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; border: 1px solid var(--line); color: var(--muted); white-space: nowrap; }
     .badge.obs { color: var(--teal); background: #142c2c; border-color: #29504d; }
+    .badge.recon { color: #65c9e8; background: #122733; border-color: #2a586d; }
     .badge.der { color: var(--purple); background: #241d34; border-color: #54417a; }
     .badge.fcst { color: var(--blue); background: #19283c; border-color: #334d6d; }
     .badge.sim { color: var(--amber); background: #302419; border-color: #654a30; }
@@ -72,6 +73,12 @@
     .p51-full { padding: 0 18px 18px; max-width: 1920px; margin: 0 auto; }
     @media (max-width: 1180px) { .bottom-grid, .p51-grid { grid-template-columns: 1fr; } }
     canvas.chart { width: 100%; height: 155px; display: block; background: #0e161f; border: 1px solid var(--line); border-radius: 6px; }
+    canvas.p52-geo { width: 100%; height: 300px; display: block; background: #0a1017; border: 1px solid var(--line); border-radius: 6px; }
+    canvas.p52-iou { width: 100%; height: 220px; display: block; background: #0a1017; border: 1px solid var(--line); border-radius: 6px; }
+    .p52-kpi-row { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 8px; padding: 0 18px 14px; max-width: 1920px; margin: 0 auto; }
+    .p52-panel { border-color: #2a586d; }
+    .p52-panel .panel-head { background: #10202b; border-bottom-color: #2a586d; }
+    .p52-lim-list { margin: 0; padding-left: 16px; display: grid; gap: 4px; font-size: 11px; color: #e8c7c2; }
     .inst-panel { border-color: #6b3b57; }
     .inst-panel .panel-head { background: #1e141b; border-bottom-color: #6b3b57; }
     .sec-title { padding: 8px 20px 6px; max-width: 1920px; margin: 6px auto 0; display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
@@ -86,12 +93,12 @@
     <div class="brand-row">
       <div class="brand-mark">K</div>
       <div>
-        <div class="brand">KAIROS PHASE 5.1 — RELIABILITY &amp; EVIDENCE-SCOPED CONSOLE</div>
-        <div class="sub">Seven-layer wildfire digital twin · Rothermel-matched physics · Multi-source PPC &amp; conformal · Closed-loop VOI · Segregated instructional layer</div>
+        <div class="brand">KAIROS PHASE 5.2 — REAL-EVENT VALIDATION &amp; EVIDENCE-SCOPED CONSOLE</div>
+        <div class="sub">Seven-layer wildfire digital twin · 361 real EU progression events ingested · Inverse-crime audit · Zero-retraining external validation · Segregated instructional layer</div>
       </div>
     </div>
     <div class="badges">
-      <span class="badge warn">No Real 100m Dynamic Validation</span>
+      <span class="badge warn">Not Real-Time Operational · Mixed Results</span>
       <span class="badge obs">100% Offline</span>
       <a class="nav-pill" href="blackout.html">THE BLACKOUT →</a>
       <a class="nav-pill" href="replay.html">Legacy Replay →</a>
@@ -99,18 +106,19 @@
   </header>
 
   <div class="disclosure-banner">
-    <span><b>Evidence Scope Disclosure:</b> All dynamic fire-progression experiments (`THE BLACKOUT` and 42-event M2 corpus) are <b>SIMULATED EVIDENCE ONLY</b> (Rothermel-inspired pure-stdlib CPU engine, `torch` CPU-only). Real public datasets (`EO4WildFires`, `Sen2Fire`, `FPA-FOD v2`, `NOAA ISD v2`, `GEFS v12`) are static, retrospective, or weather-only — <b>zero real 100 m / 10 min fire-spread validation exists yet.</b></span>
-    <span class="badge sim">CPU-Only · Simulated Progression</span>
+    <span><b>Evidence Scope Disclosure:</b> Phase 5.2 ingested <b>361 real multi-timestep European events</b> (155 <i>PT-FireSprd v2.0</i> reconstructed, 206 <i>NW Europe</i> VIIRS observed) and ran <b>frozen zero-retraining evaluation on 74 ERA5-aligned pairs</b>. Findings are <b>mixed/negative</b>: fast-growing PT fires beat persistence (0.218 vs 0.047) with severe overshoot (<code>areaCov90=0.125</code>), while <b>persistence beats every model on NW Europe (0.500 vs 0.455/0.281)</b> and cross-region transfer fails both ways. <b>No operational 100 m / 10 min or Western Ghats validation exists.</b></span>
+    <span class="badge warn">CPU-Only · Real-Event Validation: Partial / Failed</span>
   </div>
 
   <div class="ev-strip" id="ev-strip">
-    <span><b>Strictly Separated Evidence Classes:</b></span>
-    <span class="badge obs">OBSERVED</span>
-    <span class="badge der">DERIVED</span>
-    <span class="badge fcst">FORECAST</span>
-    <span class="badge sim">SIMULATED</span>
+    <span><b>6 Strictly Separated Evidence Classes:</b></span>
+    <span class="badge sim">SYNTHETIC SIMULATION</span>
+    <span class="badge recon">REAL RECONSTRUCTED PROGRESSION</span>
+    <span class="badge obs">REAL SATELLITE-DERIVED OBSERVATION</span>
+    <span class="badge der">DERIVED FIRE-BEHAVIOUR DESCRIPTOR</span>
+    <span class="badge fcst">FORECAST (RETROSPECTIVE ERA5)</span>
     <span class="badge txt">INSTRUCTIONAL TEXT</span>
-    <span style="margin-left:auto;" id="p51-meta">Loading Phase 5.1 bundle…</span>
+    <span style="margin-left:auto;" id="p51-meta">Loading bundles…</span>
   </div>
 
   <main class="layout">
@@ -277,7 +285,7 @@
     </div>
 
     <div class="panel">
-      <div class="panel-head"><h2>Real-World Dynamic Validation Status (Zenodo Live Probe)</h2><span class="badge warn">GAP OPEN</span></div>
+      <div class="panel-head"><h2>Phase 5.1 Snapshot — Zenodo Live Probe (Superseded by 5.2 Below)</h2><span class="badge der">Historical</span></div>
       <div class="panel-body">
         <table id="tbl-real"><thead><tr><th>Dataset (Zenodo)</th><th>License</th><th>Size (MB)</th><th>Status</th></tr></thead><tbody></tbody></table>
         <div class="sub">Static fire masks, retrospective FPA-FOD records, and weather-error pairs are kept strictly separate from dynamic fire-spread validation.</div>
@@ -291,6 +299,117 @@
       <div class="panel-head"><h2>10-Mode Reproducible Failure Analysis Taxonomy</h2><span class="badge der">DERIVED</span></div>
       <div class="panel-body">
         <table id="tbl-tax"><thead><tr><th>Category</th><th>Reproducible Example</th><th>Measured Signal</th><th>Mitigation</th></tr></thead><tbody></tbody></table>
+      </div>
+    </div>
+  </section>
+
+  <!-- ==================== PHASE 5.2 EXTERNAL REAL-EVENT VALIDATION ==================== -->
+  <div class="sec-title">
+    <h2>Phase 5.2 — Real Event Progression Ingestion &amp; External Validation</h2>
+    <span class="badge recon">REAL RECONSTRUCTED PROGRESSION</span>
+    <span class="badge obs">REAL SATELLITE-DERIVED OBSERVATION</span>
+    <span class="badge der">DERIVED</span>
+    <span class="badge fcst">RETROSPECTIVE ERA5</span>
+    <span class="badge warn">NO DASHBOARD-WIDE &ldquo;REAL-VALIDATED&rdquo; CLAIM</span>
+  </div>
+
+  <div class="p52-kpi-row" id="p52-kpis">
+    <div class="kpi"><div class="k">Unique Real Events</div><div class="v" id="p52-k-tot">—</div></div>
+    <div class="kpi"><div class="k">PT-FireSprd v2 (Recon.)</div><div class="v" id="p52-k-pt" style="color:#65c9e8;">—</div></div>
+    <div class="kpi"><div class="k">NW Europe VIIRS (Obs.)</div><div class="v" id="p52-k-nwe" style="color:var(--teal);">—</div></div>
+    <div class="kpi"><div class="k">ERA5-Aligned Eval Pairs</div><div class="v" id="p52-k-eval">—</div></div>
+    <div class="kpi"><div class="k">OOF Inverse-Crime Cov90</div><div class="v" id="p52-k-oof" style="color:var(--red);">—</div></div>
+    <div class="kpi"><div class="k">PT Eval Area Cov90</div><div class="v" id="p52-k-ptcov" style="color:var(--red);">—</div></div>
+    <div class="kpi"><div class="k">NWE: B0 vs Best Model</div><div class="v" id="p52-k-nweb0" style="color:var(--amber);">—</div></div>
+    <div class="kpi"><div class="k">L2 ROS Med. Rel. Error</div><div class="v" id="p52-k-ros" style="color:var(--red);">—</div></div>
+  </div>
+
+  <section class="p51-grid">
+    <div class="panel p52-panel">
+      <div class="panel-head">
+        <h2>Geographic Coverage Map — 361 Real Events (WGS84 Offline Canvas)</h2>
+        <span class="badge recon">PT 155</span><span class="badge obs">NWE 206</span>
+      </div>
+      <div class="panel-body">
+        <canvas id="c-p52-geo" class="p52-geo" width="640" height="300"></canvas>
+        <div style="display:flex;flex-wrap:wrap;gap:12px;font-size:11px;color:var(--muted);">
+          <span><b style="color:#65c9e8;">●</b> PT-FireSprd v2.0 (EPSG:32629, reconstructed)</span>
+          <span><b style="color:var(--teal);">●</b> NW Europe VIIRS (clean, n=174)</span>
+          <span><b style="color:var(--red);">×</b> NW Europe &gt;15 km jump flagged (n=32)</span>
+        </div>
+        <div class="sub" id="p52-geo-note">—</div>
+        <table id="tbl-p52-arch"><thead><tr><th>Archive (CC BY 4.0)</th><th>MB</th><th>MD5</th><th>SHA256[:16]</th><th>Files</th></tr></thead><tbody></tbody></table>
+      </div>
+    </div>
+
+    <div class="panel p52-panel">
+      <div class="panel-head">
+        <h2>Per-Event Real-Event Explorer — B0 Persistence vs Frozen Tracks</h2>
+        <select id="p52-filter" aria-label="Filter real-event split">
+          <option value="all">All 74 Evaluated Pairs</option>
+          <option value="pt_eval">PT eval 2023-2024 (n=24)</option>
+          <option value="pt_cal">PT cal 2022 (n=10)</option>
+          <option value="pt_train">PT train 2015-2021 (n=16)</option>
+          <option value="nwe">NW Europe external (n=24)</option>
+        </select>
+      </div>
+      <div class="panel-body">
+        <canvas id="c-p52-iou" class="p52-iou" width="640" height="220"></canvas>
+        <div style="display:flex;flex-wrap:wrap;gap:12px;font-size:11px;color:var(--muted);">
+          <span><b style="color:#65c9e8;">●</b> T1 M2 (ERA5) vs B0</span>
+          <span><b style="color:var(--amber);">▲</b> T2b Rothermel Ens24 vs B0</span>
+          <span>— dashed diagonal: parity with B0 persistence (above = beats B0)</span>
+        </div>
+        <div class="sub" id="p52-iou-note">—</div>
+        <table id="tbl-p52-qc"><thead><tr><th>PT QC Grade</th><th>Events</th><th>T2b Soft IoU</th><th>B0 Soft IoU</th><th>Area Cov90</th></tr></thead><tbody></tbody></table>
+      </div>
+    </div>
+
+    <div class="panel p52-panel">
+      <div class="panel-head">
+        <h2>Frozen Zero-Retraining Real-Event 4-Track Soft IoU &amp; Calibration</h2>
+        <span class="badge fcst">RETROSPECTIVE ERA5</span>
+      </div>
+      <div class="panel-body">
+        <div class="sub" id="p52-val-meta">—</div>
+        <table id="tbl-p52-val"><thead><tr><th>Split (Evidence Class)</th><th>n</th><th>dt(h)</th><th>B0</th><th>T1e</th><th>T1p</th><th>T2b</th><th>T3</th><th>T4</th><th>T2b&gt;B0</th><th>AreaCov90</th><th>Width(ha)</th><th>RingCov90*</th></tr></thead><tbody></tbody></table>
+        <div class="sub" style="font-size:10px;color:#f3c6c0;">*<code>ringCov90=0.9566</code> on PT eval is an <b>overshoot artifact</b> (median predicted area is +101% to +165% too large, so bloated bands cover the ring while failing <code>areaCov90=0.125</code>!).</div>
+        <div class="sub" style="text-transform:uppercase;letter-spacing:.05em;margin-top:4px;">Area-Bias Root Cause (Relative Error vs Target Polygon Area)</div>
+        <table id="tbl-p52-bias"><thead><tr><th>Region / Split</th><th>a0→a1 (ha)</th><th>Growth×</th><th>T1e Err</th><th>T2b Err</th><th>T3 Err</th><th>T4 Err</th><th>Ens24 q05–q95 (ha)</th></tr></thead><tbody></tbody></table>
+      </div>
+    </div>
+
+    <div class="panel p52-panel">
+      <div class="panel-head">
+        <h2>Mandatory Inverse-Crime Audit (In-Family vs Out-of-Family)</h2>
+        <span class="badge sim">SIMULATED</span>
+      </div>
+      <div class="panel-body">
+        <div class="sub" id="p52-inv-note">—</div>
+        <table id="tbl-p52-inv"><thead><tr><th>Perturbation (Group)</th><th>n</th><th>T1 M2</th><th>T2b Roth</th><th>T3 Conv</th><th>T4 Hyb</th><th>PPC Cov90</th><th>Best</th></tr></thead><tbody></tbody></table>
+      </div>
+    </div>
+
+    <div class="panel p52-panel">
+      <div class="panel-head">
+        <h2>Cross-Region Transfer (Ridge α=5.0) &amp; L2 Derived Descriptor Audit</h2>
+        <span class="badge der">DERIVED</span>
+      </div>
+      <div class="panel-body">
+        <table id="tbl-p52-xfer"><thead><tr><th>Transfer Direction</th><th>Train→Test</th><th>Base MAE</th><th>Ridge MAE</th><th>Ridge R²</th><th>Beats Base?</th></tr></thead><tbody></tbody></table>
+        <div class="sub" id="p52-l2-note" style="margin-top:6px;">—</div>
+        <div class="sub" style="text-transform:uppercase;letter-spacing:.05em;margin-top:4px;">Ingestion Defects Explicitly Preserved (Not Silently Dropped)</div>
+        <div class="excerpt" style="border-color:#2a586d;background:#0e1922;color:#cfd9e2;" id="p52-defects">—</div>
+      </div>
+    </div>
+
+    <div class="panel" style="border-color:#6e3636;">
+      <div class="panel-head" style="background:#231616;border-bottom-color:#6e3636;">
+        <h2>Unsupported Claims &amp; Real-Event Limitations</h2>
+        <span class="badge warn">STRICT SCOPE</span>
+      </div>
+      <div class="panel-body">
+        <ul class="p52-lim-list" id="p52-lims"></ul>
       </div>
     </div>
   </section>
@@ -530,13 +649,185 @@
       ).join("");
     }
 
+    function drawP52Geo(p52) {
+      const cv = document.getElementById("c-p52-geo");
+      const ctx = cv.getContext("2d");
+      const W = cv.width, H = cv.height;
+      ctx.clearRect(0, 0, W, H);
+      const lonMin = -11.8, lonMax = 12.6, latMin = 36.2, latMax = 59.8;
+      const padL = 40, padR = 14, padT = 14, padB = 26;
+      const xOf = (lon) => padL + ((lon - lonMin) / (lonMax - lonMin)) * (W - padL - padR);
+      const yOf = (lat) => (H - padB) - ((lat - latMin) / (latMax - latMin)) * (H - padT - padB);
+
+      ctx.strokeStyle = "#1d2b38"; ctx.lineWidth = 1;
+      ctx.fillStyle = "#8ea0b0"; ctx.font = "10px sans-serif";
+      for (let lon = -10; lon <= 10; lon += 5) {
+        const x = xOf(lon);
+        ctx.beginPath(); ctx.moveTo(x, padT); ctx.lineTo(x, H - padB); ctx.stroke();
+        ctx.fillText(`${lon}°`, x - 8, H - 10);
+      }
+      for (let lat = 40; lat <= 55; lat += 5) {
+        const y = yOf(lat);
+        ctx.beginPath(); ctx.moveTo(padL, y); ctx.lineTo(W - padR, y); ctx.stroke();
+        ctx.fillText(`${lat}°N`, 4, y + 3);
+      }
+      ctx.strokeStyle = "rgba(101,201,232,0.22)";
+      ctx.strokeRect(xOf(-9.44), yOf(42.04), xOf(-6.39) - xOf(-9.44), yOf(37.16) - yOf(42.04));
+      ctx.strokeStyle = "rgba(112,207,190,0.22)";
+      ctx.strokeRect(xOf(-10.34), yOf(58.57), xOf(11.15) - xOf(-10.34), yOf(49.19) - yOf(58.57));
+
+      for (const [lon, lat, ds, area, jump] of p52.map_points) {
+        const x = xOf(lon), y = yOf(lat);
+        if (ds === 0) {
+          const rad = Math.max(2.2, Math.min(6.0, Math.log10(Math.max(10, area)) * 1.4));
+          ctx.fillStyle = "rgba(101,201,232,0.72)";
+          ctx.beginPath(); ctx.arc(x, y, rad, 0, Math.PI * 2); ctx.fill();
+        } else if (jump === 1) {
+          ctx.strokeStyle = "#ef6a5b"; ctx.lineWidth = 1.5;
+          ctx.beginPath(); ctx.moveTo(x - 3.2, y - 3.2); ctx.lineTo(x + 3.2, y + 3.2);
+          ctx.moveTo(x + 3.2, y - 3.2); ctx.lineTo(x - 3.2, y + 3.2); ctx.stroke();
+        } else {
+          ctx.fillStyle = "rgba(112,207,190,0.70)";
+          ctx.beginPath(); ctx.arc(x, y, 2.7, 0, Math.PI * 2); ctx.fill();
+        }
+      }
+      ctx.fillStyle = "#65c9e8"; ctx.font = "bold 10px sans-serif";
+      ctx.fillText("Portugal (PT-FireSprd v2.0)", xOf(-6.1), yOf(40.2));
+      ctx.fillStyle = "#70cfbe";
+      ctx.fillText("NW Europe (VIIRS KML, ~800 km north)", xOf(-5.5), yOf(59.1));
+    }
+
+    function drawP52IouScatter(p52, filterKey) {
+      const cv = document.getElementById("c-p52-iou");
+      const ctx = cv.getContext("2d");
+      const W = cv.width, H = cv.height;
+      ctx.clearRect(0, 0, W, H);
+      const pts = p52.real_validation.eval_points.filter((p) => {
+        if (filterKey === "pt_eval") return p.dataset_id === "pt_firesprd_v2" && p.split === "eval";
+        if (filterKey === "pt_cal") return p.dataset_id === "pt_firesprd_v2" && p.split === "cal";
+        if (filterKey === "pt_train") return p.dataset_id === "pt_firesprd_v2" && p.split === "train";
+        if (filterKey === "nwe") return p.dataset_id !== "pt_firesprd_v2";
+        return true;
+      });
+      const padL = 42, padR = 16, padT = 14, padB = 28;
+      const xOf = (v) => padL + (v / 0.95) * (W - padL - padR);
+      const yOf = (v) => (H - padB) - (v / 0.95) * (H - padT - padB);
+      ctx.strokeStyle = "#1d2b38"; ctx.lineWidth = 1;
+      ctx.fillStyle = "#8ea0b0"; ctx.font = "10px sans-serif";
+      for (let g = 0; g <= 0.8 + 1e-6; g += 0.2) {
+        const x = xOf(g), y = yOf(g);
+        ctx.beginPath(); ctx.moveTo(x, padT); ctx.lineTo(x, H - padB); ctx.stroke();
+        ctx.beginPath(); ctx.moveTo(padL, y); ctx.lineTo(W - padR, y); ctx.stroke();
+        ctx.fillText(g.toFixed(1), x - 7, H - 10);
+        ctx.fillText(g.toFixed(1), 12, y + 3);
+      }
+      ctx.strokeStyle = "#8ea0b0"; ctx.setLineDash([4, 3]);
+      ctx.beginPath(); ctx.moveTo(xOf(0), yOf(0)); ctx.lineTo(xOf(0.95), yOf(0.95)); ctx.stroke();
+      ctx.setLineDash([]);
+      let t1Wins = 0, t2Wins = 0;
+      for (const p of pts) {
+        if (p.t1 > p.b0) t1Wins++;
+        if (p.t2b > p.b0) t2Wins++;
+        const x = xOf(Math.min(0.95, p.b0));
+        ctx.fillStyle = "rgba(101,201,232,0.82)";
+        ctx.beginPath(); ctx.arc(x, yOf(Math.min(0.95, p.t1)), 3.2, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = "rgba(239,187,108,0.82)";
+        const yt = yOf(Math.min(0.95, p.t2b));
+        ctx.beginPath(); ctx.moveTo(x, yt - 3.6); ctx.lineTo(x + 3.4, yt + 2.8); ctx.lineTo(x - 3.4, yt + 2.8); ctx.closePath(); ctx.fill();
+      }
+      ctx.fillStyle = "#a2b1bf";
+      ctx.fillText("B0 Persistence Soft IoU →", W - 135, H - 6);
+      ctx.fillText("Model", 4, 14);
+      document.getElementById("p52-iou-note").textContent =
+        `Showing n=${pts.length} pairs · T1 M2 beats B0: ${t1Wins}/${pts.length} · T2b Rothermel beats B0: ${t2Wins}/${pts.length}`;
+    }
+
+    function renderPhase52(p52) {
+      const ing = p52.ingestion;
+      const inv = p52.inverse_crime;
+      const rv = p52.real_validation;
+      document.getElementById("p52-k-tot").textContent = ing.total_unique_events;
+      document.getElementById("p52-k-pt").textContent = `${ing.pt_unique_events} (${ing.pt_l2_polygons})`;
+      document.getElementById("p52-k-nwe").textContent = `${ing.nwe_unique_events} (${ing.nwe_polygons})`;
+      document.getElementById("p52-k-eval").textContent = `${rv.evaluated_events_total} (0 fail)`;
+      document.getElementById("p52-k-oof").textContent = inv.out_of_family_ppc_cov90_mean.toFixed(3);
+      document.getElementById("p52-k-ptcov").textContent = rv.splits.pt_eval_2023_2024.ens24_area_cov90.toFixed(3);
+      document.getElementById("p52-k-nweb0").textContent = `${rv.splits.nwe_external_region_test.b0_persistence_soft_iou.mean.toFixed(3)} vs ${rv.splits.nwe_external_region_test.t1_era5_soft_iou.mean.toFixed(3)}`;
+      document.getElementById("p52-k-ros").textContent = `${(rv.l2_derived_behaviour_audit.ros_median_rel_error * 100).toFixed(1)}%`;
+
+      document.getElementById("p52-geo-note").textContent =
+        `PT bbox [${ing.pt_bbox.join(", ")}] · NWE bbox [${ing.nwe_bbox.join(", ")}] · Splits: PT train=${ing.pt_splits.train}, cal=${ing.pt_splits.cal}, eval=${ing.pt_splits.eval} (event-disjoint=${ing.event_disjoint_splits_verified})`;
+      document.querySelector("#tbl-p52-arch tbody").innerHTML = ing.archives.flatMap((a) =>
+        a.files.map((fi) =>
+          `<tr><td>${esc(a.label)} / ${esc(fi.key)}</td><td>${(fi.bytes / 1048576).toFixed(2)}</td><td><code>${esc(fi.md5.slice(0, 12))}…</code></td><td><code>${esc(fi.sha256_prefix16)}</code></td><td>${fi.extracted_files}</td></tr>`
+        )
+      ).join("");
+
+      document.getElementById("p52-val-meta").textContent =
+        `${rv.weather_provenance} · Zero retraining on real data: ${rv.zero_retraining_on_real_data} · ${rv.fuel_assumption}`;
+      const splitDefs = [
+        ["pt_train_cal_n", "PT train+cal 2015-22", "recon", "RECON"],
+        ["pt_cal_2022", "PT cal 2022", "recon", "RECON"],
+        ["pt_eval_2023_2024", "PT eval 2023-24", "recon", "RECON"],
+        ["nwe_external_region_test", "NW Europe ext.", "obs", "OBS VIIRS"],
+      ];
+      document.querySelector("#tbl-p52-val tbody").innerHTML = splitDefs.map(([k, lbl, cls, tag]) => {
+        const s = rv.splits[k];
+        const covCol = s.ens24_area_cov90 >= 0.85 ? "var(--green)" : (s.ens24_area_cov90 < 0.5 ? "var(--red)" : "var(--amber)");
+        const b0Best = s.b0_persistence_soft_iou.mean >= Math.max(s.t1_era5_soft_iou.mean, s.t2b_roth_soft_iou.mean);
+        return `<tr><td>${esc(lbl)} <span class="badge ${cls}">${tag}</span></td><td>${s.n_events}</td><td>${s.median_dt_h.toFixed(1)}</td><td style="font-weight:${b0Best ? 700 : 400};color:${b0Best ? "var(--amber)" : "inherit"};">${s.b0_persistence_soft_iou.mean.toFixed(4)}</td><td>${s.t1_era5_soft_iou.mean.toFixed(4)}</td><td>${s.t1_pers_soft_iou.mean.toFixed(4)}</td><td>${s.t2b_roth_soft_iou.mean.toFixed(4)}</td><td>${s.t3_conv_zero_shot_soft_iou.mean.toFixed(4)}</td><td>${s.t4_hybrid_soft_iou.mean.toFixed(4)}</td><td>${s.paired_t2b_beats_b0_events}/${s.n_events}</td><td style="color:${covCol};font-weight:700;">${s.ens24_area_cov90.toFixed(3)}</td><td>${s.ens24_mean_width_ha.toFixed(0)}</td><td>${s.ring_cov90_mean.toFixed(3)}</td></tr>`;
+      }).join("");
+
+      const fmtPct = (v) => v == null ? "—" : `${v >= 0 ? "+" : ""}${(v * 100).toFixed(0)}%`;
+      document.querySelector("#tbl-p52-bias tbody").innerHTML = rv.area_bias_summary.map((b) =>
+        `<tr><td>${esc(b.group)}</td><td>${b.a0_ha_median.toFixed(1)}→${b.a1_ha_median.toFixed(1)}</td><td>${b.growth_ratio_median.toFixed(2)}×</td><td>${fmtPct(b.t1_era5_area_err_median)}</td><td>${fmtPct(b.t2b_area_err_median)}</td><td>${fmtPct(b.t3_area_err_median)}</td><td>${fmtPct(b.t4_area_err_median)}</td><td>${b.ens24_q05_ha_median.toFixed(1)}–${b.ens24_q95_ha_median.toFixed(1)}</td></tr>`
+      ).join("");
+
+      document.getElementById("p52-inv-note").textContent =
+        `In-family (n=8): T1=${inv.in_family_mean.brier_t1_m2.toFixed(4)}, T2b=${inv.in_family_mean.brier_t2b_roth.toFixed(4)}, T3=${inv.in_family_mean.brier_t3_conv.toFixed(4)}, T4=${inv.in_family_mean.brier_t4_hyb.toFixed(4)} | Out-of-family (n=28): T1=${inv.out_of_family_mean_all28.brier_t1_m2.toFixed(4)} (+169%), T2b=${inv.out_of_family_mean_all28.brier_t2b_roth.toFixed(4)}, T3=${inv.out_of_family_mean_all28.brier_t3_conv.toFixed(4)}, T4=${inv.out_of_family_mean_all28.brier_t4_hyb.toFixed(4)} · T4 beats T1 CI95=[${inv.out_of_family_t4_beats_t1_ci95[0].toFixed(4)}, ${inv.out_of_family_t4_beats_t1_ci95[1].toFixed(4)}]`;
+      document.querySelector("#tbl-p52-inv tbody").innerHTML = Object.entries(inv.by_perturbation).map(([k, r]) => {
+        const cc = r.ppc_cov90_mean >= 0.85 ? "var(--green)" : (r.ppc_cov90_mean < 0.5 ? "var(--red)" : "var(--amber)");
+        const grp = r.group === "in_family_m2" ? "in-family" : "OOF";
+        return `<tr><td>${esc(k)} (${grp})</td><td>${r.n_events}</td><td>${r.brier_t1_m2.toFixed(4)}</td><td>${r.brier_t2b_roth.toFixed(4)}</td><td>${r.brier_t3_conv.toFixed(4)}</td><td>${r.brier_t4_hyb.toFixed(4)}</td><td style="color:${cc};font-weight:700;">${r.ppc_cov90_mean.toFixed(3)}</td><td>${esc(r.best_track)}</td></tr>`;
+      }).join("");
+
+      const xferLabels = {
+        pt_internal_forward_time_to_2023_2024: "PT forward-time (Med→Med)",
+        pt_to_nwe_med_to_temperate: "PT → NW Europe (Med→Temp)",
+        nwe_to_pt_eval_temperate_to_med: "NW Europe → PT (Temp→Med)",
+      };
+      document.querySelector("#tbl-p52-xfer tbody").innerHTML = Object.entries(rv.cross_region_area_growth_transfer).map(([k, d]) => {
+        const col = d.beats_baseline ? "var(--green)" : "var(--red)";
+        return `<tr><td>${esc(xferLabels[k] || k)}</td><td>${d.n_train}→${d.n_test}</td><td>${d.baseline_median_mae.toFixed(4)}</td><td>${d.ridge_mae.toFixed(4)}</td><td style="color:${col};font-weight:700;">${d.ridge_r2 >= 0 ? "+" : ""}${d.ridge_r2.toFixed(4)}</td><td style="color:${col};font-weight:700;">${d.beats_baseline ? "YES" : "NO"}</td></tr>`;
+      }).join("");
+
+      const l2 = rv.l2_derived_behaviour_audit;
+      document.getElementById("p52-l2-note").textContent =
+        `${l2.evidence_class} (n=${l2.n_l2_polygon_records_checked}): median ROS relative error = ${(l2.ros_median_rel_error * 100).toFixed(1)}% · median ERA5 wind vs spdir_p mismatch = ${l2.wind_vs_spdir_median_deg.toFixed(1)}°`;
+      document.getElementById("p52-defects").textContent =
+        `PT missing geometry: ${ing.pt_missing_geom} (${ing.contract_validation_sample_errors.join("; ")}) · PT uncertain/missing timestamps: ${ing.pt_uncertain_timestamps}/${ing.pt_l2_polygons} · PT missing ros_p: ${ing.pt_missing_ros_p} · PT interval p10/p50/p90: ${ing.pt_interval_min_p10_p50_p90.join("/")} min · NWE centroid jump >15 km flagged: ${ing.nwe_jump_gt15km_flagged}/${ing.nwe_unique_events} · NWE timespan p10/p50/p90: ${ing.nwe_timespan_min_p10_p50_p90.join("/")} min · NWE parse errors: ${ing.nwe_parse_errors} · NWE dups deduped: ${ing.nwe_dups_deduped}`;
+
+      document.querySelector("#tbl-p52-qc tbody").innerHTML = Object.entries(rv.pt_by_qc).map(([k, q]) =>
+        `<tr><td>${esc(k.toUpperCase())}</td><td>${q.n_events}</td><td>${q.t2b_soft_iou_mean.toFixed(4)}</td><td>${q.b0_soft_iou_mean.toFixed(4)}</td><td>${q.area_cov90.toFixed(3)}</td></tr>`
+      ).join("");
+
+      document.getElementById("p52-lims").innerHTML = p52.limitations.map((l) => `<li>${esc(l)}</li>`).join("");
+
+      drawP52Geo(p52);
+      const selF = document.getElementById("p52-filter");
+      drawP52IouScatter(p52, selF.value);
+      selF.addEventListener("change", () => drawP52IouScatter(p52, selF.value));
+    }
+
     async function boot() {
-      const [r5, r51] = await Promise.all([
+      const [r5, r51, r52] = await Promise.all([
         fetch("phase5_master_data.json", { cache: "no-store" }),
         fetch("phase5_1_data.json", { cache: "no-store" }),
+        fetch("phase5_2_data.json", { cache: "no-store" }),
       ]);
       DATA = await r5.json();
       const P51 = await r51.json();
+      const P52 = await r52.json();
       const sel = document.getElementById("ev-select");
       const ids = Object.keys(DATA.events);
       ids.forEach((id) => { const o = document.createElement("option"); o.value = id; o.textContent = `${id} (${DATA.events[id].split})`; sel.appendChild(o); });
@@ -563,6 +854,8 @@
       document.getElementById("unc-foot").textContent = `Historical P5: q̂=${ca.q_hat} · raw PPC cov90=${DATA.ppc_arrival.empirical_coverage ?? "—"} (see repaired P5.1 tables below)`;
       render();
       renderPhase51(P51);
+      renderPhase52(P52);
+      document.getElementById("p51-meta").textContent = `Phase 5.2 · 361 real EU events · Real-validated overall: NO`;
     }
     boot().catch((err) => { document.getElementById("ev-meta").textContent = `Error: ${err.message}`; });
   })();

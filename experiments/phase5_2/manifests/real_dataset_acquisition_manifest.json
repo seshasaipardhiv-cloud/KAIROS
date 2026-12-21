@@ -1,0 +1,625 @@
+{
+  "schema": "kairos_phase5_2_real_acquisition_v1",
+  "generated_utc": "2026-12-21T10:56:48.317364+00:00",
+  "disk_free_before_gib": 112.48,
+  "disk_free_after_gib": 111.32,
+  "raw_data_gitignored": true,
+  "datasets": [
+    {
+      "zenodo_id": 16279793,
+      "label": "PT-FireSprd v2.0",
+      "title": "The Portuguese Large Wildfire Spread Database (PT-FireSprd)",
+      "doi": "10.5281/zenodo.16279793",
+      "version": null,
+      "license": "cc-by-4.0",
+      "publication_date": "2025-08-22",
+      "creators": [
+        "Akli Benali",
+        "Nuno Guiomar",
+        "Hugo Gon\u00e7alves",
+        "Bernardo Mota",
+        "F\u00e1bio Silva",
+        "Paulo M. Fernandes",
+        "Carlos Mota",
+        "Alexandre Penha",
+        "Jo\u00e3o Santos",
+        "Jos\u00e9 M.C. Pereira",
+        "Ana C.L. S\u00e1",
+        "Bacciu, Valentina",
+        "SALIS, Michele",
+        "Coskuner, Kadir Alperen",
+        "Valasek, Lukas"
+      ],
+      "total_archive_bytes": 251835010,
+      "raw_subdir": "data/real_progression/raw/pt_firesprd_v2",
+      "extracted_subdir": "data/real_progression/extracted/pt_firesprd_v2",
+      "description_excerpt": "<p>The&nbsp;<strong>Portuguese Large Wildfire Spread Database (PT-FireSprd v2.0 )&nbsp;</strong>includes the reconstruction of the spread of 155 large wildfires that occurred in Portugal between 2015 and 2024. It includes a detailed set of fire behaviour descriptors, such as rate-of-spread (ROS), fire spread direction, fire growth rate (FGR) and fireline intensity.</p> <p>The wildfires were reconstructed by converging evidence from complementary data sources, such as satellite imagery/products, airborne and ground data collected by fire personnel, official fire data and information in external reports. We then implemented a digraph-based algorithm to estimate the fire behaviour descriptors. Fireline intensity was estimated using Byram's equation assuming full fuel load consumption as provided by national level fuel maps.</p> <p><strong>PT-WFireSprd database is organized in 3 levels:&nbsp;</strong></p> <ul> <li> <p><strong>L1: Wildfire Progression, </strong>representing the spatial and temporal evolution of the wildfire spread (i.e. where and when).</p> </li> <li> <p><strong>L2: Wildfire Behavior,</strong> including quantitative behavior descriptors of&nbsp; how a wildfire burned, such as the rate-of-spread (ROS), fire growth rate (FGR) and fire line intensity (FLI)</p> </li> <li> <p><strong>L3: Simplified Wildfire Behavior,</strong> averaging fire behavior over longer periods&nbsp; that represent relatively homogenous fire runs.</p> </li> </ul> <p>The data from the different levels is composed by a large set of maps that can be useful for several applications and target users.</p> <p>The PT-FireSprd is the first open access fire progression and behaviour database in&nbsp; Mediterranean Europe, dramatically expanding the extant information. Updating the PT-FireSprd datab",
+      "files": [
+        {
+          "key": "ZENODO_PT-FireSprd_v2.0.zip",
+          "url": "https://zenodo.org/api/records/16279793/files/ZENODO_PT-FireSprd_v2.0.zip/content",
+          "expected_checksum": "md5:55b13e6e947114c1f14d5a7e23dcb4c7",
+          "download": {
+            "status": "downloaded_verified",
+            "bytes": 251835010,
+            "sha256": "B346CFC1871CFAF230E2DFD124F802E40C8498F2894AB1B70039D8C5F47A2045",
+            "md5": "55b13e6e947114c1f14d5a7e23dcb4c7",
+            "elapsed_sec": 380.83
+          },
+          "extracted": {
+            "zip_entries": 1503,
+            "uncompressed_bytes": 287171022,
+            "extracted_file_count": 1330,
+            "sample_files": [
+              {
+                "rel_path": "L1_FireProgressions/2015/Gouveia_10082015/progression_Gouveia_100815.dbf",
+                "bytes": 588
+              },
+              {
+                "rel_path": "L1_FireProgressions/2015/Gouveia_10082015/progression_Gouveia_100815.prj",
+                "bytes": 401
+              },
+              {
+                "rel_path": "L1_FireProgressions/2015/Gouveia_10082015/progression_Gouveia_100815.shp",
+                "bytes": 41304
+              },
+              {
+                "rel_path": "L1_FireProgressions/2015/Gouveia_10082015/progression_Gouveia_100815.shx",
+                "bytes": 188
+              },
+              {
+                "rel_path": "L1_FireProgressions/2015/Oleiros_03082015/progression_Oleiros_030815.dbf",
+                "bytes": 318
+              },
+              {
+                "rel_path": "L1_FireProgressions/2015/Oleiros_03082015/progression_Oleiros_030815.prj",
+                "bytes": 401
+              },
+              {
+                "rel_path": "L1_FireProgressions/2015/Oleiros_03082015/progression_Oleiros_030815.shp",
+                "bytes": 13912
+              },
+              {
+                "rel_path": "L1_FireProgressions/2015/Oleiros_03082015/progression_Oleiros_030815.shx",
+                "bytes": 124
+              },
+              {
+                "rel_path": "L1_FireProgressions/2015/VilaNovadeCerveira_08082015/progression_VilaNovadeCerveira_080815.dbf",
+                "bytes": 566
+              },
+              {
+                "rel_path": "L1_FireProgressions/2015/VilaNovadeCerveira_08082015/progression_VilaNovadeCerveira_080815.prj",
+                "bytes": 401
+              },
+              {
+                "rel_path": "L1_FireProgressions/2015/VilaNovadeCerveira_08082015/progression_VilaNovadeCerveira_080815.shp",
+                "bytes": 38408
+              },
+              {
+                "rel_path": "L1_FireProgressions/2015/VilaNovadeCerveira_08082015/progression_VilaNovadeCerveira_080815.shx",
+                "bytes": 188
+              },
+              {
+                "rel_path": "L1_FireProgressions/2016/Agueda_08082016/progression_Agueda_080816.dbf",
+                "bytes": 1093
+              },
+              {
+                "rel_path": "L1_FireProgressions/2016/Agueda_08082016/progression_Agueda_080816.prj",
+                "bytes": 401
+              },
+              {
+                "rel_path": "L1_FireProgressions/2016/Agueda_08082016/progression_Agueda_080816.shp",
+                "bytes": 131276
+              },
+              {
+                "rel_path": "L1_FireProgressions/2016/Agueda_08082016/progression_Agueda_080816.shx",
+                "bytes": 324
+              },
+              {
+                "rel_path": "L1_FireProgressions/2016/Anadia_10082016/progression_Anadia_100816.cpg",
+                "bytes": 5
+              },
+              {
+                "rel_path": "L1_FireProgressions/2016/Anadia_10082016/progression_Anadia_100816.dbf",
+                "bytes": 797
+              },
+              {
+                "rel_path": "L1_FireProgressions/2016/Anadia_10082016/progression_Anadia_100816.prj",
+                "bytes": 389
+              },
+              {
+                "rel_path": "L1_FireProgressions/2016/Anadia_10082016/progression_Anadia_100816.qpj",
+                "bytes": 598
+              },
+              {
+                "rel_path": "L1_FireProgressions/2016/Anadia_10082016/progression_Anadia_100816.shp",
+                "bytes": 42012
+              },
+              {
+                "rel_path": "L1_FireProgressions/2016/Anadia_10082016/progression_Anadia_100816.shx",
+                "bytes": 196
+              },
+              {
+                "rel_path": "L1_FireProgressions/2016/ArcosdeValdevez_08082016/progression_ArcosValdevez_080816.dbf",
+                "bytes": 2241
+              },
+              {
+                "rel_path": "L1_FireProgressions/2016/ArcosdeValdevez_08082016/progression_ArcosValdevez_080816.prj",
+                "bytes": 389
+              },
+              {
+                "rel_path": "L1_FireProgressions/2016/ArcosdeValdevez_08082016/progression_ArcosValdevez_080816.shp",
+                "bytes": 54404
+              },
+              {
+                "rel_path": "L1_FireProgressions/2016/ArcosdeValdevez_08082016/progression_ArcosValdevez_080816.shx",
+                "bytes": 436
+              },
+              {
+                "rel_path": "L1_FireProgressions/2016/Arouca_08082016/progression_Arouca_090816.cpg",
+                "bytes": 5
+              },
+              {
+                "rel_path": "L1_FireProgressions/2016/Arouca_08082016/progression_Arouca_090816.dbf",
+                "bytes": 2205
+              },
+              {
+                "rel_path": "L1_FireProgressions/2016/Arouca_08082016/progression_Arouca_090816.prj",
+                "bytes": 389
+              },
+              {
+                "rel_path": "L1_FireProgressions/2016/Arouca_08082016/progression_Arouca_090816.qpj",
+                "bytes": 598
+              },
+              {
+                "rel_path": "L1_FireProgressions/2016/Arouca_08082016/progression_Arouca_090816.shp",
+                "bytes": 71740
+              },
+              {
+                "rel_path": "L1_FireProgressions/2016/Arouca_08082016/progression_Arouca_090816.shx",
+                "bytes": 540
+              },
+              {
+                "rel_path": "L1_FireProgressions/2016/Boticas_05092016/progression_Boticas_050916.cpg",
+                "bytes": 5
+              },
+              {
+                "rel_path": "L1_FireProgressions/2016/Boticas_05092016/progression_Boticas_050916.dbf",
+                "bytes": 657
+              },
+              {
+                "rel_path": "L1_FireProgressions/2016/Boticas_05092016/progression_Boticas_050916.prj",
+                "bytes": 389
+              },
+              {
+                "rel_path": "L1_FireProgressions/2016/Boticas_05092016/progression_Boticas_050916.qpj",
+                "bytes": 598
+              },
+              {
+                "rel_path": "L1_FireProgressions/2016/Boticas_05092016/progression_Boticas_050916.shp",
+                "bytes": 39852
+              },
+              {
+                "rel_path": "L1_FireProgressions/2016/Boticas_05092016/progression_Boticas_050916.shx",
+                "bytes": 172
+              },
+              {
+                "rel_path": "L1_FireProgressions/2016/CabeceirasdeBasto_06092016/progression_CabeceiraBasto_060916.dbf",
+                "bytes": 566
+              },
+              {
+                "rel_path": "L1_FireProgressions/2016/CabeceirasdeBasto_06092016/progression_CabeceiraBasto_060916.prj",
+                "bytes": 389
+              }
+            ],
+            "extensions": [
+              ".cpg",
+              ".dbf",
+              ".kml",
+              ".kmz",
+              ".prj",
+              ".qpj",
+              ".shp",
+              ".shx",
+              ".tif",
+              ".tiff",
+              ".txt",
+              ".xls",
+              ".xml",
+              ".zip"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "zenodo_id": 7019770,
+      "label": "NW Europe Wildfire Perimeter Polygons",
+      "title": "Northwestern Europe Wildfire Perimeter Polygons [2012-2022]",
+      "doi": "10.5281/zenodo.7019770",
+      "version": null,
+      "license": "cc-by-4.0",
+      "publication_date": "2022-03-04",
+      "creators": [
+        "Victor Mario Tapia",
+        "Santiago Monedero",
+        "Kerryn Little",
+        "Sergio de Miguel",
+        "Cathelijne Stoof",
+        "Adri\u00e1n Card\u00edl",
+        "Tom\u00e1s Qui\u00f1ones"
+      ],
+      "total_archive_bytes": 2215170,
+      "raw_subdir": "data/real_progression/raw/nwe_fire_perimeters",
+      "extracted_subdir": "data/real_progression/extracted/nwe_fire_perimeters",
+      "description_excerpt": "<p>This dataset contains KML files for wildfires detected from VIIRS across northwestern Europe from 2012 to 2022. Each file contains the fire progression at each satellite overpass. These files were used to detect the rate of spread for each wildfire event to characterize the fire behavior in temperate northwest Europe, a region with limited fire history.&nbsp;</p>",
+      "files": [
+        {
+          "key": "NWE_FIRE_PERIMETERS.zip",
+          "url": "https://zenodo.org/api/records/7019770/files/NWE_FIRE_PERIMETERS.zip/content",
+          "expected_checksum": "md5:33dd89c5dfcd7e7c37f0257d55e60b57",
+          "download": {
+            "status": "downloaded_verified",
+            "bytes": 2062976,
+            "sha256": "EE28859F77F6953DCAC3049F5B6C766680F793B2AA694D792C0DF29452AB3B1E",
+            "md5": "33dd89c5dfcd7e7c37f0257d55e60b57",
+            "elapsed_sec": 9.05
+          },
+          "extracted": {
+            "zip_entries": 209,
+            "uncompressed_bytes": 42449750,
+            "extracted_file_count": 209,
+            "sample_files": [
+              {
+                "rel_path": "NWE_FIRE_PERIMETERS/1303_Polygon.kml",
+                "bytes": 855429
+              },
+              {
+                "rel_path": "NWE_FIRE_PERIMETERS/1303_Vector.kml",
+                "bytes": 3010238
+              },
+              {
+                "rel_path": "NWE_FIRE_PERIMETERS/1407_Polygon.kml",
+                "bytes": 435820
+              },
+              {
+                "rel_path": "NWE_FIRE_PERIMETERS/1407_Vector.kml",
+                "bytes": 1584211
+              },
+              {
+                "rel_path": "NWE_FIRE_PERIMETERS/1424_Polygon.kml",
+                "bytes": 62139
+              },
+              {
+                "rel_path": "NWE_FIRE_PERIMETERS/1424_Vector.kml",
+                "bytes": 173312
+              },
+              {
+                "rel_path": "NWE_FIRE_PERIMETERS/1444_Polygon.kml",
+                "bytes": 215545
+              },
+              {
+                "rel_path": "NWE_FIRE_PERIMETERS/1444_Vector.kml",
+                "bytes": 598512
+              },
+              {
+                "rel_path": "NWE_FIRE_PERIMETERS/1476_Polygon.kml",
+                "bytes": 7994
+              },
+              {
+                "rel_path": "NWE_FIRE_PERIMETERS/1476_Vector.kml",
+                "bytes": 13608
+              },
+              {
+                "rel_path": "NWE_FIRE_PERIMETERS/1477_Polygon.kml",
+                "bytes": 34131
+              },
+              {
+                "rel_path": "NWE_FIRE_PERIMETERS/1477_Vector.kml",
+                "bytes": 92964
+              },
+              {
+                "rel_path": "NWE_FIRE_PERIMETERS/1691_Polygon.kml",
+                "bytes": 8842
+              },
+              {
+                "rel_path": "NWE_FIRE_PERIMETERS/1691_Vector.kml",
+                "bytes": 14572
+              },
+              {
+                "rel_path": "NWE_FIRE_PERIMETERS/1693_Polygon.kml",
+                "bytes": 21809
+              },
+              {
+                "rel_path": "NWE_FIRE_PERIMETERS/1693_Vector.kml",
+                "bytes": 38250
+              },
+              {
+                "rel_path": "NWE_FIRE_PERIMETERS/1698_Polygon.kml",
+                "bytes": 53294
+              },
+              {
+                "rel_path": "NWE_FIRE_PERIMETERS/1698_Vector.kml",
+                "bytes": 102446
+              },
+              {
+                "rel_path": "NWE_FIRE_PERIMETERS/1700_Polygon.kml",
+                "bytes": 12631
+              },
+              {
+                "rel_path": "NWE_FIRE_PERIMETERS/1700_Vector.kml",
+                "bytes": 27574
+              },
+              {
+                "rel_path": "NWE_FIRE_PERIMETERS/1702_Polygon.kml",
+                "bytes": 36983
+              },
+              {
+                "rel_path": "NWE_FIRE_PERIMETERS/1702_Vector.kml",
+                "bytes": 70651
+              },
+              {
+                "rel_path": "NWE_FIRE_PERIMETERS/1707_Polygon.kml",
+                "bytes": 75228
+              },
+              {
+                "rel_path": "NWE_FIRE_PERIMETERS/1707_Vector.kml",
+                "bytes": 227983
+              },
+              {
+                "rel_path": "NWE_FIRE_PERIMETERS/1708_Polygon.kml",
+                "bytes": 9663
+              },
+              {
+                "rel_path": "NWE_FIRE_PERIMETERS/1708_Vector.kml",
+                "bytes": 18725
+              },
+              {
+                "rel_path": "NWE_FIRE_PERIMETERS/2045_Polygon.kml",
+                "bytes": 430665
+              },
+              {
+                "rel_path": "NWE_FIRE_PERIMETERS/2045_Vector.kml",
+                "bytes": 1394150
+              },
+              {
+                "rel_path": "NWE_FIRE_PERIMETERS/2070_Polygon.kml",
+                "bytes": 274205
+              },
+              {
+                "rel_path": "NWE_FIRE_PERIMETERS/2070_Vector.kml",
+                "bytes": 930165
+              },
+              {
+                "rel_path": "NWE_FIRE_PERIMETERS/2116_Polygon.kml",
+                "bytes": 16887
+              },
+              {
+                "rel_path": "NWE_FIRE_PERIMETERS/2116_Vector.kml",
+                "bytes": 43257
+              },
+              {
+                "rel_path": "NWE_FIRE_PERIMETERS/2168_Polygon.kml",
+                "bytes": 160763
+              },
+              {
+                "rel_path": "NWE_FIRE_PERIMETERS/2168_Vector.kml",
+                "bytes": 528008
+              },
+              {
+                "rel_path": "NWE_FIRE_PERIMETERS/2180_Polygon.kml",
+                "bytes": 1245875
+              },
+              {
+                "rel_path": "NWE_FIRE_PERIMETERS/2180_Vector.kml",
+                "bytes": 4405666
+              },
+              {
+                "rel_path": "NWE_FIRE_PERIMETERS/2219_Polygon.kml",
+                "bytes": 1133565
+              },
+              {
+                "rel_path": "NWE_FIRE_PERIMETERS/2219_Vector.kml",
+                "bytes": 3967863
+              },
+              {
+                "rel_path": "NWE_FIRE_PERIMETERS/2220_Polygon.kml",
+                "bytes": 179029
+              },
+              {
+                "rel_path": "NWE_FIRE_PERIMETERS/2220_Vector.kml",
+                "bytes": 640336
+              }
+            ],
+            "extensions": [
+              ".ini",
+              ".kml"
+            ]
+          }
+        },
+        {
+          "key": "Fire Progression Polygons.zip",
+          "url": "https://zenodo.org/api/records/7019770/files/Fire%20Progression%20Polygons.zip/content",
+          "expected_checksum": "md5:55b5303314a0464d7a9c7931a789e17a",
+          "download": {
+            "status": "downloaded_verified",
+            "bytes": 152194,
+            "sha256": "27E1D94AC145EB772D95241F5BB041029FF5EB9D895E165722A9294435BA9611",
+            "md5": "55b5303314a0464d7a9c7931a789e17a",
+            "elapsed_sec": 1.29
+          },
+          "extracted": {
+            "zip_entries": 102,
+            "uncompressed_bytes": 971988,
+            "extracted_file_count": 102,
+            "sample_files": [
+              {
+                "rel_path": "Fire Progression Polygons/0_Polygon.kml",
+                "bytes": 3703
+              },
+              {
+                "rel_path": "Fire Progression Polygons/100_Polygon.kml",
+                "bytes": 2124
+              },
+              {
+                "rel_path": "Fire Progression Polygons/101_Polygon.kml",
+                "bytes": 11630
+              },
+              {
+                "rel_path": "Fire Progression Polygons/10_Polygon.kml",
+                "bytes": 5186
+              },
+              {
+                "rel_path": "Fire Progression Polygons/11_Polygon.kml",
+                "bytes": 14805
+              },
+              {
+                "rel_path": "Fire Progression Polygons/12_Polygon.kml",
+                "bytes": 2256
+              },
+              {
+                "rel_path": "Fire Progression Polygons/13_Polygon.kml",
+                "bytes": 9086
+              },
+              {
+                "rel_path": "Fire Progression Polygons/14_Polygon.kml",
+                "bytes": 11370
+              },
+              {
+                "rel_path": "Fire Progression Polygons/15_Polygon.kml",
+                "bytes": 5445
+              },
+              {
+                "rel_path": "Fire Progression Polygons/16_Polygon.kml",
+                "bytes": 9232
+              },
+              {
+                "rel_path": "Fire Progression Polygons/17_Polygon.kml",
+                "bytes": 12506
+              },
+              {
+                "rel_path": "Fire Progression Polygons/18_Polygon.kml",
+                "bytes": 5032
+              },
+              {
+                "rel_path": "Fire Progression Polygons/19_Polygon.kml",
+                "bytes": 5506
+              },
+              {
+                "rel_path": "Fire Progression Polygons/1_Polygon.kml",
+                "bytes": 2288
+              },
+              {
+                "rel_path": "Fire Progression Polygons/20_Polygon.kml",
+                "bytes": 9930
+              },
+              {
+                "rel_path": "Fire Progression Polygons/21_Polygon.kml",
+                "bytes": 1800
+              },
+              {
+                "rel_path": "Fire Progression Polygons/22_Polygon.kml",
+                "bytes": 2136
+              },
+              {
+                "rel_path": "Fire Progression Polygons/23_Polygon.kml",
+                "bytes": 4522
+              },
+              {
+                "rel_path": "Fire Progression Polygons/24_Polygon.kml",
+                "bytes": 4007
+              },
+              {
+                "rel_path": "Fire Progression Polygons/25_Polygon.kml",
+                "bytes": 8211
+              },
+              {
+                "rel_path": "Fire Progression Polygons/26_Polygon.kml",
+                "bytes": 8014
+              },
+              {
+                "rel_path": "Fire Progression Polygons/27_Polygon.kml",
+                "bytes": 7077
+              },
+              {
+                "rel_path": "Fire Progression Polygons/28_Polygon.kml",
+                "bytes": 4155
+              },
+              {
+                "rel_path": "Fire Progression Polygons/29_Polygon.kml",
+                "bytes": 5735
+              },
+              {
+                "rel_path": "Fire Progression Polygons/2_Polygon.kml",
+                "bytes": 6437
+              },
+              {
+                "rel_path": "Fire Progression Polygons/30_Polygon.kml",
+                "bytes": 11149
+              },
+              {
+                "rel_path": "Fire Progression Polygons/31_Polygon.kml",
+                "bytes": 11301
+              },
+              {
+                "rel_path": "Fire Progression Polygons/32_Polygon.kml",
+                "bytes": 7233
+              },
+              {
+                "rel_path": "Fire Progression Polygons/33_Polygon.kml",
+                "bytes": 5375
+              },
+              {
+                "rel_path": "Fire Progression Polygons/34_Polygon.kml",
+                "bytes": 5223
+              },
+              {
+                "rel_path": "Fire Progression Polygons/35_Polygon.kml",
+                "bytes": 3839
+              },
+              {
+                "rel_path": "Fire Progression Polygons/36_Polygon.kml",
+                "bytes": 2464
+              },
+              {
+                "rel_path": "Fire Progression Polygons/37_Polygon.kml",
+                "bytes": 10715
+              },
+              {
+                "rel_path": "Fire Progression Polygons/38_Polygon.kml",
+                "bytes": 6858
+              },
+              {
+                "rel_path": "Fire Progression Polygons/39_Polygon.kml",
+                "bytes": 21499
+              },
+              {
+                "rel_path": "Fire Progression Polygons/3_Polygon.kml",
+                "bytes": 24140
+              },
+              {
+                "rel_path": "Fire Progression Polygons/40_Polygon.kml",
+                "bytes": 8914
+              },
+              {
+                "rel_path": "Fire Progression Polygons/41_Polygon.kml",
+                "bytes": 42794
+              },
+              {
+                "rel_path": "Fire Progression Polygons/42_Polygon.kml",
+                "bytes": 13361
+              },
+              {
+                "rel_path": "Fire Progression Polygons/43_Polygon.kml",
+                "bytes": 24273
+              }
+            ],
+            "extensions": [
+              ".kml"
+            ]
+          }
+        }
+      ]
+    }
+  ]
+}

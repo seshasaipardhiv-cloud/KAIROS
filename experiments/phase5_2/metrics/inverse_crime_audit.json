@@ -1,0 +1,123 @@
+{
+  "schema": "kairos_phase5_2_inverse_crime_audit_v1",
+  "generated_utc": "2026-12-21T10:55:40.832575+00:00",
+  "evidence_label": "SIMULATED (IN-FAMILY VS OUT-OF-FAMILY INVERSE-CRIME AUDIT)",
+  "inverse_crime_confirmed": true,
+  "finding": "Phase 5 and Phase 5.1 synthetic evaluations ARE in-family simulator benchmarks: both truth generation and Track 1/2b use `m2-physics/py/engine.py` / `physics.py` Rothermel equations. Out-of-family hidden perturbations measure sensitivity to structural model mismatch.",
+  "in_family_mean": {
+    "brier_t1_m2": 0.05475,
+    "brier_t2b_roth": 0.05783,
+    "brier_t3_conv": 0.06429,
+    "brier_t4_hyb": 0.05009
+  },
+  "out_of_family_mean_all28": {
+    "brier_t1_m2": 0.14742,
+    "brier_t2b_roth": 0.10852,
+    "brier_t3_conv": 0.07299,
+    "brier_t4_hyb": 0.07281
+  },
+  "out_of_family_t4_beats_t1_ci95": [
+    0.05509,
+    0.09462
+  ],
+  "out_of_family_ppc_cov90_mean": 0.5657,
+  "by_perturbation": {
+    "none_nominal": {
+      "group": "in_family_m2",
+      "n_events": 8,
+      "brier_t1_m2": 0.05475,
+      "brier_t2b_roth": 0.05783,
+      "brier_t3_conv": 0.06429,
+      "brier_t4_hyb": 0.05009,
+      "t3_minus_t1_m2": 0.00954,
+      "t4_minus_t1_m2": -0.00466,
+      "ppc_cov90_mean": 0.9446,
+      "best_track": "T4_Hyb"
+    },
+    "fuel_load_bias_1.5x": {
+      "group": "out_of_family",
+      "n_events": 4,
+      "brier_t1_m2": 0.05413,
+      "brier_t2b_roth": 0.05595,
+      "brier_t3_conv": 0.06009,
+      "brier_t4_hyb": 0.0481,
+      "t3_minus_t1_m2": 0.00596,
+      "t4_minus_t1_m2": -0.00603,
+      "ppc_cov90_mean": 0.9439,
+      "best_track": "T4_Hyb"
+    },
+    "moisture_drought_-0.05": {
+      "group": "out_of_family",
+      "n_events": 4,
+      "brier_t1_m2": 0.17469,
+      "brier_t2b_roth": 0.1219,
+      "brier_t3_conv": 0.08055,
+      "brier_t4_hyb": 0.08498,
+      "t3_minus_t1_m2": -0.09414,
+      "t4_minus_t1_m2": -0.08972,
+      "ppc_cov90_mean": 0.4459,
+      "best_track": "T3_Conv"
+    },
+    "ellipse_lbr_3.4_aniso": {
+      "group": "out_of_family",
+      "n_events": 4,
+      "brier_t1_m2": 0.18147,
+      "brier_t2b_roth": 0.09989,
+      "brier_t3_conv": 0.05263,
+      "brier_t4_hyb": 0.0555,
+      "t3_minus_t1_m2": -0.12883,
+      "t4_minus_t1_m2": -0.12596,
+      "ppc_cov90_mean": 0.5487,
+      "best_track": "T3_Conv"
+    },
+    "ellipse_lbr_1.2_round": {
+      "group": "out_of_family",
+      "n_events": 4,
+      "brier_t1_m2": 0.26938,
+      "brier_t2b_roth": 0.21361,
+      "brier_t3_conv": 0.0898,
+      "brier_t4_hyb": 0.11194,
+      "t3_minus_t1_m2": -0.17958,
+      "t4_minus_t1_m2": -0.15745,
+      "ppc_cov90_mean": 0.1131,
+      "best_track": "T3_Conv"
+    },
+    "wind_coupling_1.45x_plus20deg": {
+      "group": "out_of_family",
+      "n_events": 4,
+      "brier_t1_m2": 0.15813,
+      "brier_t2b_roth": 0.11736,
+      "brier_t3_conv": 0.07422,
+      "brier_t4_hyb": 0.08115,
+      "t3_minus_t1_m2": -0.08391,
+      "t4_minus_t1_m2": -0.07698,
+      "ppc_cov90_mean": 0.4726,
+      "best_track": "T3_Conv"
+    },
+    "spotting_enabled_hidden": {
+      "group": "out_of_family",
+      "n_events": 4,
+      "brier_t1_m2": 0.1148,
+      "brier_t2b_roth": 0.0954,
+      "brier_t3_conv": 0.07336,
+      "brier_t4_hyb": 0.07355,
+      "t3_minus_t1_m2": -0.04144,
+      "t4_minus_t1_m2": -0.04125,
+      "ppc_cov90_mean": 0.6796,
+      "best_track": "T3_Conv"
+    },
+    "combined_structural_shift": {
+      "group": "out_of_family",
+      "n_events": 4,
+      "brier_t1_m2": 0.07936,
+      "brier_t2b_roth": 0.05552,
+      "brier_t3_conv": 0.08029,
+      "brier_t4_hyb": 0.05446,
+      "t3_minus_t1_m2": 0.00093,
+      "t4_minus_t1_m2": -0.0249,
+      "ppc_cov90_mean": 0.7559,
+      "best_track": "T4_Hyb"
+    }
+  },
+  "elapsed_sec": 204.58
+}
