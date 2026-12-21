@@ -611,5 +611,121 @@
       {"id": "p6_weather_v2_and_gefs", "dataset": "NOAA ISD v2 + Open-Meteo (41,515) + GEFS v12 (361)", "best": "RH GP RMSE 10.27 vs 12.77; wind cov90=0.899", "scope": "weather forecast error only"}
     ]
   },
-  "full_integration_smoke_ref": "experiments/integration/e2e_operational_smoke.json"
+  "full_integration_smoke_ref": "experiments/integration/e2e_operational_smoke.json",
+  "phase6_scientific_recovery": {
+    "branch": "kairos/phase6-scientific-recovery",
+    "baseline_commit": "54204e2",
+    "generated_utc": "2026-12-21T16:00:05.508640+00:00",
+    "results_artifact": "experiments/phase6/metrics/phase6_results.json",
+    "frozen_manifest": "experiments/phase6/manifests/frozen_input_sha256.json",
+    "dashboard_bundle": "m4-platform/dist/phase6_data.json",
+    "historical_phase5_2_preserved": true,
+    "gates": {
+      "G1_baseline_reproduction": "PASS",
+      "G2_pt_overprediction_recovery": "PASS",
+      "G3_nwe_baseline_audit": "PARTIAL",
+      "G4_cross_region_generalisation": "PARTIAL",
+      "G5_particle_filter_recovery": "PASS",
+      "G6_gpu_execution_audit": "PARTIAL"
+    },
+    "components": [
+      {
+        "id": "phase6_rothermel_ens24_pt_cal",
+        "version": "6.0.0",
+        "subsystem": "kairos_phase6",
+        "component_type": "calibrated_physics_ensemble",
+        "params": 2,
+        "provenance": "real_data_calibrated_train_only",
+        "fit_protocol": "k_ros=0.40 fit strictly on PT train (n=16); ros_log_sigma=0.35 on PT cal (n=10); PT eval (n=24) locked; NWE (n=24) zero-shot.",
+        "key_metrics": {
+          "pt_eval_soft_iou_raw_to_cal": [0.1997, 0.2103],
+          "pt_eval_delta_iou_ci95": [-0.02892, 0.04585],
+          "pt_eval_med_area_rel_err_raw_to_cal": [2.2243, 0.4141],
+          "pt_eval_med_abs_log_err_raw_to_cal": [1.422, 0.7593],
+          "pt_eval_raw_ens_cov90_raw_to_cal": [0.125, 0.5],
+          "pt_eval_raw_ens_width_ha_raw_to_cal": [770.93, 568.26],
+          "pt_eval_winkler90_ha_raw_to_cal": [9610.13, 1202.47],
+          "pt_eval_sym_conformal_trcal26_cov90": 1.0,
+          "pt_eval_sym_conformal_trcal26_width_ha": 25251.85,
+          "pt_eval_bias_ctr_conformal_trcal26_cov90": 1.0,
+          "pt_eval_bias_ctr_conformal_trcal26_width_ha": 16652.15,
+          "pt_eval_empirical_plugin_not_finite_valid_cov90": 0.9167,
+          "pt_eval_empirical_plugin_width_ha": 912.68,
+          "nwe_zeroshot_soft_iou_raw_to_cal": [0.2807, 0.4012],
+          "nwe_b0_persistence_soft_iou": 0.5004,
+          "nwe_zeroshot_cov90_raw_to_cal": [0.75, 0.5833]
+        },
+        "limitations": [
+          "PT eval delta Soft IoU CI95 [-0.0289, +0.0459] crosses zero.",
+          "B0 Persistence (0.5004) still outperforms all spread models overall on NW Europe.",
+          "Finite-sample split conformal guarantees 1.000 empirical coverage only at wide intervals (16,652-25,252 ha on trcal=26; 108,998 ha on cal=10).",
+          "Empirical asymmetric plug-in (912.68 ha, cov90=0.9167) is NOT finite-sample exact."
+        ]
+      },
+      {
+        "id": "phase6_cross_region_ridge_suite",
+        "version": "6.0.0",
+        "subsystem": "kairos_phase6",
+        "component_type": "tabular_transfer_diagnostic",
+        "provenance": "real_data_cross_region_audit",
+        "key_metrics": {
+          "pt_forward_std_ridge_a10_mae": 0.9461,
+          "pt_forward_std_ridge_a10_r2": 0.4405,
+          "pt_to_nwe_zeroshot_std_a10_mae": 1.5268,
+          "pt_to_nwe_zeroshot_std_a10_r2": -2.4925,
+          "pt_to_nwe_zeroshot_raw_a5_mae": 0.9578,
+          "pt_to_nwe_zeroshot_raw_a5_r2": -0.7746,
+          "pt_to_nwe_persistence_mae": 0.8886,
+          "nwe_to_pt_zeroshot_std_a10_mae": 1.9489,
+          "nwe_to_pt_zeroshot_std_a10_r2": -1.1954,
+          "nwe_to_pt_zeroshot_shrunken_a50_mae": 1.3758,
+          "nwe_to_pt_zeroshot_shrunken_a50_r2": -0.5324,
+          "pt_to_nwe_fewshot_k5_diag_mae": 0.716,
+          "nwe_to_pt_fewshot_k5_diag_mae": 1.0231,
+          "nwe_to_pt_fewshot_k5_diag_r2": 0.0994
+        },
+        "note": "Zero-shot cross-region transfer fails against persistence/train median in both directions under severe climate shift (temp SMD=+2.837, RH SMD=-2.483). k=5 few-shot rows are diagnostic only (n_test=19, NOT zero-shot)."
+      },
+      {
+        "id": "phase6_track_b_pf_recovery_python_mirror",
+        "version": "6.0.0",
+        "subsystem": "kairos_phase6/pf_recovery.py",
+        "component_type": "statistical_particle_filter_ablation",
+        "provenance": "simulated_python_numpy_mirror",
+        "runs_per_arm": 96,
+        "total_runs": 480,
+        "key_metrics": {
+          "baseline_m16_iou": 0.8424,
+          "baseline_m16_arrival_mae_min": 7.392,
+          "baseline_m16_missed_frac": 0.0481,
+          "baseline_m16_ess_min": 0.388,
+          "baseline_m16_low_ess_runs": 2,
+          "baseline_m16_resamplings": 146,
+          "baseline_m16_diversity": 0.7424,
+          "tempered_rejuv_m64_iou": 0.8395,
+          "tempered_rejuv_m64_arrival_mae_min": 7.1253,
+          "tempered_rejuv_m64_missed_frac": 0.0314,
+          "tempered_rejuv_m64_ess_min": 0.6529,
+          "tempered_rejuv_m64_low_ess_runs": 0,
+          "tempered_rejuv_m64_resamplings": 34,
+          "tempered_rejuv_m64_diversity": 0.9466,
+          "softarr_p030_m64_arrival_mae_min": 4.8125,
+          "softarr_p030_m64_missed_frac": 0.0072
+        },
+        "note": "Controlled Python/NumPy mirror (8 settings x 12 seeds = 96 runs/arm). Windows host lacks cargo/rustc; Rust Track B S8 remains preserved unmodified."
+      }
+    ],
+    "gpu_audit": {
+      "hardware_detected": "NVIDIA GeForce RTX 5050 Laptop GPU",
+      "driver": "610.74",
+      "vram_total_mib": 8151,
+      "cuda_umd": "13.3",
+      "global_torch_version": "2.14.1+cpu",
+      "torch_cuda_available": false,
+      "compatible_wheel_probed": "torch-2.11.0+cu128-cp311-cp311-win_amd64.whl (2625.6 MiB, not installed)",
+      "gpu_inference_verified": false,
+      "gpu_training_verified": false
+    },
+    "overall_operational_validated": false
+  }
 }

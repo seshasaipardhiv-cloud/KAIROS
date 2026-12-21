@@ -4,7 +4,7 @@
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <meta name="color-scheme" content="dark" />
-  <title>KAIROS Phase 5.2 — Real-Event Validation &amp; Evidence-Scoped Console</title>
+  <title>KAIROS Phase 6 — Scientific Recovery &amp; Evidence-Scoped Console</title>
   <style>
     :root {
       color-scheme: dark;
@@ -86,6 +86,30 @@
     .excerpt { background: #171018; border: 1px solid #4c2d40; border-radius: 6px; padding: 7px 9px; font-size: 10.5px; color: #e2cfd9; }
     .bar-bg { background: #0e161f; border-radius: 3px; height: 8px; width: 100%; overflow: hidden; border: 1px solid #22303c; }
     .bar-fg { height: 100%; background: var(--teal); }
+    .p6-status-grid { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 8px; padding: 10px 20px; background: #0d151e; border-bottom: 1px solid var(--line); }
+    @media (max-width: 1200px) { .p6-status-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+    @media (max-width: 680px) { .p6-status-grid { grid-template-columns: 1fr; } }
+    .st-card { background: #121d28; border: 1px solid var(--line); border-left: 3px solid var(--amber); border-radius: 6px; padding: 7px 10px; display: grid; gap: 3px; min-width: 0; }
+    .st-card.warn { border-left-color: var(--red); background: #1d1619; }
+    .st-card.info { border-left-color: var(--blue); background: #121e2b; }
+    .st-card.ok { border-left-color: var(--green); background: #11201a; }
+    .st-lbl { font-size: 9.5px; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); font-weight: 700; }
+    .st-val { font-size: 11px; font-weight: 650; color: var(--text); line-height: 1.3; }
+    .st-sub { font-size: 10px; color: var(--muted); line-height: 1.3; }
+    .p6-panel { border-color: #36526d; }
+    .p6-panel .panel-head { background: #11202e; border-bottom-color: #36526d; }
+    .p6-charts-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; padding: 0 18px 14px; max-width: 1920px; margin: 0 auto; }
+    .p6-charts-grid-2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; padding: 0 18px 14px; max-width: 1920px; margin: 0 auto; }
+    @media (max-width: 1260px) { .p6-charts-grid, .p6-charts-grid-2 { grid-template-columns: 1fr; } }
+    canvas.p6-chart { width: 100%; height: 235px; display: block; background: #0a1017; border: 1px solid var(--line); border-radius: 6px; }
+    .p6-gates { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 8px; padding: 0 18px 14px; max-width: 1920px; margin: 0 auto; }
+    @media (max-width: 1100px) { .p6-gates { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+    @media (max-width: 620px) { .p6-gates { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+    .gate-card { background: #111b25; border: 1px solid var(--line); border-radius: 6px; padding: 8px 10px; display: grid; gap: 3px; }
+    .p6-ctrl-row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; font-size: 11px; color: var(--muted); }
+    .p6-ctrl-row label { display: flex; align-items: center; gap: 4px; cursor: pointer; }
+    .p6-ctrl-row button { padding: 3px 8px; font-size: 10.5px; }
+    .p6-readout { font-size: 10.5px; color: var(--teal); min-height: 16px; font-variant-numeric: tabular-nums; }
   </style>
 </head>
 <body>
@@ -93,22 +117,45 @@
     <div class="brand-row">
       <div class="brand-mark">K</div>
       <div>
-        <div class="brand">KAIROS PHASE 5.2 — REAL-EVENT VALIDATION &amp; EVIDENCE-SCOPED CONSOLE</div>
-        <div class="sub">Seven-layer wildfire digital twin · 361 real EU progression events ingested · Inverse-crime audit · Zero-retraining external validation · Segregated instructional layer</div>
+        <div class="brand">KAIROS PHASE 6 — SCIENTIFIC RECOVERY &amp; EVIDENCE-SCOPED CONSOLE</div>
+        <div class="sub">Seven-layer wildfire digital twin · Phase 5.2 baseline preserved · ROS &amp; conformal recovery · Track B PF ablation · Offline Canvas analytics</div>
       </div>
     </div>
     <div class="badges">
-      <span class="badge warn">Not Real-Time Operational · Mixed Results</span>
+      <a class="nav-pill" href="#phase6-section" style="border-color:#3a6a96;color:var(--blue);">Phase 6 Charts ↓</a>
       <span class="badge obs">100% Offline</span>
       <a class="nav-pill" href="blackout.html">THE BLACKOUT →</a>
       <a class="nav-pill" href="replay.html">Legacy Replay →</a>
     </div>
   </header>
 
-  <div class="disclosure-banner">
-    <span><b>Evidence Scope Disclosure:</b> Phase 5.2 ingested <b>361 real multi-timestep European events</b> (155 <i>PT-FireSprd v2.0</i> reconstructed, 206 <i>NW Europe</i> VIIRS observed) and ran <b>frozen zero-retraining evaluation on 74 ERA5-aligned pairs</b>. Findings are <b>mixed/negative</b>: fast-growing PT fires beat persistence (0.218 vs 0.047) with severe overshoot (<code>areaCov90=0.125</code>), while <b>persistence beats every model on NW Europe (0.500 vs 0.455/0.281)</b> and cross-region transfer fails both ways. <b>No operational 100 m / 10 min or Western Ghats validation exists.</b></span>
-    <span class="badge warn">CPU-Only · Real-Event Validation: Partial / Failed</span>
-  </div>
+  <section class="p6-status-grid" id="p6-status-grid" aria-label="Separated System Status Dimensions">
+    <div class="st-card warn">
+      <div class="st-lbl">1 · Operational Status</div>
+      <div class="st-val" id="st-operational">RESEARCH PROTOTYPE — NOT REAL-TIME OPERATIONAL</div>
+      <div class="st-sub">Advisory analysis only; not certified for live dispatch.</div>
+    </div>
+    <div class="st-card info">
+      <div class="st-lbl">2 · Execution Mode</div>
+      <div class="st-val" id="st-execution">CPU-only verified (loading GPU audit…)</div>
+      <div class="st-sub" id="st-execution-sub">PyTorch CUDA build not installed locally.</div>
+    </div>
+    <div class="st-card">
+      <div class="st-lbl">3 · Real-Data Validation</div>
+      <div class="st-val" id="st-realdata">Real historical EU data evaluated · Mixed / negative</div>
+      <div class="st-sub">361 EU events ingested · 74 ERA5-aligned pairs evaluated.</div>
+    </div>
+    <div class="st-card warn">
+      <div class="st-lbl">4 · Region-Specific Performance</div>
+      <div class="st-val" id="st-regions">PT: loading… | NWE: loading…</div>
+      <div class="st-sub" id="st-regions-sub">Cross-region transfer: loading…</div>
+    </div>
+    <div class="st-card warn">
+      <div class="st-lbl">5 · Operational Evidence</div>
+      <div class="st-val" id="st-evidence">No 100 m / 10 min · No Western Ghats · No field deployment</div>
+      <div class="st-sub">Retrospective ERA5 only; no archived operational forecast.</div>
+    </div>
+  </section>
 
   <div class="ev-strip" id="ev-strip">
     <span><b>6 Strictly Separated Evidence Classes:</b></span>
@@ -442,6 +489,104 @@
       <div class="panel-body">
         <div class="sub" id="int-e2e-meta">—</div>
         <table id="tbl-int-e2e"><thead><tr><th>#</th><th>Workflow Stage</th><th>Status</th><th>Measured Output</th></tr></thead><tbody></tbody></table>
+      </div>
+    </div>
+  </section>
+
+  <!-- ==================== PHASE 6: MODEL PERFORMANCE & GENERALISATION ==================== -->
+  <div class="sec-title" id="phase6-section">
+    <h2>Model Performance &amp; Generalisation — Phase 6 Scientific Recovery</h2>
+    <span class="badge fcst" id="p6-gen-badge">PHASE 6</span>
+    <span class="badge recon">PT Locked Eval (n=24)</span>
+    <span class="badge obs">NWE Zero-Shot (n=24)</span>
+    <span class="badge sim">Track B PF Mirror (96/arm)</span>
+    <span class="badge warn">CPU-Only Verified</span>
+  </div>
+
+  <section class="p6-gates" id="p6-gates"></section>
+
+  <section class="p6-charts-grid">
+    <div class="panel p6-panel">
+      <div class="panel-head"><h2>1 · Portugal Locked Eval (n=24) — Soft IoU vs B0</h2><span class="badge recon">RECON</span></div>
+      <div class="panel-body">
+        <canvas id="c-p6-pt-models" class="p6-chart" width="440" height="235"></canvas>
+        <div class="p6-readout" id="ro-p6-pt">k_ros=0.40 fit strictly on PT train (n=16). CI95 ΔIoU crosses 0.</div>
+      </div>
+    </div>
+    <div class="panel p6-panel">
+      <div class="panel-head"><h2>2 · NW Europe External (n=24) — Soft IoU vs B0</h2><span class="badge obs">OBS VIIRS</span></div>
+      <div class="panel-body">
+        <canvas id="c-p6-nwe-models" class="p6-chart" width="440" height="235"></canvas>
+        <div class="p6-readout" id="ro-p6-nwe">B0 Persistence (0.5004) wins overall; T1 beats B0 when growth &gt; 1.5×.</div>
+      </div>
+    </div>
+    <div class="panel p6-panel">
+      <div class="panel-head"><h2>3 · PT Eval Log–Log Area: Predicted vs Observed (ha)</h2><span class="badge recon">RECON</span></div>
+      <div class="panel-body">
+        <div class="p6-ctrl-row">
+          <button id="btn-sc-both" aria-pressed="true">Both</button>
+          <button id="btn-sc-raw" aria-pressed="false">Raw</button>
+          <button id="btn-sc-cal" aria-pressed="false">ROS-Cal</button>
+          <label><input type="checkbox" id="chk-sc-ci" checked /> q05–q95 whiskers</label>
+        </div>
+        <canvas id="c-p6-scatter" class="p6-chart" width="440" height="235"></canvas>
+        <div class="p6-readout" id="ro-p6-scatter">Hover a point to inspect event_id, observed ha, and predicted quantiles.</div>
+      </div>
+    </div>
+  </section>
+
+  <section class="p6-charts-grid-2">
+    <div class="panel p6-panel">
+      <div class="panel-head"><h2>4 · PT Uncertainty: Empirical Coverage vs 90% Target &amp; Width</h2><span class="badge der">CONFORMAL</span></div>
+      <div class="panel-body">
+        <canvas id="c-p6-unc" class="p6-chart" width="660" height="235"></canvas>
+        <div class="p6-readout" id="ro-p6-unc">Finite-sample split conformal (trcal=26, rank 25/26) achieves 1.000 coverage at wide intervals; plug-in is NOT finite-sample valid.</div>
+      </div>
+    </div>
+    <div class="panel p6-panel">
+      <div class="panel-head"><h2>5 · Cross-Region Area-Growth Transfer MAE (↓ better)</h2><span class="badge warn">SHIFTED</span></div>
+      <div class="panel-body">
+        <div class="p6-ctrl-row">
+          <label><input type="checkbox" id="chk-xf-fewshot" checked /> Show k=5 few-shot diagnostic (NOT zero-shot)</label>
+        </div>
+        <canvas id="c-p6-xfer" class="p6-chart" width="660" height="235"></canvas>
+        <div class="p6-readout" id="ro-p6-xfer">Zero-shot transfer fails both ways against Persistence=0 / train median.</div>
+      </div>
+    </div>
+  </section>
+
+  <section class="p6-charts-grid-2">
+    <div class="panel p6-panel">
+      <div class="panel-head"><h2>6 · Track B PF Recovery — Arrival MAE (min) &amp; Missed Frac</h2><span class="badge sim">PY MIRROR 96/ARM</span></div>
+      <div class="panel-body">
+        <canvas id="c-p6-pf-arr" class="p6-chart" width="660" height="235"></canvas>
+        <div class="p6-readout" id="ro-p6-pf-arr">Simplified 8-neighbor synthetic grass surrogate; Windows host has no cargo/rustc.</div>
+      </div>
+    </div>
+    <div class="panel p6-panel">
+      <div class="panel-head"><h2>7 · Track B PF Recovery — ESS_min/M &amp; Lineage Diversity</h2><span class="badge sim">PY MIRROR 96/ARM</span></div>
+      <div class="panel-body">
+        <canvas id="c-p6-pf-ess" class="p6-chart" width="660" height="235"></canvas>
+        <div class="p6-readout" id="ro-p6-pf-ess">Tempered likelihood + wind rejuvenation lifts ESS_min 0.388→0.653 and cuts low-ESS runs 2→0/96.</div>
+      </div>
+    </div>
+  </section>
+
+  <section class="p51-grid">
+    <div class="panel p6-panel">
+      <div class="panel-head"><h2>PT Train-Only ROS Sweep &amp; Locked Eval Conformal / Winkler</h2><span class="badge der">DERIVED</span></div>
+      <div class="panel-body">
+        <div class="sub">Phase 6 fit <code>k_ros</code> strictly on PT train (<code>n=16</code>), <code>ros_sigma</code> on PT cal (<code>n=10</code>), then evaluated once on locked PT eval (<code>n=24</code>).</div>
+        <table id="tbl-p6-sweep"><thead><tr><th>k_ros</th><th>Train Soft IoU</th><th>Train Med Rel Err</th><th>Train Med |log err|</th></tr></thead><tbody></tbody></table>
+        <table id="tbl-p6-conf" style="margin-top:6px;"><thead><tr><th>Calibration Set / Method</th><th>Rank</th><th>Finite Valid</th><th>cov90</th><th>Mean W (ha)</th><th>Winkler90 (ha)</th><th>Log Pinball</th></tr></thead><tbody></tbody></table>
+      </div>
+    </div>
+    <div class="panel p6-panel">
+      <div class="panel-head"><h2>NWE Stratification &amp; PT ↔ NWE Feature Shift (SMD / KS)</h2><span class="badge obs">DIAGNOSTIC</span></div>
+      <div class="panel-body">
+        <table id="tbl-p6-nwe-strat"><thead><tr><th>NWE Stratum</th><th>n</th><th>Med Growth</th><th>B0</th><th>T1 ERA5</th><th>T2b Frozen</th><th>T3</th><th>T4</th></tr></thead><tbody></tbody></table>
+        <table id="tbl-p6-shift" style="margin-top:6px;"><thead><tr><th>Feature</th><th>PT Mean</th><th>NWE Mean</th><th>SMD (PT−NWE)</th><th>KS Stat</th></tr></thead><tbody></tbody></table>
+        <div class="sub" id="p6-gpu-box" style="margin-top:6px;background:#121e2b;border:1px solid #334d6d;border-radius:6px;padding:7px 9px;">Loading GPU execution audit…</div>
       </div>
     </div>
   </section>
@@ -884,17 +1029,427 @@
       }).join("");
     }
 
+    function p6SetupCanvas(id) {
+      const cv = document.getElementById(id);
+      const ctx = cv.getContext("2d");
+      const W = cv.width, H = cv.height;
+      ctx.clearRect(0, 0, W, H);
+      ctx.fillStyle = "#0a1017";
+      ctx.fillRect(0, 0, W, H);
+      return { cv, ctx, W, H };
+    }
+
+    function p6DrawAxes(ctx, W, H, pad, yMin, yMax, yFmt, yTicks = 4) {
+      ctx.strokeStyle = "#1f2e3c"; ctx.lineWidth = 1;
+      ctx.fillStyle = "#8fa1b3"; ctx.font = "9.5px sans-serif"; ctx.textAlign = "right"; ctx.textBaseline = "middle";
+      const pw = W - pad.l - pad.r, ph = H - pad.t - pad.b;
+      for (let i = 0; i <= yTicks; i++) {
+        const u = i / yTicks;
+        const val = yMin + u * (yMax - yMin);
+        const y = pad.t + ph * (1 - u);
+        ctx.beginPath(); ctx.moveTo(pad.l, y); ctx.lineTo(W - pad.r, y); ctx.stroke();
+        ctx.fillText(yFmt(val), pad.l - 5, y);
+      }
+      ctx.strokeStyle = "#364b5e";
+      ctx.beginPath(); ctx.moveTo(pad.l, pad.t); ctx.lineTo(pad.l, H - pad.b); ctx.lineTo(W - pad.r, H - pad.b); ctx.stroke();
+      return { pw, ph, yOf: (v) => pad.t + ph * (1 - (v - yMin) / (yMax - yMin)) };
+    }
+
+    function drawP6PtModels(p6) {
+      const { ctx, W, H } = p6SetupCanvas("c-p6-pt-models");
+      const g1 = p6.g1_repro.cohorts.pt_eval_2023_2024;
+      const b = p6.g2_pt.pt_eval_baseline_frozen;
+      const c = p6.g2_pt.pt_eval_ros_calibrated_raw_ens;
+      const items = [
+        { lbl: "B0 Persist", v: g1.b0, col: "#efbb6c", ci: null },
+        { lbl: "T1 ERA5", v: g1.t1_era5, col: "#8ebcf2", ci: null },
+        { lbl: "T2b Frozen", v: b.soft_iou_mean, col: "#ef6a5b", ci: b.soft_iou_ci95 },
+        { lbl: "T2b k=0.40", v: c.soft_iou_mean, col: "#70cfbe", ci: c.soft_iou_ci95 },
+      ];
+      const pad = { l: 38, r: 14, t: 24, b: 42 };
+      const { pw, yOf } = p6DrawAxes(ctx, W, H, pad, 0, 0.32, (v) => v.toFixed(2), 4);
+      const bw = Math.min(54, (pw / items.length) * 0.58);
+      items.forEach((it, i) => {
+        const cx = pad.l + (i + 0.5) * (pw / items.length);
+        const yTop = yOf(it.v), yBot = yOf(0);
+        ctx.fillStyle = it.col;
+        ctx.fillRect(cx - bw / 2, yTop, bw, yBot - yTop);
+        if (it.ci) {
+          ctx.strokeStyle = "#e8edf2"; ctx.lineWidth = 1.4;
+          const yL = yOf(it.ci[0]), yH = yOf(it.ci[1]);
+          ctx.beginPath(); ctx.moveTo(cx, yL); ctx.lineTo(cx, yH);
+          ctx.moveTo(cx - 6, yL); ctx.lineTo(cx + 6, yL);
+          ctx.moveTo(cx - 6, yH); ctx.lineTo(cx + 6, yH); ctx.stroke();
+        }
+        ctx.fillStyle = "#e8edf2"; ctx.font = "bold 9.5px sans-serif"; ctx.textAlign = "center"; ctx.textBaseline = "bottom";
+        ctx.fillText(it.v.toFixed(3), cx, (it.ci ? yOf(it.ci[1]) : yTop) - 2);
+        ctx.fillStyle = "#a2b1bf"; ctx.font = "9.5px sans-serif"; ctx.textBaseline = "top";
+        ctx.fillText(it.lbl, cx, H - pad.b + 8);
+      });
+      const d = p6.g2_pt.pt_eval_delta_iou_cal_minus_raw;
+      ctx.fillStyle = "#a2b1bf"; ctx.font = "9.5px sans-serif"; ctx.textAlign = "left"; ctx.textBaseline = "top";
+      ctx.fillText(`Δ=${d.mean >= 0 ? "+" : ""}${d.mean.toFixed(4)} [${d.ci95[0].toFixed(3)}, ${d.ci95[1].toFixed(3)}] · med err +222%→+41%`, pad.l, 5);
+    }
+
+    function drawP6NweModels(p6) {
+      const { ctx, W, H } = p6SetupCanvas("c-p6-nwe-models");
+      const t = p6.g3_nwe.nwe_p52_all_tracks;
+      const cal = p6.g3_nwe.nwe_pt_ros_cal_zeroshot.soft_iou_mean;
+      const items = [
+        { lbl: "B0", v: t.b0, col: "#efbb6c" },
+        { lbl: "T1 ERA5", v: t.t1_era5, col: "#8ebcf2" },
+        { lbl: "T1 Pers", v: t.t1_pers, col: "#629be0" },
+        { lbl: "T2b Frz", v: t.t2b, col: "#ef6a5b" },
+        { lbl: "T2b Cal", v: cal, col: "#70cfbe" },
+        { lbl: "T3 DL", v: t.t3, col: "#c2a3ee" },
+        { lbl: "T4 Hyb", v: t.t4, col: "#e899c4" },
+      ];
+      const pad = { l: 38, r: 12, t: 24, b: 42 };
+      const { pw, yOf } = p6DrawAxes(ctx, W, H, pad, 0, 0.60, (v) => v.toFixed(2), 4);
+      const yB0 = yOf(t.b0);
+      ctx.strokeStyle = "rgba(239,187,108,0.65)"; ctx.setLineDash([4, 3]);
+      ctx.beginPath(); ctx.moveTo(pad.l, yB0); ctx.lineTo(W - pad.r, yB0); ctx.stroke(); ctx.setLineDash([]);
+      const bw = Math.min(34, (pw / items.length) * 0.64);
+      items.forEach((it, i) => {
+        const cx = pad.l + (i + 0.5) * (pw / items.length);
+        const yTop = yOf(it.v), yBot = yOf(0);
+        ctx.fillStyle = it.col;
+        ctx.fillRect(cx - bw / 2, yTop, bw, yBot - yTop);
+        ctx.fillStyle = "#e8edf2"; ctx.font = "bold 9px sans-serif"; ctx.textAlign = "center"; ctx.textBaseline = "bottom";
+        ctx.fillText(it.v.toFixed(3), cx, yTop - 2);
+        ctx.fillStyle = "#a2b1bf"; ctx.font = "9px sans-serif"; ctx.textBaseline = "top";
+        ctx.fillText(it.lbl, cx, H - pad.b + 8);
+      });
+      ctx.fillStyle = "#efbb6c"; ctx.font = "9.5px sans-serif"; ctx.textAlign = "left"; ctx.textBaseline = "top";
+      ctx.fillText("Dashed line = B0 Persistence (still wins overall!)", pad.l, 5);
+    }
+
+    function drawP6Scatter(p6, mode, showCI) {
+      const { ctx, W, H } = p6SetupCanvas("c-p6-scatter");
+      const pts = p6.pt_eval_scatter || [];
+      const pad = { l: 44, r: 14, t: 22, b: 36 };
+      const loV = 2, hiV = 12000;
+      const lMin = Math.log10(loV), lMax = Math.log10(hiV);
+      const pw = W - pad.l - pad.r, ph = H - pad.t - pad.b;
+      const xOf = (v) => pad.l + ((Math.log10(Math.max(loV, v)) - lMin) / (lMax - lMin)) * pw;
+      const yOf = (v) => pad.t + ph * (1 - (Math.log10(Math.max(loV, v)) - lMin) / (lMax - lMin));
+
+      const ticks = [10, 100, 1000, 10000];
+      ctx.strokeStyle = "#1f2e3c"; ctx.fillStyle = "#8fa1b3"; ctx.font = "9px sans-serif";
+      ticks.forEach((tk) => {
+        const y = yOf(tk), x = xOf(tk);
+        ctx.beginPath(); ctx.moveTo(pad.l, y); ctx.lineTo(W - pad.r, y); ctx.stroke();
+        ctx.beginPath(); ctx.moveTo(x, pad.t); ctx.lineTo(x, H - pad.b); ctx.stroke();
+        ctx.textAlign = "right"; ctx.textBaseline = "middle"; ctx.fillText(tk >= 1000 ? `${tk / 1000}k` : String(tk), pad.l - 4, y);
+        ctx.textAlign = "center"; ctx.textBaseline = "top"; ctx.fillText(tk >= 1000 ? `${tk / 1000}k` : String(tk), x, H - pad.b + 4);
+      });
+      ctx.strokeStyle = "#364b5e";
+      ctx.beginPath(); ctx.moveTo(pad.l, pad.t); ctx.lineTo(pad.l, H - pad.b); ctx.lineTo(W - pad.r, H - pad.b); ctx.stroke();
+      ctx.strokeStyle = "rgba(232,237,242,0.45)"; ctx.setLineDash([4, 3]);
+      ctx.beginPath(); ctx.moveTo(xOf(loV), yOf(loV)); ctx.lineTo(xOf(hiV), yOf(hiV)); ctx.stroke(); ctx.setLineDash([]);
+
+      const hitList = [];
+      pts.forEach((p) => {
+        const x = xOf(p.a1);
+        if (mode === "both" || mode === "raw") {
+          if (showCI) {
+            ctx.strokeStyle = "rgba(239,106,91,0.35)"; ctx.lineWidth = 1.2;
+            ctx.beginPath(); ctx.moveTo(x - 1.5, yOf(p.raw_lo)); ctx.lineTo(x - 1.5, yOf(p.raw_hi)); ctx.stroke();
+          }
+          ctx.fillStyle = "#ef6a5b"; ctx.beginPath(); ctx.arc(x - 1.5, yOf(p.raw_q50), 3.3, 0, Math.PI * 2); ctx.fill();
+          hitList.push({ x: x - 1.5, y: yOf(p.raw_q50), p, kind: "raw" });
+        }
+        if (mode === "both" || mode === "cal") {
+          if (showCI) {
+            ctx.strokeStyle = "rgba(112,207,190,0.42)"; ctx.lineWidth = 1.2;
+            ctx.beginPath(); ctx.moveTo(x + 1.5, yOf(p.cal_lo)); ctx.lineTo(x + 1.5, yOf(p.cal_hi)); ctx.stroke();
+          }
+          ctx.fillStyle = "#70cfbe"; ctx.beginPath(); ctx.arc(x + 1.5, yOf(p.cal_q50), 3.5, 0, Math.PI * 2); ctx.fill();
+          hitList.push({ x: x + 1.5, y: yOf(p.cal_q50), p, kind: "cal" });
+        }
+      });
+      ctx.fillStyle = "#ef6a5b"; ctx.font = "9.5px sans-serif"; ctx.textAlign = "left"; ctx.textBaseline = "top";
+      ctx.fillText("● raw k=1.0", pad.l + 4, 5);
+      ctx.fillStyle = "#70cfbe"; ctx.fillText("● ROS-cal k=0.40", pad.l + 80, 5);
+      ctx.fillStyle = "#a2b1bf"; ctx.textAlign = "right"; ctx.fillText("Observed a1 (ha) →", W - pad.r, H - 12);
+      return hitList;
+    }
+
+    function drawP6Uncertainty(p6) {
+      const { ctx, W, H } = p6SetupCanvas("c-p6-unc");
+      const b = p6.g2_pt.pt_eval_baseline_frozen;
+      const c = p6.g2_pt.pt_eval_ros_calibrated_raw_ens;
+      const tr = p6.g2_pt.conformal_on_ros_cal_trcal26;
+      const c10 = p6.g2_pt.conformal_on_ros_cal_cal10;
+      const items = [
+        { lbl: "Raw Ens\n(k=1.0)", cov: b.cov90_raw, w: b.mean_width_ha, col: "#ef6a5b", valid: false },
+        { lbl: "ROS-Cal\nRaw Ens", cov: c.cov90_raw, w: c.mean_width_ha, col: "#efbb6c", valid: false },
+        { lbl: "Sym Conf\n(cal=10)", cov: c10.symmetric_split_conformal.cov90, w: c10.symmetric_split_conformal.mean_width_ha, col: "#629be0", valid: true },
+        { lbl: "Sym Conf\n(trcal=26)", cov: tr.symmetric_split_conformal.cov90, w: tr.symmetric_split_conformal.mean_width_ha, col: "#8ebcf2", valid: true },
+        { lbl: "Bias-Ctr\n(trcal=26)", cov: tr.bias_centered_split_conformal.cov90, w: tr.bias_centered_split_conformal.mean_width_ha, col: "#70cfbe", valid: true },
+        { lbl: "Plug-In*\n(trcal=26)", cov: tr.empirical_asymmetric_plugin.cov90, w: tr.empirical_asymmetric_plugin.mean_width_ha, col: "#c2a3ee", valid: false },
+      ];
+      const pad = { l: 42, r: 54, t: 26, b: 48 };
+      const { pw, ph, yOf } = p6DrawAxes(ctx, W, H, pad, 0, 1.1, (v) => v.toFixed(1), 4);
+      const yT = yOf(0.9);
+      ctx.strokeStyle = "#69d99a"; ctx.setLineDash([5, 3]);
+      ctx.beginPath(); ctx.moveTo(pad.l, yT); ctx.lineTo(W - pad.r, yT); ctx.stroke(); ctx.setLineDash([]);
+      ctx.fillStyle = "#69d99a"; ctx.font = "9px sans-serif"; ctx.textAlign = "left"; ctx.textBaseline = "bottom";
+      ctx.fillText("90% target", pad.l + 4, yT - 2);
+
+      const lwMin = Math.log10(200), lwMax = Math.log10(300000);
+      const yW = (w) => pad.t + ph * (1 - (Math.log10(Math.max(200, w)) - lwMin) / (lwMax - lwMin));
+      [500, 5000, 50000, 250000].forEach((wt) => {
+        ctx.fillStyle = "#efbb6c"; ctx.font = "8.5px sans-serif"; ctx.textAlign = "left"; ctx.textBaseline = "middle";
+        ctx.fillText(wt >= 1000 ? `${wt / 1000}k` : String(wt), W - pad.r + 4, yW(wt));
+      });
+      const bw = Math.min(48, (pw / items.length) * 0.56);
+      items.forEach((it, i) => {
+        const cx = pad.l + (i + 0.5) * (pw / items.length);
+        ctx.fillStyle = it.col;
+        ctx.fillRect(cx - bw / 2, yOf(it.cov), bw, yOf(0) - yOf(it.cov));
+        const wy = yW(it.w);
+        ctx.fillStyle = "#0b1118"; ctx.strokeStyle = "#efbb6c"; ctx.lineWidth = 2;
+        ctx.beginPath(); ctx.moveTo(cx, wy - 5); ctx.lineTo(cx + 5, wy); ctx.lineTo(cx, wy + 5); ctx.lineTo(cx - 5, wy); ctx.closePath(); ctx.fill(); ctx.stroke();
+        const lblY = Math.abs(wy - yOf(it.cov)) < 14 ? Math.min(yOf(it.cov), wy - 7) - 2 : yOf(it.cov) - 2;
+        ctx.fillStyle = "#e8edf2"; ctx.font = "bold 9.5px sans-serif"; ctx.textAlign = "center"; ctx.textBaseline = "bottom";
+        ctx.fillText(it.cov.toFixed(3), cx, lblY);
+        const lines = it.lbl.split("\n");
+        ctx.fillStyle = "#a2b1bf"; ctx.font = "9px sans-serif"; ctx.textBaseline = "top";
+        lines.forEach((ln, li) => ctx.fillText(ln, cx, H - pad.b + 6 + li * 11));
+      });
+      ctx.fillStyle = "#a2b1bf"; ctx.font = "9px sans-serif"; ctx.textAlign = "left"; ctx.textBaseline = "top";
+      ctx.fillText("Bars = cov90 | ◆ = mean width (ha, log right axis) | *Plug-in NOT finite-sample valid", pad.l, 5);
+    }
+
+    function drawP6Transfer(p6, showFewShot) {
+      const { ctx, W, H } = p6SetupCanvas("c-p6-xfer");
+      const m = p6.g4_transfer.transfer_matrix;
+      const items = [
+        { lbl: "PT Fwd\nPersist", v: m.pt_forward_std_ridge_a10.persistence_zero_mae, col: "#6b7d8e" },
+        { lbl: "PT Fwd\nStd a10", v: m.pt_forward_std_ridge_a10.model_mae, col: "#70cfbe" },
+        { lbl: "PT→NWE\nPersist", v: m.pt_to_nwe_std_ridge_a10.persistence_zero_mae, col: "#efbb6c" },
+        { lbl: "PT→NWE\nRaw a5", v: m.pt_to_nwe_raw_ridge_a5.model_mae, col: "#ef6a5b" },
+        { lbl: "PT→NWE\nStd a10", v: m.pt_to_nwe_std_ridge_a10.model_mae, col: "#d94f45" },
+        ...(showFewShot ? [{ lbl: "PT→NWE\nk=5*", v: m.pt_to_nwe_fewshot_k5_diag.model_mae, col: "#c2a3ee", fs: true }] : []),
+        { lbl: "NWE→PT\nPersist", v: m.nwe_to_pt_raw_ridge_a5.persistence_zero_mae, col: "#efbb6c" },
+        { lbl: "NWE→PT\nShrnk", v: m.nwe_to_pt_shrunken_a50.model_mae, col: "#8ebcf2" },
+        { lbl: "NWE→PT\nStd a10", v: m.nwe_to_pt_std_ridge_a10.model_mae, col: "#d94f45" },
+        ...(showFewShot ? [{ lbl: "NWE→PT\nk=5*", v: m.nwe_to_pt_fewshot_k5_diag.model_mae, col: "#c2a3ee", fs: true }] : []),
+      ];
+      const pad = { l: 38, r: 14, t: 24, b: 46 };
+      const { pw, yOf } = p6DrawAxes(ctx, W, H, pad, 0, 2.25, (v) => v.toFixed(1), 4);
+      const bw = Math.min(40, (pw / items.length) * 0.62);
+      items.forEach((it, i) => {
+        const cx = pad.l + (i + 0.5) * (pw / items.length);
+        ctx.fillStyle = it.col;
+        ctx.fillRect(cx - bw / 2, yOf(it.v), bw, yOf(0) - yOf(it.v));
+        if (it.fs) {
+          ctx.strokeStyle = "#efbb6c"; ctx.lineWidth = 1.5; ctx.setLineDash([3, 2]);
+          ctx.strokeRect(cx - bw / 2, yOf(it.v), bw, yOf(0) - yOf(it.v)); ctx.setLineDash([]);
+        }
+        ctx.fillStyle = "#e8edf2"; ctx.font = "bold 9px sans-serif"; ctx.textAlign = "center"; ctx.textBaseline = "bottom";
+        ctx.fillText(it.v.toFixed(2), cx, yOf(it.v) - 2);
+        const lines = it.lbl.split("\n");
+        ctx.fillStyle = it.fs ? "#e2c8ff" : "#a2b1bf"; ctx.font = "8.8px sans-serif"; ctx.textBaseline = "top";
+        lines.forEach((ln, li) => ctx.fillText(ln, cx, H - pad.b + 6 + li * 11));
+      });
+      ctx.fillStyle = "#a2b1bf"; ctx.font = "9px sans-serif"; ctx.textAlign = "left"; ctx.textBaseline = "top";
+      ctx.fillText("MAE of log(area_1 / area_0) ↓ better | *k=5 few-shot diagnostic (n_test=19, NOT zero-shot)", pad.l, 5);
+    }
+
+    function drawP6PfArr(p6) {
+      const { ctx, W, H } = p6SetupCanvas("c-p6-pf-arr");
+      const arms = p6.g5_pf || [];
+      const pad = { l: 38, r: 44, t: 26, b: 48 };
+      const { pw, ph, yOf } = p6DrawAxes(ctx, W, H, pad, 0, 10, (v) => `${v.toFixed(0)}m`, 5);
+      const yMiss = (m) => pad.t + ph * (1 - m / 0.10);
+      [0, 0.05, 0.10].forEach((mt) => {
+        ctx.fillStyle = "#ef6a5b"; ctx.font = "8.5px sans-serif"; ctx.textAlign = "left"; ctx.textBaseline = "middle";
+        ctx.fillText(`${(mt * 100).toFixed(0)}%`, W - pad.r + 4, yMiss(mt));
+      });
+      const bw = Math.min(34, (pw / arms.length) * 0.34);
+      const shortNames = {
+        no_assimilation: "No Assim\n(M=16)",
+        PF_baseline_M16: "PF Base\n(M=16)",
+        PF_tempered_rejuv_M16: "Temp+Rej\n(M=16)",
+        PF_tempered_rejuv_M64: "Temp+Rej\n(M=64)",
+        PF_softarr_rejuv_M64: "Soft p≥.3\n(M=64)",
+      };
+      arms.forEach((a, i) => {
+        const cx = pad.l + (i + 0.5) * (pw / arms.length);
+        ctx.fillStyle = "#8ebcf2";
+        ctx.fillRect(cx - bw - 2, yOf(a.arrival_mae_min_mean), bw, yOf(0) - yOf(a.arrival_mae_min_mean));
+        ctx.fillStyle = "#ef6a5b";
+        ctx.fillRect(cx + 2, yMiss(a.arrival_missed_frac_mean), bw, yOf(0) - yMiss(a.arrival_missed_frac_mean));
+        ctx.fillStyle = "#e8edf2"; ctx.font = "bold 8.5px sans-serif"; ctx.textAlign = "center"; ctx.textBaseline = "bottom";
+        ctx.fillText(a.arrival_mae_min_mean.toFixed(2), cx - bw / 2 - 2, yOf(a.arrival_mae_min_mean) - 2);
+        ctx.fillText(`${(a.arrival_missed_frac_mean * 100).toFixed(1)}%`, cx + bw / 2 + 2, yMiss(a.arrival_missed_frac_mean) - 2);
+        const lines = (shortNames[a.arm] || a.arm).split("\n");
+        ctx.fillStyle = "#a2b1bf"; ctx.font = "8.8px sans-serif"; ctx.textBaseline = "top";
+        lines.forEach((ln, li) => ctx.fillText(ln, cx, H - pad.b + 6 + li * 11));
+      });
+      ctx.fillStyle = "#8ebcf2"; ctx.font = "9px sans-serif"; ctx.textAlign = "left"; ctx.textBaseline = "top";
+      ctx.fillText("■ Arrival MAE (min, left axis)", pad.l, 5);
+      ctx.fillStyle = "#ef6a5b"; ctx.fillText("■ Missed Arrival Frac (right axis)", pad.l + 150, 5);
+    }
+
+    function drawP6PfEss(p6) {
+      const { ctx, W, H } = p6SetupCanvas("c-p6-pf-ess");
+      const arms = p6.g5_pf || [];
+      const pad = { l: 38, r: 14, t: 26, b: 48 };
+      const { pw, yOf } = p6DrawAxes(ctx, W, H, pad, 0, 1.12, (v) => v.toFixed(1), 4);
+      const bw = Math.min(34, (pw / arms.length) * 0.34);
+      const shortNames = {
+        no_assimilation: "No Assim\n(0 resamp)",
+        PF_baseline_M16: "PF Base\n(2 low)",
+        PF_tempered_rejuv_M16: "Temp+Rej\nM16 (0 low)",
+        PF_tempered_rejuv_M64: "Temp+Rej\nM64 (0 low)",
+        PF_softarr_rejuv_M64: "Soft p≥.3\nM64 (0 low)",
+      };
+      arms.forEach((a, i) => {
+        const cx = pad.l + (i + 0.5) * (pw / arms.length);
+        ctx.fillStyle = "#70cfbe";
+        ctx.fillRect(cx - bw - 2, yOf(a.ess_min_frac_mean), bw, yOf(0) - yOf(a.ess_min_frac_mean));
+        ctx.fillStyle = "#c2a3ee";
+        ctx.fillRect(cx + 2, yOf(a.diversity_unique_frac_mean), bw, yOf(0) - yOf(a.diversity_unique_frac_mean));
+        ctx.fillStyle = "#e8edf2"; ctx.font = "bold 8.5px sans-serif"; ctx.textAlign = "center"; ctx.textBaseline = "bottom";
+        ctx.fillText(a.ess_min_frac_mean.toFixed(2), cx - bw / 2 - 2, yOf(a.ess_min_frac_mean) - 2);
+        ctx.fillText(a.diversity_unique_frac_mean.toFixed(2), cx + bw / 2 + 2, yOf(a.diversity_unique_frac_mean) - 2);
+        const lines = (shortNames[a.arm] || a.arm).split("\n");
+        ctx.fillStyle = "#a2b1bf"; ctx.font = "8.8px sans-serif"; ctx.textBaseline = "top";
+        lines.forEach((ln, li) => ctx.fillText(ln, cx, H - pad.b + 6 + li * 11));
+      });
+      const yDeg = yOf(0.10);
+      ctx.strokeStyle = "#ef6a5b"; ctx.setLineDash([4, 3]);
+      ctx.beginPath(); ctx.moveTo(pad.l, yDeg); ctx.lineTo(W - pad.r, yDeg); ctx.stroke(); ctx.setLineDash([]);
+      ctx.fillStyle = "rgba(10,16,23,0.92)";
+      ctx.fillRect(pad.l + 4, yDeg - 13, 108, 12);
+      ctx.fillStyle = "#ef6a5b"; ctx.font = "bold 8.5px sans-serif"; ctx.textAlign = "left"; ctx.textBaseline = "bottom";
+      ctx.fillText("ESS<0.10 degeneracy", pad.l + 6, yDeg - 2);
+      ctx.fillStyle = "#70cfbe"; ctx.font = "9px sans-serif"; ctx.textAlign = "left"; ctx.textBaseline = "top";
+      ctx.fillText("■ ESS_min / M", pad.l, 5);
+      ctx.fillStyle = "#c2a3ee"; ctx.fillText("■ Lineage Diversity (unique / M)", pad.l + 90, 5);
+    }
+
+    function renderPhase6(p6) {
+      const sd = p6.status_dimensions;
+      const g6 = p6.g6_gpu;
+      document.getElementById("st-operational").textContent = sd.operational_status;
+      document.getElementById("st-execution").textContent = sd.execution_mode;
+      document.getElementById("st-execution-sub").textContent =
+        `torch ${g6.global_torch_version} · CUDA avail: ${g6.torch_cuda_available} · ${g6.hardware.vram_total_mib} MiB VRAM`;
+      document.getElementById("st-realdata").textContent = sd.real_data_validation;
+      document.getElementById("st-regions").textContent = `PT: ${sd.portugal_summary} | NWE: ${sd.nwe_summary}`;
+      document.getElementById("st-regions-sub").textContent = sd.cross_region_summary;
+      document.getElementById("st-evidence").textContent = sd.operational_evidence;
+      document.getElementById("p6-gen-badge").textContent = `PHASE 6 · ${String(p6.generated_utc).slice(0, 10)}`;
+
+      const gateLabels = {
+        G1_baseline_reproduction: ["G1", "Baseline Repro"],
+        G2_pt_overprediction_recovery: ["G2", "PT Recovery"],
+        G3_nwe_baseline_audit: ["G3", "NWE Audit"],
+        G4_cross_region_generalisation: ["G4", "Cross-Region"],
+        G5_particle_filter_recovery: ["G5", "PF Recovery"],
+        G6_gpu_execution_audit: ["G6", "GPU Audit"],
+      };
+      document.getElementById("p6-gates").innerHTML = Object.entries(p6.gates).map(([k, v]) => {
+        const [code, lbl] = gateLabels[k] || [k, k];
+        const cls = v.verdict === "PASS" ? "ok" : (v.verdict === "PARTIAL" ? "sim" : "warn");
+        return `<div class="gate-card"><div class="st-lbl">${esc(code)} · ${esc(lbl)}</div><div><span class="badge ${cls}">${esc(v.verdict)}</span></div></div>`;
+      }).join("");
+
+      document.querySelector("#tbl-p6-sweep tbody").innerHTML = p6.g2_pt.train_ros_sweep.map((r) => {
+        const sel = Math.abs(r.k_ros - p6.g2_pt.selected_k_ros_train_only) < 1e-6;
+        return `<tr style="background:${sel ? "#152b29" : "transparent"};font-weight:${sel ? 700 : 400};"><td>${r.k_ros.toFixed(2)}${sel ? " ★" : ""}</td><td>${r.train_mean_soft_iou.toFixed(4)}</td><td>${r.train_med_area_rel_err >= 0 ? "+" : ""}${(r.train_med_area_rel_err * 100).toFixed(1)}%</td><td>${r.train_med_abs_log_err.toFixed(4)}</td></tr>`;
+      }).join("");
+
+      const confRows = [
+        ["Frozen cal=10 · Symmetric", p6.g2_pt.conformal_on_frozen_cal10.symmetric_split_conformal],
+        ["ROS-Cal cal=10 · Symmetric", p6.g2_pt.conformal_on_ros_cal_cal10.symmetric_split_conformal],
+        ["ROS-Cal trcal=26 · Symmetric", p6.g2_pt.conformal_on_ros_cal_trcal26.symmetric_split_conformal],
+        ["ROS-Cal trcal=26 · Bias-Ctr", p6.g2_pt.conformal_on_ros_cal_trcal26.bias_centered_split_conformal],
+        ["ROS-Cal trcal=26 · Plug-In*", p6.g2_pt.conformal_on_ros_cal_trcal26.empirical_asymmetric_plugin],
+      ];
+      document.querySelector("#tbl-p6-conf tbody").innerHTML = confRows.map(([lbl, r]) => {
+        const vCls = r.finite_valid ? "ok" : "warn";
+        return `<tr><td>${esc(lbl)}</td><td>${esc(r.exact_finite_sample_rank)}</td><td><span class="badge ${vCls}">${r.finite_valid ? "YES" : "NO"}</span></td><td>${r.cov90.toFixed(3)}</td><td>${r.mean_width_ha.toFixed(1)}</td><td>${r.winkler90_ha.toFixed(1)}</td><td>${r.log_pinball_mean.toFixed(4)}</td></tr>`;
+      }).join("");
+
+      document.querySelector("#tbl-p6-nwe-strat tbody").innerHTML = p6.g3_nwe.nwe_stratified.map((s) => {
+        const t1Wins = s.t1_era5_soft_iou > s.b0_soft_iou;
+        return `<tr><td>${esc(s.stratum)}</td><td>${s.n}</td><td>${s.med_growth_ratio.toFixed(2)}×</td><td style="font-weight:${!t1Wins ? 700 : 400};color:${!t1Wins ? "var(--amber)" : "inherit"};">${s.b0_soft_iou.toFixed(4)}</td><td style="font-weight:${t1Wins ? 700 : 400};color:${t1Wins ? "var(--green)" : "inherit"};">${s.t1_era5_soft_iou.toFixed(4)}</td><td>${s.t2b_soft_iou.toFixed(4)}</td><td>${s.t3_soft_iou.toFixed(4)}</td><td>${s.t4_soft_iou.toFixed(4)}</td></tr>`;
+      }).join("");
+
+      document.querySelector("#tbl-p6-shift tbody").innerHTML = Object.entries(p6.g4_transfer.feature_distribution_shift).map(([f, d]) => {
+        const sc = Math.abs(d.smd_pt_minus_nwe) >= 1.0 ? "var(--red)" : (Math.abs(d.smd_pt_minus_nwe) >= 0.5 ? "var(--amber)" : "var(--green)");
+        return `<tr><td><code>${esc(f)}</code></td><td>${d.pt_mean.toFixed(2)}</td><td>${d.nwe_mean.toFixed(2)}</td><td style="color:${sc};font-weight:700;">${d.smd_pt_minus_nwe >= 0 ? "+" : ""}${d.smd_pt_minus_nwe.toFixed(3)}</td><td>${d.ks_stat.toFixed(3)}</td></tr>`;
+      }).join("");
+
+      const wh = g6.compatible_wheel_probed;
+      document.getElementById("p6-gpu-box").innerHTML =
+        `<b>G6 GPU Audit:</b> ${esc(g6.hardware.name)} (Driver ${esc(g6.hardware.driver)}, CUDA UMD ${esc(g6.hardware.cuda_umd)}, ${g6.hardware.vram_total_mib} MiB VRAM, ${g6.hardware.vram_free_mib} MiB free). ` +
+        `Global PyTorch: <code>${esc(g6.global_torch_version)}</code> (<code>cuda_available=${g6.torch_cuda_available}</code>). ` +
+        `Compatible wheel: <code>${esc(wh.package)}</code> (${wh.size_mib} MiB, installed=${wh.installed}). ` +
+        `<b>gpu_inference_verified=${g6.gpu_inference_verified}, gpu_training_verified=${g6.gpu_training_verified}</b>.`;
+
+      drawP6PtModels(p6);
+      drawP6NweModels(p6);
+      drawP6Uncertainty(p6);
+      drawP6PfArr(p6);
+      drawP6PfEss(p6);
+
+      let scMode = "both";
+      const chkCI = document.getElementById("chk-sc-ci");
+      const btnBoth = document.getElementById("btn-sc-both");
+      const btnRaw = document.getElementById("btn-sc-raw");
+      const btnCal = document.getElementById("btn-sc-cal");
+      let scHits = drawP6Scatter(p6, scMode, chkCI.checked);
+      function updScatter(m) {
+        scMode = m;
+        btnBoth.setAttribute("aria-pressed", String(m === "both"));
+        btnRaw.setAttribute("aria-pressed", String(m === "raw"));
+        btnCal.setAttribute("aria-pressed", String(m === "cal"));
+        scHits = drawP6Scatter(p6, scMode, chkCI.checked);
+      }
+      btnBoth.addEventListener("click", () => updScatter("both"));
+      btnRaw.addEventListener("click", () => updScatter("raw"));
+      btnCal.addEventListener("click", () => updScatter("cal"));
+      chkCI.addEventListener("change", () => { scHits = drawP6Scatter(p6, scMode, chkCI.checked); });
+      document.getElementById("c-p6-scatter").addEventListener("mousemove", (ev) => {
+        const rect = ev.target.getBoundingClientRect();
+        const mx = ((ev.clientX - rect.left) / rect.width) * ev.target.width;
+        const my = ((ev.clientY - rect.top) / rect.height) * ev.target.height;
+        let best = null, bd = 144;
+        for (const h of scHits) {
+          const d2 = (h.x - mx) * (h.x - mx) + (h.y - my) * (h.y - my);
+          if (d2 < bd) { bd = d2; best = h; }
+        }
+        if (best) {
+          const q = best.p;
+          document.getElementById("ro-p6-scatter").textContent =
+            `${q.event_id}: obs=${q.a1.toFixed(1)} ha | raw=${q.raw_q50.toFixed(1)} [${q.raw_lo.toFixed(0)}–${q.raw_hi.toFixed(0)}] | cal=${q.cal_q50.toFixed(1)} [${q.cal_lo.toFixed(0)}–${q.cal_hi.toFixed(0)}]`;
+        }
+      });
+
+      const chkFS = document.getElementById("chk-xf-fewshot");
+      drawP6Transfer(p6, chkFS.checked);
+      chkFS.addEventListener("change", () => drawP6Transfer(p6, chkFS.checked));
+    }
+
     async function boot() {
-      const [r5, r51, r52, rig] = await Promise.all([
+      const [r5, r51, r52, rig, r6] = await Promise.all([
         fetch("phase5_master_data.json", { cache: "no-store" }),
         fetch("phase5_1_data.json", { cache: "no-store" }),
         fetch("phase5_2_data.json", { cache: "no-store" }),
         fetch("integration_data.json", { cache: "no-store" }),
+        fetch("phase6_data.json", { cache: "no-store" }),
       ]);
       DATA = await r5.json();
       const P51 = await r51.json();
       const P52 = await r52.json();
       const IG = await rig.json();
+      const P6 = await r6.json();
       const sel = document.getElementById("ev-select");
       const ids = Object.keys(DATA.events);
       ids.forEach((id) => { const o = document.createElement("option"); o.value = id; o.textContent = `${id} (${DATA.events[id].split})`; sel.appendChild(o); });
@@ -923,7 +1478,8 @@
       renderPhase51(P51);
       renderPhase52(P52);
       renderIntegration(IG);
-      document.getElementById("p51-meta").textContent = `Full Integration · 13/13 branches · Real-validated overall: NO`;
+      renderPhase6(P6);
+      document.getElementById("p51-meta").textContent = `Phase 6 Recovery · 5 separated status dims · Real-validated overall: NO`;
     }
     boot().catch((err) => { document.getElementById("ev-meta").textContent = `Error: ${err.message}`; });
   })();
