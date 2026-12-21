@@ -1,4 +1,4 @@
 variant,stress_mean_J,stress_worst_J
-heuristic_stress,200.2761,209.0907
-uniform_trained_alphafire,47.9281,134.1846
-adversarial_finetuned_alphafire,48.1414,134.1846
+heuristic_stress,177.5454,279.8919
+uniform_trained_alphafire,58.7294,174.1563
+adversarial_finetuned_alphafire,66.4675,197.3707

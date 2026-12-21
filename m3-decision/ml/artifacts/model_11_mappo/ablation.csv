@@ -1,3 +1,3 @@
 variant,mean_J,return_std
-tuned_heuristic_baseline,22.7541,0.0
-mappo_comparison,27.966,1.119327
+tuned_heuristic_baseline,101.2908,0.0
+mappo_comparison,61.5411,0.874567

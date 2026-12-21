@@ -10,7 +10,7 @@ from typing import Any
 import numpy as np
 
 from .contract import validate_actions
-from .stubs.stub_engine import BURNING, NON_BURNABLE, UNBURNED, StubState, StubWildfireEngine
+from .stubs.stub_engine import BURNING, NON_BURNABLE, UNBURNED, StubState, StubWildfireEngine, _clamp_step_toward, min_water_required
 
 
 def build_candidate_segments(
@@ -78,6 +78,43 @@ def build_candidate_segments(
                 }
             )
 
+    # If any unit is farther than max_move_cells_per_step from the active front, offer a reachable 'move' staging waypoint
+    if burning.size > 0 and state.units and max_candidates >= 2:
+        br0, bc0 = int(burning[0][0]), int(burning[0][1])
+        max_mv = float(engine.max_move_cells_per_step)
+        move_cands: list[dict[str, Any]] = []
+        for u in state.units:
+            # Find nearest burning cell to this unit
+            dists = np.hypot(burning[:, 0] - u.row, burning[:, 1] - u.col)
+            min_idx = int(np.argmin(dists))
+            if float(dists[min_idx]) <= max_mv + 1e-6:
+                continue
+            tr, tc = int(burning[min_idx][0]), int(burning[min_idx][1])
+            mr, mc, _d_act, _reached = _clamp_step_toward(u.row, u.col, tr, tc, 0.9 * max_mv, rows, cols)
+            if state.state[mr, mc] == NON_BURNABLE or engine.landscape["water_mask"][mr, mc] == 1 or engine.landscape["valid_mask"][mr, mc] == 0:
+                # Try 4-connected neighbors of (mr, mc) within range
+                for dr, dc in ((-1, 0), (1, 0), (0, -1), (0, 1), (0, 0)):
+                    nr, nc = mr + dr, mc + dc
+                    if 0 <= nr < rows and 0 <= nc < cols and float(np.hypot(nr - u.row, nc - u.col)) <= max_mv + 1e-6:
+                        if state.state[nr, nc] != NON_BURNABLE and engine.landscape["water_mask"][nr, nc] == 0 and engine.landscape["valid_mask"][nr, nc] == 1:
+                            mr, mc = nr, nc
+                            break
+            if state.state[mr, mc] != NON_BURNABLE and engine.landscape["water_mask"][mr, mc] == 0 and engine.landscape["valid_mask"][mr, mc] == 1:
+                if not any(c["kind"] == "move" and c.get("cells") == [[mr, mc]] for c in move_cands):
+                    move_cands.append(
+                        {
+                            "kind": "move",
+                            "cells": [[mr, mc]],
+                            "amount": 0.0,
+                            "build_time_steps": 0.5,
+                            "feasibility_slack": 1.0,
+                            "priority": 0.5,
+                        }
+                    )
+        if move_cands:
+            keep_tac = max(1, max_candidates - 1 - min(len(move_cands), max(1, max_candidates // 3)))
+            candidates = candidates[:keep_tac] + move_cands[: max(1, max_candidates - 1 - keep_tac)]
+
     # Always include safe 'hold' option
     candidates.append(
         {
@@ -134,8 +171,12 @@ def action_feasibility_mask(
             if kind == "direct_attack" and state.state[r, c] != BURNING:
                 ok = False
                 break
-        if kind in ("drop", "direct_attack") and u.water < max(float(cand.get("amount", 0.5)), 0.5):
+        if kind in ("drop", "direct_attack") and u.water < min_water_required(kind, float(cand.get("amount", 0.0))):
             ok = False
+        if kind != "observe" and cells:
+            cr0, cc0 = int(cells[0][0]), int(cells[0][1])
+            if float(np.hypot(cr0 - u.row, cc0 - u.col)) > float(engine.max_move_cells_per_step) + 1e-6:
+                ok = False
         mask[i] = ok
 
     if not np.any(mask):
@@ -162,21 +203,32 @@ def enforce_safety_gates(
     seen_units: set[int] = set()
 
     for act in proposed_actions:
-        uid = int(act.get("unit_id", -1))
+        if not isinstance(act, dict):
+            violations += 1
+            safe.append({"unit_id": -1, "kind": "hold", "cells": [], "amount": 0.0})
+            continue
+        raw_uid = act.get("unit_id", -1)
+        uid_valid = isinstance(raw_uid, int) and not isinstance(raw_uid, bool) and raw_uid >= 0
+        uid = int(raw_uid) if uid_valid else -1
         errs = validate_actions([act], engine.rows, engine.cols)
-        u = unit_map.get(uid)
-        ok = (not errs) and (u is not None) and (uid not in seen_units)
+        u = unit_map.get(uid) if uid_valid else None
+        ok = (not errs) and uid_valid and (u is not None) and (uid not in seen_units)
         if ok and u is not None:
             seen_units.add(uid)
             kind = str(act["kind"])
             if kind != "hold":
                 if u.cooldown > 0:
                     ok = False
-                if kind in ("drop", "direct_attack") and u.water < max(float(act.get("amount", 0.5)), 0.5):
+                if kind in ("drop", "direct_attack") and u.water < min_water_required(kind, float(act.get("amount", 0.0))):
                     ok = False
-                for rc in act.get("cells", []):
+                cells = act.get("cells", [])
+                if kind != "observe" and cells:
+                    cr0, cc0 = int(cells[0][0]), int(cells[0][1])
+                    if float(np.hypot(cr0 - u.row, cc0 - u.col)) > float(engine.max_move_cells_per_step) + 1e-6:
+                        ok = False
+                for rc in cells:
                     r, c = int(rc[0]), int(rc[1])
-                    if state.state[r, c] == NON_BURNABLE or engine.landscape["water_mask"][r, c] == 1:
+                    if state.state[r, c] == NON_BURNABLE or engine.landscape["valid_mask"][r, c] == 0 or engine.landscape["water_mask"][r, c] == 1:
                         ok = False
                         break
                     if kind == "build_line" and state.state[r, c] != UNBURNED:

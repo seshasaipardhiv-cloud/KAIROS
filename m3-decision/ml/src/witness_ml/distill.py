@@ -53,10 +53,11 @@ class FastDistilledPolicy(nn.Module):
         return logits - (1.0 - feasible_mask) * 1.0e4
 
 
-def build_distilled_from_cfg(cfg: dict[str, Any], max_front_tokens: int = 8) -> FastDistilledPolicy:
+def build_distilled_from_cfg(cfg: dict[str, Any], max_front_tokens: int | None = None) -> FastDistilledPolicy:
     sc = cfg["scenario"]
     m = cfg["model"]
-    cand_start = int(max_front_tokens) + int(sc["max_units"])
+    mft = int(sc["max_front_tokens"] if max_front_tokens is None else max_front_tokens)
+    cand_start = mft + int(sc["max_units"])
     return FastDistilledPolicy(
         cand_start=cand_start,
         max_candidates=int(sc["max_candidates"]),

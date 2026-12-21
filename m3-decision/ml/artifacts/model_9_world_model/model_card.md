@@ -2,10 +2,10 @@
 
 - **Provenance tag:** `simulated-trained`
 - **Compute tier:** `T0` (`device=cpu`)
-- **Git SHA:** `9e5f55f`
-- **Config hash:** `2582cb71c36f56e0651ffd16ed521b508b5053ac3d24a7a09e13d0eee1073a7f`
-- **Params:** `4045` | **Forward FLOPs:** `7744` | **Wall time (s):** `2.662`
-- **ONNX parity max abs diff:** `3.5762786865234375e-07` (`runtime=onnxruntime_cpu`)
+- **Git SHA:** `8d3eff9`
+- **Config hash:** `625d5302716e381c5aa0e16d500df222e52f48a6ce65e3bc1bad38c5cb641c20`
+- **Params:** `4045` | **Forward FLOPs:** `7744` | **Wall time (s):** `1.208`
+- **ONNX parity max abs diff:** `7.152557373046875e-07` (`runtime=onnxruntime_cpu`)
 - **Safety gate bypass:** Never (all actions pass `safety.enforce_safety_gates`)
 - **OOD fallback:** Deterministic `tuned_heuristic_actions`
 
@@ -13,14 +13,14 @@
 
 | Metric | Value |
 | --- | --- |
-| `cvar_025_J` | `0.8244` |
+| `cvar_025_J` | `160.642` |
 | `drift_resync_triggered` | `True` |
 | `gate_violations` | `0` |
-| `heuristic_mean_J` | `22.7541` |
-| `horizon_1_mse` | `0.034284` |
-| `mean_J` | `0.5025` |
-| `p95_latency_ms` | `409.545` |
-| `persistence_h1_mse` | `0.050697` |
+| `heuristic_mean_J` | `101.2908` |
+| `horizon_1_mse` | `0.037386` |
+| `mean_J` | `53.8089` |
+| `p95_latency_ms` | `28.63` |
+| `persistence_h1_mse` | `0.061113` |
 | `survives_kill_criteria` | `True` |
 | `tag` | `simulated-trained` |
 
@@ -28,8 +28,8 @@
 
 | variant | h1_mse | mean_J |
 | --- | --- | --- |
-| persistence_h1 | 0.050697 | 22.7541 |
-| world_model_cem_mpc | 0.034284 | 0.5025 |
+| persistence_h1 | 0.061113 | 101.2908 |
+| world_model_cem_mpc | 0.037386 | 53.8089 |
 
 ## Artifacts
 
@@ -44,3 +44,7 @@
 - Trained strictly on the deterministic stub wildfire engine (`tag=simulated-trained`).
 - Performance on real-world wildfire physics (`m2-physics` integration / real events) is unverified.
 - Offline prototype; no absolute operational bounds claimed.
+
+## Notes
+
+Open-loop multi-step rollout MSE vs persistence is stored in metrics.json['rollout_errors'].

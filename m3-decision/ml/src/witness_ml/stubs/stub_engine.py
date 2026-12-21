@@ -27,6 +27,34 @@ _NEIGHBORS_8 = (
 )
 
 
+def min_water_required(kind: str, amount: float) -> float:
+    """Shared exact minimum water requirement for suppressant actions."""
+    if kind == "drop":
+        return max(float(amount), 1.0)
+    if kind == "direct_attack":
+        return max(float(amount), 0.5)
+    return 0.0
+
+
+def _clamp_step_toward(row: int, col: int, target_r: int, target_c: int, max_cells: float, rows: int, cols: int) -> tuple[int, int, float, bool]:
+    dr = float(target_r - row)
+    dc = float(target_c - col)
+    dist = float(np.hypot(dr, dc))
+    if dist <= max_cells + 1e-6:
+        return int(target_r), int(target_c), dist, True
+    scale = max_cells / max(dist, 1e-9)
+    nr = int(np.clip(round(row + dr * scale), 0, rows - 1))
+    nc = int(np.clip(round(col + dc * scale), 0, cols - 1))
+    # Guarantee clamped discrete move does not exceed max_cells
+    while float(np.hypot(nr - row, nc - col)) > max_cells + 1e-6 and (nr != row or nc != col):
+        if abs(nr - row) >= abs(nc - col) and nr != row:
+            nr += -1 if nr > row else 1
+        elif nc != col:
+            nc += -1 if nc > col else 1
+    actual_d = float(np.hypot(nr - row, nc - col))
+    return nr, nc, actual_d, (nr == target_r and nc == target_c)
+
+
 @dataclass
 class UnitRuntime:
     unit_id: int
@@ -110,11 +138,15 @@ def make_stub_scenario(
     fuel_id = np.where(fuel_load > 2.2, 3, np.where(fuel_load > 1.4, 2, 1)).astype(np.int16)
     road_mask = np.zeros((rows, cols), dtype=np.uint8)
     water_mask = np.zeros((rows, cols), dtype=np.uint8)
-    road_r = max(1, min(rows - 2, int(rows * (0.3 + 0.4 * u(1, 0, 5)))))
-    road_mask[road_r, :] = 1
-    water_c = max(1, min(cols - 2, int(cols * (0.72 + 0.18 * u(2, 0, 6)))))
-    water_mask[:, water_c] = 1
-    water_mask[road_r, water_c] = 0
+    road_r = rows // 2
+    if rows >= 3:
+        road_r = max(1, min(rows - 2, int(rows * (0.3 + 0.4 * u(1, 0, 5)))))
+        road_mask[road_r, :] = 1
+    if cols >= 3:
+        water_c = max(1, min(cols - 2, int(cols * (0.72 + 0.18 * u(2, 0, 6)))))
+        water_mask[:, water_c] = 1
+        if rows >= 3:
+            water_mask[road_r, water_c] = 0
     fuel_id[road_mask == 1] = 5
     fuel_id[water_mask == 1] = 6
 
@@ -240,6 +272,7 @@ class StubWildfireEngine:
         self.seed = int(scenario["seed"])
         self.water_cap = float(cfg["scenario"]["water_capacity"])
         self.cooldown_steps = int(cfg["scenario"]["cooldown_steps"])
+        self.max_move_cells_per_step = float(cfg["scenario"]["max_move_cells_per_step"])
         self.weights = dict(cfg["scenario"]["objective_weights"])
 
     def init_state(self) -> StubState:
@@ -275,9 +308,11 @@ class StubWildfireEngine:
         return state
 
     def step(self, state: StubState, actions: list[dict[str, Any]], record_history: bool = True) -> tuple[StubState, list[dict[str, Any]]]:
+        if state.tick >= self.horizon:
+            raise ValueError(f"Cannot step past scenario horizon (tick={state.tick} >= horizon={self.horizon})")
         nxt = state.copy()
         events: list[dict[str, Any]] = []
-        t_idx = min(nxt.tick, self.horizon - 1)
+        t_idx = nxt.tick
         t_min = float(self.weather["t_min"][t_idx])
 
         # Decay cooldowns
@@ -294,11 +329,17 @@ class StubWildfireEngine:
             u = unit_map.get(uid)
             if u is None or kind == "hold" or kind == "observe":
                 continue
+            reached = True
             if cells:
                 tr, tc = int(cells[0][0]), int(cells[0][1])
-                dist_cells = float(np.hypot(tr - u.row, tc - u.col))
+                nr, nc, dist_cells, reached = _clamp_step_toward(
+                    u.row, u.col, tr, tc, self.max_move_cells_per_step, self.rows, self.cols
+                )
                 nxt.travel_km += dist_cells * self.cell_m / 1000.0
-                u.row, u.col = tr, tc
+                u.row, u.col = nr, nc
+            if not reached:
+                events.append({"kind": "move_clamped", "unit_id": uid, "rc": [u.row, u.col], "target_rc": [int(cells[0][0]), int(cells[0][1])]})
+                continue
             if kind == "build_line":
                 for rc in cells:
                     r, c = int(rc[0]), int(rc[1])
@@ -308,7 +349,10 @@ class StubWildfireEngine:
                         nxt.line_cells += 1
                 u.cooldown = max(u.cooldown, self.cooldown_steps)
             elif kind == "drop":
-                spend = min(u.water, max(amt, 1.0))
+                req = min_water_required("drop", amt)
+                spend = min(u.water, req)
+                if spend < req:
+                    continue
                 u.water = max(0.0, u.water - spend)
                 nxt.water_used += spend
                 for rc in cells:
@@ -319,7 +363,10 @@ class StubWildfireEngine:
                         nxt.state[r, c] = CONTAINED
                 u.cooldown = max(u.cooldown, self.cooldown_steps)
             elif kind == "direct_attack":
-                spend = min(u.water, max(amt, 0.5))
+                req = min_water_required("direct_attack", amt)
+                spend = min(u.water, req)
+                if spend < req:
+                    continue
                 u.water = max(0.0, u.water - spend)
                 nxt.water_used += spend
                 for rc in cells:

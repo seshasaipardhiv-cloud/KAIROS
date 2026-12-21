@@ -15,6 +15,9 @@ scenario:
   max_units: 6
   min_units: 2
   max_candidates: 24
+  max_front_tokens: 12
+  j_scale: 20.0
+  max_move_cells_per_step: 16.0
   water_capacity: 8.0
   cooldown_steps: 2
   objective_weights:
@@ -32,6 +35,7 @@ splits:
   eval_seed_start: 9000
   eval_count: 24
   stress_seed_start: 15000
+  stress_count: 24
 
 model:
   d_model: 128
@@ -67,6 +71,7 @@ world_model:
 adversarial:
   outer_iters: 8
   candidates_per_iter: 24
+  n_select: 8
   diversity_weight: 0.25
   finetune_epochs: 15
 
@@ -87,6 +92,7 @@ distill:
   confidence_threshold: 0.60
 
 eval:
+  eval_steps: 24
   search_budget_sims: 64
   latency_budget_ms: 80.0
   scaling_sizes: [16, 32, 48, 64]

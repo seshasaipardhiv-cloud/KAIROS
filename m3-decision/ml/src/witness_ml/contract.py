@@ -71,6 +71,14 @@ def validate_scenario(scenario: dict[str, Any]) -> list[str]:
     return errs
 
 
+def _is_strict_int(val: Any) -> bool:
+    return isinstance(val, int) and not isinstance(val, bool)
+
+
+def _is_strict_number(val: Any) -> bool:
+    return isinstance(val, (int, float)) and not isinstance(val, bool)
+
+
 def validate_actions(actions: list[dict[str, Any]], rows: int, cols: int) -> list[str]:
     errs: list[str] = []
     for i, act in enumerate(actions):
@@ -80,15 +88,40 @@ def validate_actions(actions: list[dict[str, Any]], rows: int, cols: int) -> lis
         for k in ("unit_id", "kind", "cells", "amount"):
             if k not in act:
                 errs.append(f"actions[{i}] missing '{k}'")
-        if act.get("kind") not in ACTION_KINDS:
-            errs.append(f"actions[{i}].kind '{act.get('kind')}' not in {ACTION_KINDS}")
-        for rc in act.get("cells", []):
-            r, c = int(rc[0]), int(rc[1])
+        uid = act.get("unit_id")
+        if "unit_id" in act and (not _is_strict_int(uid) or uid < 0):
+            errs.append(f"actions[{i}].unit_id must be non-negative int, got {uid!r}")
+        kind = act.get("kind")
+        if kind not in ACTION_KINDS:
+            errs.append(f"actions[{i}].kind '{kind}' not in {ACTION_KINDS}")
+        cells = act.get("cells")
+        if "cells" in act and not isinstance(cells, (list, tuple)):
+            errs.append(f"actions[{i}].cells must be list/tuple")
+            cells = []
+        elif cells is None:
+            cells = []
+        if kind in ("move", "build_line", "drop", "direct_attack") and len(cells) == 0:
+            errs.append(f"actions[{i}].cells must be non-empty for kind '{kind}'")
+        for ci, rc in enumerate(cells):
+            if not isinstance(rc, (list, tuple)) or len(rc) != 2:
+                errs.append(f"actions[{i}].cells[{ci}] must be [row, col] pair, got {rc!r}")
+                continue
+            r, c = rc[0], rc[1]
+            if not _is_strict_int(r) or not _is_strict_int(c):
+                errs.append(f"actions[{i}].cells[{ci}] coordinates must be ints, got {rc!r}")
+                continue
             if not (0 <= r < rows and 0 <= c < cols):
                 errs.append(f"actions[{i}] cell ({r},{c}) out of bounds ({rows},{cols})")
-        amt = float(act.get("amount", 0.0))
-        if not np.isfinite(amt) or amt < 0.0:
-            errs.append(f"actions[{i}].amount must be finite and >= 0, got {amt}")
+        amt = act.get("amount")
+        if "amount" in act:
+            if not _is_strict_number(amt):
+                errs.append(f"actions[{i}].amount must be finite number, got {amt!r}")
+            else:
+                amt_f = float(amt)
+                if not np.isfinite(amt_f) or amt_f < 0.0:
+                    errs.append(f"actions[{i}].amount must be finite and >= 0, got {amt_f}")
+                elif kind in ("drop", "direct_attack") and amt_f <= 0.0:
+                    errs.append(f"actions[{i}].amount must be > 0 for kind '{kind}', got {amt_f}")
     return errs
 
 
@@ -101,6 +134,15 @@ def validate_arrival_fields(arrs: dict[str, np.ndarray], shape: tuple[int, int])
         a = arrs[k]
         if a.shape != shape or str(a.dtype) != "float32" or not a.flags["C_CONTIGUOUS"]:
             errs.append(f"ArrivalFields.{k} invalid shape/dtype/contiguity: {a.shape}, {a.dtype}")
+            continue
+        if k != "burn_prob":
+            if np.any(np.isnan(a)) or np.any(np.isneginf(a)) or np.any(a < -1e-6):
+                errs.append(f"ArrivalFields.{k} must have no NaN/-inf/negative values")
+    if all(k in arrs for k in ("p20_min", "p50_min", "p80_min")):
+        p20, p50, p80 = arrs["p20_min"], arrs["p50_min"], arrs["p80_min"]
+        if p20.shape == shape and p50.shape == shape and p80.shape == shape:
+            if np.any(p20 > p50 + 1e-5) or np.any(p50 > p80 + 1e-5):
+                errs.append("ArrivalFields quantiles must satisfy p20_min <= p50_min <= p80_min")
     if "burn_prob" in arrs:
         bp = arrs["burn_prob"]
         if np.any(~np.isfinite(bp)) or float(bp.min()) < -1e-6 or float(bp.max()) > 1.0 + 1e-6:
@@ -113,9 +155,22 @@ def validate_metrics(metrics: dict[str, Any]) -> list[str]:
     for k in REQUIRED_METRICS_KEYS:
         if k not in metrics:
             errs.append(f"Metrics missing '{k}'")
+    for k in ("burned_ha", "water_units", "travel_km", "assets_lost"):
+        if k in metrics:
+            v = metrics[k]
+            if not _is_strict_number(v) or not np.isfinite(float(v)) or float(v) < 0.0:
+                errs.append(f"Metrics.{k} must be finite and >= 0, got {v!r}")
+    if "J" in metrics:
+        jv = metrics["J"]
+        if not _is_strict_number(jv) or not np.isfinite(float(jv)):
+            errs.append(f"Metrics.J must be finite number, got {jv!r}")
+    if "line_cells" in metrics:
+        lc = metrics["line_cells"]
+        if not _is_strict_int(lc) or lc < 0:
+            errs.append(f"Metrics.line_cells must be non-negative int, got {lc!r}")
     tc = metrics.get("t_contain_min")
-    if tc is not None and not isinstance(tc, (int, float)):
-        errs.append("Metrics.t_contain_min must be numeric or null")
+    if tc is not None and (not _is_strict_number(tc) or not np.isfinite(float(tc)) or float(tc) < 0.0):
+        errs.append(f"Metrics.t_contain_min must be finite >= 0 or null, got {tc!r}")
     if not isinstance(metrics.get("run_hash"), str) or not metrics.get("run_hash"):
         errs.append("Metrics.run_hash must be non-empty string")
     return errs

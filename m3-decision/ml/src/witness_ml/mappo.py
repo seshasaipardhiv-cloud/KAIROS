@@ -61,10 +61,11 @@ class MAPPONet(nn.Module):
         return masked_logits, value
 
 
-def build_mappo_from_cfg(cfg: dict[str, Any], max_front_tokens: int = 8) -> MAPPONet:
+def build_mappo_from_cfg(cfg: dict[str, Any], max_front_tokens: int | None = None) -> MAPPONet:
     m = cfg["model"]
     sc = cfg["scenario"]
-    cand_start = int(max_front_tokens) + int(sc["max_units"])
+    mft = int(sc["max_front_tokens"] if max_front_tokens is None else max_front_tokens)
+    cand_start = mft + int(sc["max_units"])
     return MAPPONet(
         d_model=int(m["d_model"]),
         n_heads=int(m["n_heads"]),
@@ -128,11 +129,12 @@ def train_mappo(
     device: torch.device,
     seed: int = 0,
     max_steps: int = 6,
-    j_scale: float = 20.0,
+    j_scale: float | None = None,
 ) -> dict[str, Any]:
     """Train action-masked MAPPO comparison baseline and track instability metrics honestly."""
     mp = cfg["mappo"]
     max_c = int(cfg["scenario"]["max_candidates"])
+    j_sc = float(cfg["scenario"]["j_scale"] if j_scale is None else j_scale)
     opt = torch.optim.Adam(net.parameters(), lr=float(mp["lr"]))
     rng = np.random.Generator(np.random.PCG64(int(seed)))
     gamma = float(mp["gamma"])
@@ -186,7 +188,7 @@ def train_mappo(
                     total_gate_blocks += viol
                     st, _ = eng.step(st, safe, record_history=False)
                     cur_J = float(eng.compute_metrics(st)["J"])
-                    rew = -(cur_J - prev_J) / max(j_scale, 1.0)
+                    rew = -(cur_J - prev_J) / max(j_sc, 1.0)
                     prev_J = cur_J
                     ep_r_sum += rew
                     ep_steps.append((step_records, rew))
@@ -213,6 +215,10 @@ def train_mappo(
                     buf_ret.append(ret)
 
         update_returns.append(float(np.mean(ep_rets)))
+        if not buf_tok:
+            update_losses.append(0.0)
+            update_clip_fracs.append(0.0)
+            continue
         toks = torch.from_numpy(np.stack(buf_tok)).to(device)
         vms = torch.from_numpy(np.stack(buf_vm)).to(device)
         fms = torch.from_numpy(np.stack(buf_fm)).to(device)
@@ -220,7 +226,10 @@ def train_mappo(
         old_lp_t = torch.tensor(buf_oldlp, dtype=torch.float32, device=device)
         adv_t = torch.tensor(buf_adv, dtype=torch.float32, device=device)
         ret_t = torch.tensor(buf_ret, dtype=torch.float32, device=device)
-        adv_t = (adv_t - adv_t.mean()) / (adv_t.std() + 1e-6)
+        if adv_t.numel() > 1:
+            adv_t = (adv_t - adv_t.mean()) / (adv_t.std(unbiased=False) + 1e-6)
+        else:
+            adv_t = adv_t - adv_t.mean()
 
         net.train()
         logits, values = net(toks, vms, fms)

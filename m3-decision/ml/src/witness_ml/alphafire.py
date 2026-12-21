@@ -38,8 +38,13 @@ def quantile_huber_loss(
 
 def cvar_from_quantiles(quantiles: np.ndarray, alpha: float = 0.25) -> float:
     """Lower-tail CVaR_alpha of return quantiles (higher is better, i.e., -loss_J)."""
+    a = float(alpha)
+    if not math.isfinite(a) or not (0.0 < a <= 1.0):
+        raise ValueError(f"cvar alpha must be in (0, 1], got {alpha!r}")
     q = np.sort(np.asarray(quantiles, dtype=np.float64).ravel())
-    k = max(1, int(math.ceil(float(alpha) * q.size)))
+    if q.size == 0:
+        raise ValueError("cvar_from_quantiles requires a non-empty quantile array")
+    k = max(1, int(math.ceil(a * q.size)))
     return float(np.mean(q[:k]))
 
 
@@ -86,14 +91,21 @@ class AlphaFireNet(nn.Module):
         pooled_exp = pooled.unsqueeze(1).expand(-1, self.max_candidates, -1)
         logits = self.policy_head(torch.cat([cand_emb, pooled_exp], dim=-1)).squeeze(-1)
         masked_logits = logits - (1.0 - feasible_mask) * 1.0e4
-        quantiles = self.value_head(pooled)
+        raw_q = self.value_head(pooled)
+        if self.n_quantiles > 1:
+            q0 = raw_q[:, :1]
+            deltas = F.softplus(raw_q[:, 1:])
+            quantiles = torch.cat([q0, q0 + torch.cumsum(deltas, dim=-1)], dim=-1)
+        else:
+            quantiles = raw_q
         return masked_logits, quantiles
 
 
-def build_alphafire_from_cfg(cfg: dict[str, Any], max_front_tokens: int = 8) -> AlphaFireNet:
+def build_alphafire_from_cfg(cfg: dict[str, Any], max_front_tokens: int | None = None) -> AlphaFireNet:
     m = cfg["model"]
     sc = cfg["scenario"]
-    cand_start = int(max_front_tokens) + int(sc["max_units"])
+    mft = int(sc["max_front_tokens"] if max_front_tokens is None else max_front_tokens)
+    cand_start = mft + int(sc["max_units"])
     return AlphaFireNet(
         d_model=int(m["d_model"]),
         n_heads=int(m["n_heads"]),
@@ -160,7 +172,7 @@ def mcts_search_for_unit(
     cfg: dict[str, Any],
     device: torch.device,
     n_simulations: int | None = None,
-    j_scale: float = 20.0,
+    j_scale: float | None = None,
 ) -> tuple[int, np.ndarray, float, list[dict[str, Any]]]:
     """Progressive-widening PUCT MCTS over masked feasible candidates for one unit.
 
@@ -168,6 +180,7 @@ def mcts_search_for_unit(
     """
     af = cfg["alphafire"]
     max_c = int(cfg["scenario"]["max_candidates"])
+    j_sc = float(cfg["scenario"]["j_scale"] if j_scale is None else j_scale)
     c_puct = float(af["c_puct"])
     pw_k = float(af["pw_k"])
     pw_alpha = float(af["pw_alpha"])
@@ -218,10 +231,12 @@ def mcts_search_for_unit(
         act = candidate_to_action(unit_id, cands[best_child.action_idx])
         s_next, _ = engine.step(state, prefix_actions + [act], record_history=False)
         for _d in range(max(0, rollout_depth - 1)):
+            if s_next.tick >= engine.horizon:
+                break
             h_acts, _ = tuned_heuristic_actions(engine, s_next, arrival_fields, max_candidates=max_c)
             s_next, _ = engine.step(s_next, h_acts, record_history=False)
         leaf_j = float(engine.compute_metrics(s_next)["J"])
-        leaf_ret = -leaf_j / max(j_scale, 1.0)
+        leaf_ret = -leaf_j / max(j_sc, 1.0)
         # Blend rollout return with leaf network CVaR estimate if within horizon
         if s_next.tick < engine.horizon and len(s_next.units) > 0:
             leaf_cands = build_candidate_segments(engine, s_next, arrival_fields, max_candidates=max_c)
@@ -296,10 +311,11 @@ def collect_warmstart_samples(
     scenarios: list[tuple[dict[str, np.ndarray], dict[str, np.ndarray], dict[str, Any], dict[str, np.ndarray]]],
     cfg: dict[str, Any],
     max_steps_per_scenario: int = 4,
-    j_scale: float = 20.0,
+    j_scale: float | None = None,
 ) -> tuple[list[dict[str, Any]], np.ndarray]:
     """Collect imitation targets from the non-ML full-rollout planner + state summaries for OOD fitting."""
     max_c = int(cfg["scenario"]["max_candidates"])
+    j_sc = float(cfg["scenario"]["j_scale"] if j_scale is None else j_scale)
     samples: list[dict[str, Any]] = []
     summaries: list[np.ndarray] = []
 
@@ -311,7 +327,7 @@ def collect_warmstart_samples(
             cands = build_candidate_segments(eng, st, arr, max_candidates=max_c)
             teacher_acts, _ = full_rollout_actions(eng, st, arr, max_candidates=max_c, rollout_depth=2)
             s_next, _ = eng.step(st, teacher_acts, record_history=False)
-            ret = -float(eng.compute_metrics(s_next)["J"]) / max(j_scale, 1.0)
+            ret = -float(eng.compute_metrics(s_next)["J"]) / max(j_sc, 1.0)
             for ui, act in enumerate(teacher_acts):
                 feas = action_feasibility_mask(eng, st, ui, cands)
                 tok_pack = build_tokens(eng, st, arr, cands, active_unit_idx=ui)

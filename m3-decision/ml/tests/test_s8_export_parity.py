@@ -3,6 +3,8 @@ import tempfile
 import unittest
 from pathlib import Path
 
+import onnxruntime as ort
+import numpy as np
 import torch
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -23,7 +25,7 @@ class TestS8ExportParity(unittest.TestCase):
         set_deterministic(81)
         cfg = load_tier_config("T0")
         max_c = int(cfg["scenario"]["max_candidates"])
-        n_tok = 8 + int(cfg["scenario"]["max_units"]) + max_c
+        n_tok = int(cfg["scenario"]["max_front_tokens"]) + int(cfg["scenario"]["max_units"]) + max_c
         tol = float(cfg["eval"]["onnx_parity_tol"])
 
         toks = torch.randn(1, n_tok, TOKEN_DIM)
@@ -43,6 +45,21 @@ class TestS8ExportParity(unittest.TestCase):
                 parity_tol=tol,
             )
             self.assertTrue(r_af["parity_passed"])
+            self.assertTrue(r_af["dynamic_batch"])
+            self.assertIn(4, r_af["batches_verified"])
+            # Explicit B=4 distinct-row onnxruntime check
+            sess = ort.InferenceSession(str(base / "alphafire.onnx"), providers=["CPUExecutionProvider"])
+            out_b4 = sess.run(
+                ["policy_logits", "value_quantiles"],
+                {
+                    "tokens": np.random.default_rng(1).standard_normal((4, n_tok, TOKEN_DIM), dtype=np.float32),
+                    "valid_mask": np.ones((4, n_tok), dtype=np.float32),
+                    "feasible_mask": np.ones((4, max_c), dtype=np.float32),
+                },
+            )
+            self.assertEqual(out_b4[0].shape, (4, max_c))
+            self.assertEqual(out_b4[1].shape, (4, int(cfg["model"]["n_quantiles"])))
+            self.assertTrue(np.all(np.diff(out_b4[1], axis=1) >= -1e-6))
 
             r_wm = export_and_verify_onnx(
                 LatentWorldModel(latent_dim=cfg["model"]["latent_dim"], hidden_dim=cfg["model"]["hidden_dim"]),
@@ -53,6 +70,7 @@ class TestS8ExportParity(unittest.TestCase):
                 parity_tol=tol,
             )
             self.assertTrue(r_wm["parity_passed"])
+            self.assertIn(4, r_wm["batches_verified"])
 
             r_mp = export_and_verify_onnx(
                 build_mappo_from_cfg(cfg),
@@ -63,6 +81,7 @@ class TestS8ExportParity(unittest.TestCase):
                 parity_tol=tol,
             )
             self.assertTrue(r_mp["parity_passed"])
+            self.assertIn(4, r_mp["batches_verified"])
 
             r_ds = export_and_verify_onnx(
                 build_distilled_from_cfg(cfg),
@@ -73,6 +92,7 @@ class TestS8ExportParity(unittest.TestCase):
                 parity_tol=tol,
             )
             self.assertTrue(r_ds["parity_passed"])
+            self.assertIn(4, r_ds["batches_verified"])
 
 
 if __name__ == "__main__":

@@ -29,12 +29,14 @@ def export_and_verify_onnx(
     model_cpu = model.to(torch.device("cpu")).eval()
     inputs_cpu = tuple(t.detach().to(torch.device("cpu")) for t in sample_inputs)
 
+    dynamic_axes = {name: {0: "batch"} for name in list(input_names) + list(output_names)}
     torch.onnx.export(
         model_cpu,
         inputs_cpu,
         str(out),
         input_names=input_names,
         output_names=output_names,
+        dynamic_axes=dynamic_axes,
         opset_version=int(opset_version),
         do_constant_folding=True,
         dynamo=False,
@@ -43,18 +45,26 @@ def export_and_verify_onnx(
     onnx_model = onnx.load(str(out))
     onnx.checker.check_model(onnx_model)
 
-    with torch.no_grad():
-        pt_out = model_cpu(*inputs_cpu)
-    pt_tuple = pt_out if isinstance(pt_out, tuple) else (pt_out,)
+    def _check_batch(batch_inputs: tuple[torch.Tensor, ...]) -> float:
+        with torch.no_grad():
+            pt_out = model_cpu(*batch_inputs)
+        pt_tuple = pt_out if isinstance(pt_out, tuple) else (pt_out,)
+        feed = {name: t.numpy() for name, t in zip(input_names, batch_inputs)}
+        ort_outs = sess.run(output_names, feed)
+        diff_max = 0.0
+        for pt_t, ort_a in zip(pt_tuple, ort_outs):
+            diff = float(np.max(np.abs(pt_t.numpy() - np.asarray(ort_a))))
+            diff_max = max(diff_max, diff)
+        return diff_max
 
     sess = ort.InferenceSession(str(out), providers=["CPUExecutionProvider"])
-    feed = {name: t.numpy() for name, t in zip(input_names, inputs_cpu)}
-    ort_outs = sess.run(output_names, feed)
-
-    max_diff = 0.0
-    for pt_t, ort_a in zip(pt_tuple, ort_outs):
-        diff = float(np.max(np.abs(pt_t.numpy() - np.asarray(ort_a))))
-        max_diff = max(max_diff, diff)
+    max_diff = _check_batch(inputs_cpu)
+    batch_verified = [int(inputs_cpu[0].shape[0])]
+    if int(inputs_cpu[0].shape[0]) == 1:
+        b4_inputs = tuple(t.repeat(4, *([1] * (t.ndim - 1))) for t in inputs_cpu)
+        max_diff_b4 = _check_batch(b4_inputs)
+        max_diff = max(max_diff, max_diff_b4)
+        batch_verified.append(4)
 
     passed = max_diff <= float(parity_tol)
     if not passed:
@@ -68,6 +78,8 @@ def export_and_verify_onnx(
         "size_bytes": int(out.stat().st_size),
         "opset_version": int(opset_version),
         "runtime": "onnxruntime_cpu",
+        "dynamic_batch": True,
+        "batches_verified": batch_verified,
         "max_abs_diff": float(max_diff),
         "parity_tol": float(parity_tol),
         "parity_passed": bool(passed),

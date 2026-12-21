@@ -17,7 +17,7 @@ from .safety import action_feasibility_mask, build_candidate_segments, enforce_s
 from .stubs.stub_engine import StubState, StubWildfireEngine
 
 ACTION_FEAT_DIM = 8
-_KIND_IDX = {"hold": 0, "observe": 1, "drop": 2, "build_line": 3, "direct_attack": 4}
+_KIND_IDX = {"hold": 0, "observe": 1, "drop": 2, "build_line": 3, "direct_attack": 4, "move": 1}
 
 
 def encode_actions_vector(
@@ -133,10 +133,11 @@ def collect_world_model_transitions(
     scenarios: list[tuple[dict[str, np.ndarray], dict[str, np.ndarray], dict[str, Any], dict[str, np.ndarray]]],
     cfg: dict[str, Any],
     max_steps: int = 8,
-    j_scale: float = 20.0,
+    j_scale: float | None = None,
 ) -> list[dict[str, Any]]:
     """Collect deterministic transition trajectories using the heuristic planner + random safe probes."""
     max_c = int(cfg["scenario"]["max_candidates"])
+    j_sc = float(cfg["scenario"]["j_scale"] if j_scale is None else j_scale)
     trajs: list[dict[str, Any]] = []
     for land, wea, scen, arr in scenarios:
         eng = StubWildfireEngine(land, wea, scen, cfg)
@@ -150,7 +151,7 @@ def collect_world_model_transitions(
             nxt, _ = eng.step(st, acts, record_history=False)
             ns_vec = extract_summary_vector(eng, nxt, arr)
             cur_J = float(eng.compute_metrics(nxt)["J"])
-            rew = -(cur_J - prev_J) / max(j_scale, 1.0)
+            rew = -(cur_J - prev_J) / max(j_sc, 1.0)
             s_list.append(s_vec)
             a_list.append(a_vec)
             r_list.append(np.float32(rew))
@@ -285,40 +286,53 @@ def cem_latent_mpc_actions(
         fi = [int(i) for i in np.argwhere(fm).ravel()]
         feas_lists.append(fi if fi else [len(cands) - 1])
 
-    # Categorical sampling distribution over first-step candidate indices per unit
-    probs = [np.ones(len(fi), dtype=np.float64) / len(fi) for fi in feas_lists]
+    # Per-step, per-unit categorical distributions across horizon H (true sequence MPC)
+    n_units = len(state.units)
+    cand_vecs = np.stack(
+        [encode_actions_vector([candidate_to_action(0, c)], engine.rows, engine.cols) for c in cands],
+        axis=0,
+    ).astype(np.float32)  # (C, ACTION_FEAT_DIM)
+    probs = [
+        [np.ones(len(fi), dtype=np.float64) / len(fi) for fi in feas_lists]
+        for _h in range(horizon)
+    ]
     model.eval()
     with torch.no_grad():
         z0 = model.encoder(torch.from_numpy(s_vec).unsqueeze(0).to(device))
         best_return = -1e18
-        best_choice = [fi[0] for fi in feas_lists]
+        best_first_choice = [fi[0] for fi in feas_lists]
 
         for _ in range(iters):
-            pop_choices = []
+            # Sample sequences: shape (horizon, pop, n_units)
+            seq_choices: list[list[list[int]]] = []
+            z = z0.expand(pop, -1).clone()
             pop_returns = np.zeros(pop, dtype=np.float64)
-            for p_i in range(pop):
-                choice = [int(rng.choice(feas_lists[ui], p=probs[ui])) for ui in range(len(state.units))]
-                acts = [candidate_to_action(state.units[ui].unit_id, cands[choice[ui]]) for ui in range(len(state.units))]
-                a_vec = torch.from_numpy(encode_actions_vector(acts, engine.rows, engine.cols)).unsqueeze(0).to(device)
-                z = z0
-                ret_sum = 0.0
-                for _h in range(horizon):
-                    z, r_pred = model.step_latent(z, a_vec)
-                    ret_sum += float(r_pred.item())
-                pop_choices.append(choice)
-                pop_returns[p_i] = ret_sum
-                if ret_sum > best_return:
-                    best_return = ret_sum
-                    best_choice = choice
+            for h in range(horizon):
+                step_choices = []
+                a_batch = np.zeros((pop, ACTION_FEAT_DIM), dtype=np.float32)
+                for p_i in range(pop):
+                    choice_p = [int(rng.choice(feas_lists[ui], p=probs[h][ui])) for ui in range(n_units)]
+                    step_choices.append(choice_p)
+                    a_batch[p_i] = np.mean(cand_vecs[choice_p], axis=0)
+                seq_choices.append(step_choices)
+                a_t = torch.from_numpy(a_batch).to(device)
+                z, r_pred = model.step_latent(z, a_t)
+                pop_returns += r_pred.cpu().numpy().astype(np.float64)
+
+            top_p = int(np.argmax(pop_returns))
+            if float(pop_returns[top_p]) > best_return:
+                best_return = float(pop_returns[top_p])
+                best_first_choice = list(seq_choices[0][top_p])
 
             elite_idx = np.argsort(pop_returns)[-elites:]
-            for ui, fi in enumerate(feas_lists):
-                counts = np.full(len(fi), 1e-3, dtype=np.float64)
-                for ei in elite_idx:
-                    pos = fi.index(pop_choices[int(ei)][ui])
-                    counts[pos] += 1.0
-                probs[ui] = counts / counts.sum()
+            for h in range(horizon):
+                for ui, fi in enumerate(feas_lists):
+                    counts = np.full(len(fi), 1e-3, dtype=np.float64)
+                    for ei in elite_idx:
+                        pos = fi.index(seq_choices[h][int(ei)][ui])
+                        counts[pos] += 1.0
+                    probs[h][ui] = counts / counts.sum()
 
-    raw_acts = [candidate_to_action(state.units[ui].unit_id, cands[best_choice[ui]]) for ui in range(len(state.units))]
+    raw_acts = [candidate_to_action(state.units[ui].unit_id, cands[best_first_choice[ui]]) for ui in range(n_units)]
     safe, viol = enforce_safety_gates(engine, state, raw_acts)
     return safe, viol, False
