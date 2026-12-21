@@ -61,6 +61,10 @@ node_modules/
 .next/
 out/
 
+# Rust build output and local package cache
+**/target/
+/m2-physics/.cargo-home/
+
 # IDE & OS
 .vscode/
 .idea/
