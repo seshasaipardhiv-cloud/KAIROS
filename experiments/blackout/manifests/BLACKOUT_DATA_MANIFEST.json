@@ -1,0 +1,429 @@
+{
+  "mission": "KAIROS \u2014 THE BLACKOUT",
+  "generated_utc": "2026-12-21T09:04:29.619584+00:00",
+  "provenance_tag": "simulated",
+  "grid": {
+    "rows": 64,
+    "cols": 64,
+    "cell_m": 100.0,
+    "dt_min": 10.0
+  },
+  "raw_zip_path": "data/blackout/raw/PS1_THE_BLACKOUT_Wind_Shift_Datasets.zip",
+  "raw_zip_sha256": "ECC1ED79B0552878BA48B84152E3237C7B8B811C6AA6060655DC225BC7123E08",
+  "source_files": {
+    "calibration_truth.csv": {
+      "bytes": 512096,
+      "sha256": "714E413E4E30CCAD68E75DFAD3582C51ED493F14183B1FC38169B50D390A41FA"
+    },
+    "checkpoints.csv": {
+      "bytes": 363,
+      "sha256": "822E009F9234B89CEC03F8D5C046615C6830458CF98E1792B0CFB9CE3937DB77"
+    },
+    "core_reference/historical_transitions.csv": {
+      "bytes": 422732,
+      "sha256": "6D9E1701BD7A789B891DC5E61C5715A72F71D27877876AE40F7BFFCE459E3744"
+    },
+    "core_reference/resources.csv": {
+      "bytes": 169,
+      "sha256": "97C6B4686413EA65EED007C21B7BF5C688BA43D4C2E9709F4E134B7FAB1E3D7B"
+    },
+    "core_reference/terrain.csv": {
+      "bytes": 183777,
+      "sha256": "8429997840AC8EF97A2FE3C2A8E53D4553E62D5B45076F6BB939E1F9296E73CA"
+    },
+    "core_reference/weather.csv": {
+      "bytes": 70857,
+      "sha256": "0754C27A5D2428B8646AE12B848071268E60338EB886F53A8AE46DABF18233AB"
+    },
+    "scenario_catalog.csv": {
+      "bytes": 148,
+      "sha256": "540100748F91166CC35E2CC0B4A731C93C2EC1F11D9A56A948F528502FC9F166"
+    },
+    "sensor_sources.csv": {
+      "bytes": 409,
+      "sha256": "89C02ED44E4312FCCF2F9D032E92047094D2F8CAA26D962314A6F44CBB246975"
+    },
+    "thermal_packets.csv": {
+      "bytes": 3693413,
+      "sha256": "1AB771D23B1EB62FD5D2DA2C8622960797A455D2CF562829A221EDBD40BF8071"
+    },
+    "weather_packets.csv": {
+      "bytes": 298769,
+      "sha256": "038E5EA616394E53B2EE4A2889AA9B0B0474C5372277E16FE5E4CB5815347464"
+    }
+  },
+  "tables": {
+    "terrain": {
+      "raw_rows": 4186,
+      "exact_duplicates_removed": 90,
+      "clean_rows": 4096,
+      "conflicting_duplicate_cell_ids": 0,
+      "coord_mismatch_x": 0,
+      "coord_mismatch_y": 0,
+      "elevation_units_raw": {
+        "m": 4000,
+        "ft": 186
+      },
+      "elevation_ft_converted_after_dedup": 180,
+      "elevation_m_min": 1482.14,
+      "elevation_m_max": 2343.32,
+      "slope_deg_max": 34.219,
+      "fuel_density_sentinel_neg999": 70,
+      "fuel_density_oor": 0,
+      "fuel_density_missing_total": 70,
+      "fuel_moisture_null_raw": 130,
+      "fuel_moisture_sentinel_neg999": 0,
+      "fuel_moisture_oor": 0,
+      "land_cover_counts_clean": {
+        "forest": 1870,
+        "grass": 1015,
+        "shrub": 1005,
+        "rock": 206
+      },
+      "grid_orientation_note": "Raw CSV: row = idx // 64, col = idx % 64; x_m = col*100 (East), y_m = row*100 (North, verified empirically on CAL01 wind-shift steps 30/42). North-up visualization flips rows vertically (display_row = 63 - data_row)."
+    },
+    "thermal_packets": {
+      "raw_rows": 60533,
+      "exact_duplicates_removed": 1354,
+      "clean_rows": 59179,
+      "conflicting_duplicate_packet_ids": 0,
+      "by_scenario_clean": {
+        "BLIND02": 19739,
+        "CAL01": 19732,
+        "BLIND01": 19708
+      },
+      "units_raw": {
+        "fraction": 32755,
+        "pct": 27778
+      },
+      "null_thermal_value": 1923,
+      "sentinel_neg999": 2049,
+      "negative_non_sentinel": 356,
+      "normalized_gt_1": 684,
+      "low_quality_lt_0_5": 5668,
+      "impossible_chronology_avail_lt_event": 0,
+      "valid_rows_total": 54167,
+      "valid_fraction": 0.91531,
+      "event_step_range": [
+        0,
+        72
+      ],
+      "available_step_range": [
+        0,
+        84
+      ],
+      "delay_steps_summary": {
+        "mean": 2.588,
+        "median": 2.0,
+        "p90": 6.0,
+        "p95": 9.0,
+        "max": 12,
+        "delayed_gt_0_count": 45690,
+        "delayed_gt_3_count": 14334,
+        "delayed_gt_6_count": 5354
+      },
+      "norm_range_excl_null_sentinel": [
+        -0.35,
+        1.9
+      ],
+      "by_source": {
+        "DRONE_A": {
+          "clean_rows": 13635,
+          "valid_rows": 12484,
+          "null_rows": 451,
+          "sentinel_neg999": 469,
+          "neg_non_sentinel": 73,
+          "gt_one": 158,
+          "low_quality_lt_0_5": 1019,
+          "delay_mean": 2.6,
+          "delay_median": 2.0,
+          "delay_p95": 9.0,
+          "delay_max": 12,
+          "quality_hint_mean": 0.792
+        },
+        "DRONE_B": {
+          "clean_rows": 13410,
+          "valid_rows": 12284,
+          "null_rows": 406,
+          "sentinel_neg999": 471,
+          "neg_non_sentinel": 88,
+          "gt_one": 161,
+          "low_quality_lt_0_5": 1755,
+          "delay_mean": 2.599,
+          "delay_median": 2.0,
+          "delay_p95": 9.0,
+          "delay_max": 12,
+          "quality_hint_mean": 0.745
+        },
+        "GROUND_A": {
+          "clean_rows": 18492,
+          "valid_rows": 16919,
+          "null_rows": 581,
+          "sentinel_neg999": 651,
+          "neg_non_sentinel": 125,
+          "gt_one": 216,
+          "low_quality_lt_0_5": 1920,
+          "delay_mean": 2.595,
+          "delay_median": 2.0,
+          "delay_p95": 9.0,
+          "delay_max": 12,
+          "quality_hint_mean": 0.766
+        },
+        "SAT_A": {
+          "clean_rows": 13642,
+          "valid_rows": 12480,
+          "null_rows": 485,
+          "sentinel_neg999": 458,
+          "neg_non_sentinel": 70,
+          "gt_one": 149,
+          "low_quality_lt_0_5": 974,
+          "delay_mean": 2.557,
+          "delay_median": 2.0,
+          "delay_p95": 9.0,
+          "delay_max": 12,
+          "quality_hint_mean": 0.794
+        }
+      }
+    },
+    "weather_packets": {
+      "raw_rows": 4087,
+      "exact_duplicates_removed": 171,
+      "clean_rows": 3916,
+      "conflicting_duplicate_packet_ids": 0,
+      "by_scenario_clean": {
+        "CAL01": 1314,
+        "BLIND02": 1302,
+        "BLIND01": 1300
+      },
+      "speed_units_raw": {
+        "km/h": 2063,
+        "m/s": 2024
+      },
+      "unique_stations": 64,
+      "ws_null": 177,
+      "ws_sentinel_neg999": 52,
+      "ws_negative_non_sentinel": 44,
+      "ws_valid": 3643,
+      "dir_null": 157,
+      "dir_sentinel_neg999": 57,
+      "dir_invalid_range": 129,
+      "dir_invalid_sample_values": [
+        -45.0,
+        400.0,
+        721.0
+      ],
+      "dir_valid": 3573,
+      "temp_null": 192,
+      "temp_sentinel_neg999": 56,
+      "temp_suspect": 0,
+      "rh_null": 159,
+      "rh_sentinel_neg999": 61,
+      "rh_suspect": 95,
+      "impossible_chronology": 0,
+      "wind_convention": "CONTRACT_v0.1.md: wind_to_deg = (wind_from_deg + 180) mod 360; invalid angles flagged NaN, never wrapped",
+      "wind_to_ms_range_valid": [
+        3.053,
+        95.0
+      ]
+    },
+    "reference_weather": {
+      "raw_rows": 1571,
+      "exact_duplicates_removed": 35,
+      "clean_rows": 1536,
+      "unique_stations": 64,
+      "hour_range": [
+        0,
+        23
+      ],
+      "speed_units_raw": {
+        "km/h": 815,
+        "m/s": 756
+      },
+      "ws_null": 75,
+      "dir_invalid_range": 0,
+      "wind_from_deg_median": 92.92,
+      "wind_speed_ms_median": 6.507,
+      "usage_note": "Historical reference diurnal climatology only; NOT used for future scenario-specific wind shifts."
+    },
+    "historical_transitions": {
+      "raw_rows": 12120,
+      "exact_duplicates_removed": 120,
+      "clean_rows": 12000,
+      "unique_scenario_id": 120,
+      "scenario_id_range": [
+        0,
+        119
+      ],
+      "moisture_missing_raw": 303,
+      "moisture_missing_clean": 300,
+      "positive_rate_clean": 0.19667,
+      "group_rule": "scenario_id is a GROUP identifier ONLY for GroupKFold; strictly excluded from model features."
+    },
+    "resources": {
+      "count": 6,
+      "units": [
+        {
+          "unit_id": "U1",
+          "start_cell": "C0000",
+          "start_row": 0,
+          "start_col": 0,
+          "speed_m_per_min": 90,
+          "capacity_cells": 8,
+          "cooldown_min": 30
+        },
+        {
+          "unit_id": "U2",
+          "start_cell": "C0063",
+          "start_row": 0,
+          "start_col": 63,
+          "speed_m_per_min": 80,
+          "capacity_cells": 10,
+          "cooldown_min": 40
+        },
+        {
+          "unit_id": "U3",
+          "start_cell": "C4032",
+          "start_row": 63,
+          "start_col": 0,
+          "speed_m_per_min": 70,
+          "capacity_cells": 12,
+          "cooldown_min": 45
+        },
+        {
+          "unit_id": "U4",
+          "start_cell": "C4095",
+          "start_row": 63,
+          "start_col": 63,
+          "speed_m_per_min": 100,
+          "capacity_cells": 6,
+          "cooldown_min": 25
+        },
+        {
+          "unit_id": "U5",
+          "start_cell": "C0032",
+          "start_row": 0,
+          "start_col": 32,
+          "speed_m_per_min": 60,
+          "capacity_cells": 14,
+          "cooldown_min": 50
+        },
+        {
+          "unit_id": "U6",
+          "start_cell": "C2048",
+          "start_row": 32,
+          "start_col": 0,
+          "speed_m_per_min": 85,
+          "capacity_cells": 9,
+          "cooldown_min": 35
+        }
+      ],
+      "note": "All 6 supplied firefighting units preserved unchanged."
+    },
+    "calibration_truth": {
+      "raw_rows": 20480,
+      "exact_duplicates": 0,
+      "scenarios": [
+        "CAL01"
+      ],
+      "cutoffs": [
+        18,
+        30,
+        42,
+        54,
+        66
+      ],
+      "logical_consistency_violations": {
+        "burning_and_not_affected": 0,
+        "new3_and_not_new6": 0,
+        "new3_and_already_affected": 0,
+        "new6_and_already_affected": 0,
+        "new6_and_not_burnable": 0,
+        "affected_and_not_burnable": 0
+      },
+      "by_cutoff": {
+        "18": {
+          "n_cells": 4096,
+          "burning_now_pos": 94,
+          "affected_now_pos": 170,
+          "new_affected_3_pos": 73,
+          "new_affected_6_pos": 172,
+          "burnable_pos": 3890
+        },
+        "30": {
+          "n_cells": 4096,
+          "burning_now_pos": 209,
+          "affected_now_pos": 569,
+          "new_affected_3_pos": 127,
+          "new_affected_6_pos": 275,
+          "burnable_pos": 3890
+        },
+        "42": {
+          "n_cells": 4096,
+          "burning_now_pos": 338,
+          "affected_now_pos": 1211,
+          "new_affected_3_pos": 229,
+          "new_affected_6_pos": 415,
+          "burnable_pos": 3890
+        },
+        "54": {
+          "n_cells": 4096,
+          "burning_now_pos": 404,
+          "affected_now_pos": 2060,
+          "new_affected_3_pos": 226,
+          "new_affected_6_pos": 422,
+          "burnable_pos": 3890
+        },
+        "66": {
+          "n_cells": 4096,
+          "burning_now_pos": 398,
+          "affected_now_pos": 2920,
+          "new_affected_3_pos": 242,
+          "new_affected_6_pos": 409,
+          "burnable_pos": 3890
+        }
+      }
+    }
+  },
+  "processed_files": {
+    "calibration_truth_clean.csv": {
+      "bytes": 745924,
+      "sha256": "B5DD87044C146D99E9F0ED45DC0D5A83EDEC723D10154B4F9F287E5AE956FDDF"
+    },
+    "checkpoints.csv": {
+      "bytes": 363,
+      "sha256": "822E009F9234B89CEC03F8D5C046615C6830458CF98E1792B0CFB9CE3937DB77"
+    },
+    "historical_transitions_clean.csv": {
+      "bytes": 502281,
+      "sha256": "B34CF97CA584826512225143C9351638775D49116C62934E8D553534EF7881F7"
+    },
+    "reference_weather_clean.csv": {
+      "bytes": 333756,
+      "sha256": "FD7B1EFA46458F1DDD16CF01684C9718FBFE49C919A0A5585F0286C8C97C7921"
+    },
+    "resources_clean.csv": {
+      "bytes": 344,
+      "sha256": "E2ABC259CCA1C51BE67500EF21BE2163467A989889F02200886B6446BBADF01B"
+    },
+    "scenario_catalog.csv": {
+      "bytes": 148,
+      "sha256": "540100748F91166CC35E2CC0B4A731C93C2EC1F11D9A56A948F528502FC9F166"
+    },
+    "sensor_sources.csv": {
+      "bytes": 409,
+      "sha256": "89C02ED44E4312FCCF2F9D032E92047094D2F8CAA26D962314A6F44CBB246975"
+    },
+    "terrain_clean.csv": {
+      "bytes": 579862,
+      "sha256": "BF86BC28D0D88144088EFEDD9D85C4781A12B1F27FD0BEFAC5C0BFB97FFD311C"
+    },
+    "thermal_packets_clean.csv": {
+      "bytes": 8768101,
+      "sha256": "3EF6FDD61990E73001E3F7672DC6EC67C4725D03DF515161119E9BB78DC82B2B"
+    },
+    "weather_packets_clean.csv": {
+      "bytes": 991346,
+      "sha256": "008ABAF2786B185C474990AB1D04F2BD7D781A50F34BB169AAD9883DBD66C8D4"
+    }
+  }
+}

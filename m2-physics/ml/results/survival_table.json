@@ -1,0 +1,133 @@
+{
+  "models": [
+    {
+      "model": "DiffEikonal (Model 6)",
+      "verdict": "VALIDATED",
+      "metrics": {
+        "component_type": "differentiable_physics_solver",
+        "training_required": false,
+        "dijkstra_isotropic_mae_min": 3.2994,
+        "temp_bias_curve": {
+          "0.02": {
+            "mae_vs_dijkstra": 0.2422,
+            "signed_bias_min": -0.2422,
+            "monotone_nonneg": true
+          },
+          "0.08": {
+            "mae_vs_dijkstra": 0.9689,
+            "signed_bias_min": -0.9689,
+            "monotone_nonneg": true
+          },
+          "0.25": {
+            "mae_vs_dijkstra": 3.0278,
+            "signed_bias_min": -3.0278,
+            "monotone_nonneg": true
+          },
+          "0.8": {
+            "mae_vs_dijkstra": 9.6912,
+            "signed_bias_min": -9.6912,
+            "monotone_nonneg": true
+          }
+        },
+        "autograd_grad": -62.68307,
+        "finite_diff_grad": -62.68692,
+        "grad_rel_error": 6e-05,
+        "resolution_12_corner_err": 0.0,
+        "resolution_24_corner_err": 0.0,
+        "calibration_vs_blackbox": {
+          "true_mult": 1.45,
+          "gd_mult": 1.3932,
+          "gd_abs_err": 0.0568,
+          "gd_steps": 40,
+          "gd_time_s": 0.523,
+          "bb_mult": 1.4568,
+          "bb_abs_err": 0.0068,
+          "bb_evals": 161,
+          "bb_time_s": 0.526
+        },
+        "fireline_relaxation": {
+          "budget_cells": 6,
+          "no_line_assets_burned": 6.0,
+          "relaxed_proxy_loss": 0.017,
+          "discrete_assets_burned": 0.0,
+          "relaxation_gap": -0.017,
+          "assets_saved_vs_none": 6.0
+        },
+        "verdict": "VALIDATED",
+        "tag": "physics-validated"
+      }
+    },
+    {
+      "model": "EikonalOperator (Model 5)",
+      "verdict": "PARTIAL",
+      "metrics": {
+        "component_type": "ml_neural_operator",
+        "training_required": true,
+        "params": 186081,
+        "wall_time_s": 6.098,
+        "val_mae_min": 10.4363,
+        "test_mae_min": 8.8529,
+        "test_rmse_min": 12.7655,
+        "const_baseline_mae_min": 35.1308,
+        "weak_eikonal_residual": 0.123,
+        "operator_cpu_fields_per_s": 3276.32,
+        "dijkstra_cpu_fields_per_s": 154.42,
+        "batched_cpu_speedup_vs_dijkstra": 21.217,
+        "export": {
+          "torchscript_size_bytes": 811776,
+          "torchscript_max_abs_diff": 0.0,
+          "torchscript_parity_ok": true,
+          "onnx_exported": false,
+          "onnx_note": "onnx/onnxscript not installed offline; TorchScript CPU parity verified."
+        },
+        "verdict": "PARTIAL",
+        "tag": "simulated-trained"
+      }
+    },
+    {
+      "model": "PosteriorGenerator + SMC (Model 7)",
+      "verdict": "KEPT",
+      "metrics": {
+        "component_type": "ml_conditional_flow_matching_plus_smc",
+        "training_required": true,
+        "params": 15653,
+        "wall_time_s": 2.591,
+        "exact_posterior_toy_check": {
+          "exact_mu": 0.96,
+          "est_mu": 0.97275,
+          "mu_abs_err": 0.01275,
+          "exact_var": 0.2,
+          "est_var": 0.20209,
+          "var_abs_err": 0.00209,
+          "ess": 2837.8,
+          "ess_ratio": 0.7095
+        },
+        "plain_pf": {
+          "mean_iou": 0.1885,
+          "mean_mae": 0.4284,
+          "mean_ess_per_s": 8007.4
+        },
+        "defensive_smc_model7": {
+          "mean_iou": 0.8119,
+          "mean_mae": 0.0675,
+          "mean_ess_per_s": 4883.8,
+          "mean_cov90": 0.8989
+        },
+        "cloud_gap_recovery_iou": {
+          "0.1": 0.9523,
+          "0.35": 0.8669,
+          "0.65": 0.6219
+        },
+        "export": {
+          "torchscript_size_bytes": 84909,
+          "torchscript_max_abs_diff": 0.0,
+          "torchscript_parity_ok": true,
+          "onnx_exported": false,
+          "onnx_note": "onnx/onnxscript not installed offline; TorchScript CPU parity verified."
+        },
+        "verdict": "KEPT",
+        "tag": "simulated-trained"
+      }
+    }
+  ]
+}

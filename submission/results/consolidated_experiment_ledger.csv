@@ -1,0 +1,45 @@
+track,experiment,data_type,metric_name,value,notes
+Core-,firemae,simulated-trained,verdict_summary,DROPPED,
+Core-,firemae_v2,simulated-trained,verdict_summary,KEPT,
+Core-,data_defect,simulated-trained,verdict_summary,PARTIAL,
+Core-,regime_encoder,simulated-trained,verdict_summary,PARTIAL,
+Core-,fire_np,simulated-trained,verdict_summary,KEPT,
+Core-,diff_eikonal,physics-validated,verdict_summary,VALIDATED,
+Core-,eikonal_operator,simulated-trained,verdict_summary,PARTIAL,
+Core-,eikonal_operator_v2,simulated-trained,verdict_summary,PARTIAL,
+Core-,posterior_generator_smc,simulated-trained,verdict_summary,KEPT,
+Core-,model_8_alphafire,simulated-trained,verdict_summary,SURVIVE,
+Core-,model_9_world_model,simulated-trained,verdict_summary,SURVIVE,
+Core-,model_10_adversarial,simulated-trained,verdict_summary,SURVIVE,
+Core-,model_11_mappo,simulated-trained,verdict_summary,KILL/MARGINAL,
+Core-,distilled_policy,simulated-trained,verdict_summary,KILL/MARGINAL,
+P1-EO4W-Phase4,optical_only,"real-public (CC BY-SA 4.0, 327 events)",clean_PR_AUC_3seed,0.71668,std=0.00657 ROC=0.74526 F1=0.71603 evF1=0.69734 noOpt=0.71668 noSAR=0.71668
+P1-EO4W-Phase4,sar_only,"real-public (CC BY-SA 4.0, 327 events)",clean_PR_AUC_3seed,0.69846,std=0.00776 ROC=0.73857 F1=0.71248 evF1=0.6914 noOpt=0.69846 noSAR=0.69846
+P1-EO4W-Phase4,early_concat,"real-public (CC BY-SA 4.0, 327 events)",clean_PR_AUC_3seed,0.72554,std=0.00425 ROC=0.74719 F1=0.71532 evF1=0.69471 noOpt=0.70269 noSAR=0.71705
+P1-EO4W-Phase4,late_fusion,"real-public (CC BY-SA 4.0, 327 events)",clean_PR_AUC_3seed,0.73962,std=0.00614 ROC=0.75359 F1=0.7171 evF1=0.69609 noOpt=0.68956 noSAR=0.6886
+P1-EO4W-Phase4,gated_fusion,"real-public (CC BY-SA 4.0, 327 events)",clean_PR_AUC_3seed,0.72033,std=0.01912 ROC=0.74144 F1=0.71253 evF1=0.69046 noOpt=0.68169 noSAR=0.6862
+P1-EO4W-Phase4,cross_attention,"real-public (CC BY-SA 4.0, 327 events)",clean_PR_AUC_3seed,0.74426,std=0.00376 ROC=0.75801 F1=0.72079 evF1=0.6972 noOpt=0.68109 noSAR=0.70436
+P1-EO4W-Phase4,cross_attn_moddrop,"real-public (CC BY-SA 4.0, 327 events)",clean_PR_AUC_3seed,0.72719,std=0.00347 ROC=0.74797 F1=0.71527 evF1=0.69475 noOpt=0.70186 noSAR=0.70557
+P1-EO4W-Phase4,cross_attn_wx_film,"real-public (CC BY-SA 4.0, 327 events)",clean_PR_AUC_3seed,0.73167,std=0.00402 ROC=0.75116 F1=0.71598 evF1=0.69548 noOpt=0.68911 noSAR=0.7056
+P1-EO4W-Phase4,segformer_mit_b0,"real-public (CC BY-SA 4.0, 327 events)",clean_PR_AUC_3seed,0.72661,std=0.00472 ROC=0.74911 F1=0.71808 evF1=0.70041 noOpt=0.70913 noSAR=0.71783
+P1-EO4W-Phase4,swin_tiny_seg,"real-public (CC BY-SA 4.0, 327 events)",clean_PR_AUC_3seed,0.72319,std=0.01112 ROC=0.74637 F1=0.71575 evF1=0.69773 noOpt=0.68603 noSAR=0.7177
+P1-EO4W-Phase4,convnext_tiny_seg,"real-public (CC BY-SA 4.0, 327 events)",clean_PR_AUC_3seed,0.72138,std=0.01001 ROC=0.7423 F1=0.71325 evF1=0.69474 noOpt=0.69484 noSAR=0.72092
+P2-Sen2Fire-Phase4,unet_baseline__s2_plus_aerosol,"real-public (CC BY 4.0, 127 patches)",scene4_PR_AUC,0.16798,seeds=3 std=0.12802 ROC=0.66128 F1=0.15254 IoU=0.09599 Brier=0.21462
+P2-Sen2Fire-Phase4,segformer_mit_b0__s2_plus_aerosol,"real-public (CC BY 4.0, 127 patches)",scene4_PR_AUC,0.23084,seeds=3 std=0.09021 ROC=0.74237 F1=0.33826 IoU=0.21107 Brier=0.08373
+P2-Sen2Fire-Phase4,swin_tiny_seg__s2_plus_aerosol,"real-public (CC BY 4.0, 127 patches)",scene4_PR_AUC,0.08376,seeds=3 std=0.0316 ROC=0.55546 F1=0.08239 IoU=0.04355 Brier=0.09621
+P2-Sen2Fire-Phase4,convnext_tiny_seg__s2_plus_aerosol,"real-public (CC BY 4.0, 127 patches)",scene4_PR_AUC,0.14049,seeds=3 std=0.05554 ROC=0.7372 F1=0.1236 IoU=0.06648 Brier=0.12591
+P2-Sen2Fire-Phase4,unet_baseline__rgb,"real-public (CC BY 4.0, 127 patches)",scene4_PR_AUC,0.06105,seeds=2 std=0.00125 ROC=0.522 F1=0.01636 IoU=0.00829 Brier=0.21743
+P2-Sen2Fire-Phase4,unet_baseline__s2_12ch,"real-public (CC BY 4.0, 127 patches)",scene4_PR_AUC,0.05303,seeds=2 std=0.00796 ROC=0.44889 F1=0.01558 IoU=0.00786 Brier=0.21673
+P2-Sen2Fire-Phase4,segformer_mit_b0__rgb,"real-public (CC BY 4.0, 127 patches)",scene4_PR_AUC,0.13462,seeds=2 std=0.02666 ROC=0.57798 F1=0.11474 IoU=0.06086 Brier=0.10256
+P2-Sen2Fire-Phase4,segformer_mit_b0__s2_12ch,"real-public (CC BY 4.0, 127 patches)",scene4_PR_AUC,0.13922,seeds=2 std=0.0251 ROC=0.75216 F1=0.17401 IoU=0.09582 Brier=0.08795
+P5-FPA-FOD-v2,LightGBM_3seed_ens,"real-public (USFS PD, 33600 rows)",temporal_log1p_R2,0.11205,MAE=0.78573 PR-AUC=0.05218 ROC=0.77508
+P5-FPA-FOD-v2,XGBoost_3seed_ens,"real-public (USFS PD, 33600 rows)",temporal_log1p_R2,0.11374,MAE=0.784 PR-AUC=0.0558 ROC=0.75215
+P6-Weather-v2,LOSO_temp_c_GP,"real-public (ISD PD + Open-Meteo CC BY 4.0, 41515 pairs)",RMSE_day1,2.236,raw=2.2531 lgb=2.4619 cov90=0.8761 KS=0.0396
+P6-Weather-v2,LOSO_rh_pct_GP,"real-public (ISD PD + Open-Meteo CC BY 4.0, 41515 pairs)",RMSE_day1,10.2705,raw=12.7658 lgb=10.7242 cov90=0.8707 KS=0.0723
+P6-Weather-v2,LOSO_wind_speed_ms_GP,"real-public (ISD PD + Open-Meteo CC BY 4.0, 41515 pairs)",RMSE_day1,1.8235,raw=1.8603 lgb=1.795 cov90=0.8992 KS=0.016
+P6-GEFS-MultiDate,2t_f006,"real-public (NOAA GEFS PD, 5 mem, 361 cases)",CRPS,2.2448,"RMSE=3.1735 bias=-1.5199 s/s=0.1279 rank=[12, 2, 4, 3, 3, 40]"
+P6-GEFS-MultiDate,2t_f024,"real-public (NOAA GEFS PD, 5 mem, 361 cases)",CRPS,2.0624,"RMSE=2.9063 bias=-1.0765 s/s=0.272 rank=[13, 3, 0, 1, 6, 33]"
+P6-GEFS-MultiDate,2r_f006,"real-public (NOAA GEFS PD, 5 mem, 361 cases)",CRPS,8.5965,"RMSE=12.621 bias=0.6283 s/s=0.1917 rank=[27, 1, 3, 5, 4, 24]"
+P6-GEFS-MultiDate,2r_f024,"real-public (NOAA GEFS PD, 5 mem, 361 cases)",CRPS,9.644,"RMSE=14.9623 bias=0.6428 s/s=0.1743 rank=[19, 4, 3, 5, 5, 20]"
+P6-GEFS-MultiDate,wind_ms_f006,"real-public (NOAA GEFS PD, 5 mem, 361 cases)",CRPS,1.1669,"RMSE=1.8201 bias=-0.0129 s/s=0.2038 rank=[28, 7, 2, 2, 2, 24]"
+P6-GEFS-MultiDate,wind_ms_f024,"real-public (NOAA GEFS PD, 5 mem, 361 cases)",CRPS,1.2449,"RMSE=1.9114 bias=-0.325 s/s=0.3494 rank=[16, 2, 2, 8, 9, 19]"

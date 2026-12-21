@@ -1,0 +1,229 @@
+{
+  "provenance": "simulated-trained",
+  "git_sha": "714771e",
+  "selected_config": {
+    "name": "norm_mr60_p3x8_med_obs0_e40",
+    "patch_t": 3,
+    "patch_h": 8,
+    "patch_w": 8,
+    "embed_dim": 96,
+    "depth": 3,
+    "dec_dim": 64,
+    "dec_depth": 2,
+    "mr": 0.6,
+    "loss": "normalized",
+    "obs_w": 0.0,
+    "epochs": 40,
+    "lr": 0.0015
+  },
+  "params": 559392,
+  "wall_time_s": 72.773,
+  "torchscript_max_abs_diff": 2.384185791015625e-07,
+  "torchscript_parity_ok": true,
+  "onnx_exported": false,
+  "firemae_v2_phys_mse_mean": 0.02312,
+  "firemae_v2_phys_mse_std": 0.00038,
+  "firemae_v2_phys_rmse_mean": 0.15205,
+  "firemae_v2_cont_mse_mean": 0.05667,
+  "firemae_v2_cont_mse_std": 0.00075,
+  "firemae_v2_per_channel_mse_mean": {
+    "elev_norm": 0.05135,
+    "fuel_load": 0.06166,
+    "m_dead": 0.00706,
+    "wind_speed_norm": 0.00252,
+    "wind_sin": 0.00777,
+    "wind_cos": 0.00835,
+    "fire_active": 0.01957,
+    "obs_mask": 0.25796
+  },
+  "firemae_v2_by_regime_phys_mse": {
+    "calm_mild": 0.01947,
+    "moderate_dry": 0.02531,
+    "extreme_wind": 0.02114,
+    "wet_night": 0.02656
+  },
+  "baselines": {
+    "train_mean_phys_mse": 0.23177,
+    "train_mean_cont_mse": 0.2255,
+    "train_mean_per_channel_mse": {
+      "elev_norm": 0.13864,
+      "fuel_load": 0.06214,
+      "m_dead": 0.06179,
+      "wind_speed_norm": 0.07255,
+      "wind_sin": 0.57868,
+      "wind_cos": 0.47681,
+      "fire_active": 0.0197,
+      "obs_mask": 0.18787
+    },
+    "visible_mean_phys_mse": 0.03105,
+    "visible_mean_cont_mse": 0.05503,
+    "visible_mean_per_channel_mse": {
+      "elev_norm": 0.10464,
+      "fuel_load": 0.06575,
+      "m_dead": 0.00697,
+      "wind_speed_norm": 0.0012,
+      "wind_sin": 0.00387,
+      "wind_cos": 0.00384,
+      "fire_active": 0.02153,
+      "obs_mask": 0.19891
+    },
+    "orig_firemae_phys_mse": 0.20832,
+    "orig_firemae_cont_mse": 0.21044,
+    "orig_firemae_per_channel_mse": {
+      "elev_norm": 0.17135,
+      "fuel_load": 0.08944,
+      "m_dead": 0.09073,
+      "wind_speed_norm": 0.10222,
+      "wind_sin": 0.41702,
+      "wind_cos": 0.37915,
+      "fire_active": 0.04352,
+      "obs_mask": 0.22319
+    }
+  },
+  "per_seed": [
+    {
+      "seed": 101,
+      "test_phys_mse": 0.02343,
+      "test_phys_rmse": 0.15306,
+      "test_cont_mse": 0.0566,
+      "test_cont_rmse": 0.23791,
+      "test_per_channel_mse": {
+        "elev_norm": 0.0523,
+        "fuel_load": 0.0619,
+        "m_dead": 0.00702,
+        "wind_speed_norm": 0.00249,
+        "wind_sin": 0.0081,
+        "wind_cos": 0.00875,
+        "fire_active": 0.01954,
+        "obs_mask": 0.25564
+      },
+      "downstream_probes": {
+        "32": {
+          "burned_mae_raw_base": 3.9642,
+          "burned_mae_v2": 3.064,
+          "arrival_mae_raw_base": 0.6503,
+          "arrival_mae_v2": 0.9184,
+          "regime_acc_raw_base": 0.6042,
+          "regime_acc_v2": 0.9792,
+          "wins_vs_raw_base": 2
+        },
+        "64": {
+          "burned_mae_raw_base": 3.7558,
+          "burned_mae_v2": 2.5435,
+          "arrival_mae_raw_base": 0.6481,
+          "arrival_mae_v2": 0.7381,
+          "regime_acc_raw_base": 0.8333,
+          "regime_acc_v2": 0.9792,
+          "wins_vs_raw_base": 2
+        },
+        "128": {
+          "burned_mae_raw_base": 3.686,
+          "burned_mae_v2": 2.1331,
+          "arrival_mae_raw_base": 0.5977,
+          "arrival_mae_v2": 0.5765,
+          "regime_acc_raw_base": 0.8125,
+          "regime_acc_v2": 1.0,
+          "wins_vs_raw_base": 3
+        }
+      }
+    },
+    {
+      "seed": 202,
+      "test_phys_mse": 0.02269,
+      "test_phys_rmse": 0.15063,
+      "test_cont_mse": 0.05596,
+      "test_cont_rmse": 0.23655,
+      "test_per_channel_mse": {
+        "elev_norm": 0.04901,
+        "fuel_load": 0.06148,
+        "m_dead": 0.00713,
+        "wind_speed_norm": 0.0026,
+        "wind_sin": 0.00765,
+        "wind_cos": 0.00826,
+        "fire_active": 0.01957,
+        "obs_mask": 0.25557
+      },
+      "downstream_probes": {
+        "32": {
+          "burned_mae_raw_base": 3.9642,
+          "burned_mae_v2": 3.3556,
+          "arrival_mae_raw_base": 0.6503,
+          "arrival_mae_v2": 0.8728,
+          "regime_acc_raw_base": 0.6042,
+          "regime_acc_v2": 0.9792,
+          "wins_vs_raw_base": 2
+        },
+        "64": {
+          "burned_mae_raw_base": 3.7558,
+          "burned_mae_v2": 2.9074,
+          "arrival_mae_raw_base": 0.6481,
+          "arrival_mae_v2": 0.7856,
+          "regime_acc_raw_base": 0.8333,
+          "regime_acc_v2": 0.9792,
+          "wins_vs_raw_base": 2
+        },
+        "128": {
+          "burned_mae_raw_base": 3.686,
+          "burned_mae_v2": 2.4444,
+          "arrival_mae_raw_base": 0.5977,
+          "arrival_mae_v2": 0.5681,
+          "regime_acc_raw_base": 0.8125,
+          "regime_acc_v2": 1.0,
+          "wins_vs_raw_base": 3
+        }
+      }
+    },
+    {
+      "seed": 303,
+      "test_phys_mse": 0.02324,
+      "test_phys_rmse": 0.15246,
+      "test_cont_mse": 0.05745,
+      "test_cont_rmse": 0.23968,
+      "test_per_channel_mse": {
+        "elev_norm": 0.05273,
+        "fuel_load": 0.0616,
+        "m_dead": 0.00705,
+        "wind_speed_norm": 0.00247,
+        "wind_sin": 0.00758,
+        "wind_cos": 0.00803,
+        "fire_active": 0.0196,
+        "obs_mask": 0.26268
+      },
+      "downstream_probes": {
+        "32": {
+          "burned_mae_raw_base": 3.9642,
+          "burned_mae_v2": 3.4606,
+          "arrival_mae_raw_base": 0.6503,
+          "arrival_mae_v2": 0.806,
+          "regime_acc_raw_base": 0.6042,
+          "regime_acc_v2": 0.9792,
+          "wins_vs_raw_base": 2
+        },
+        "64": {
+          "burned_mae_raw_base": 3.7558,
+          "burned_mae_v2": 2.9085,
+          "arrival_mae_raw_base": 0.6481,
+          "arrival_mae_v2": 0.753,
+          "regime_acc_raw_base": 0.8333,
+          "regime_acc_v2": 0.9583,
+          "wins_vs_raw_base": 2
+        },
+        "128": {
+          "burned_mae_raw_base": 3.686,
+          "burned_mae_v2": 2.3377,
+          "arrival_mae_raw_base": 0.5977,
+          "arrival_mae_v2": 0.5813,
+          "regime_acc_raw_base": 0.8125,
+          "regime_acc_v2": 0.9792,
+          "wins_vs_raw_base": 3
+        }
+      }
+    }
+  ],
+  "downstream_wins_at_32_by_seed": [
+    2,
+    2,
+    2
+  ],
+  "verdict": "KEPT"
+}

@@ -1,0 +1,59 @@
+# [ASSUMPTION] Local placeholder fuel taxonomy pending shared M1/M2 table (see QUESTIONS.md Q3)
+# Values are illustrative synthetic priors tagged [ASSUMPTION], NOT cited field measurements.
+fuel_classes:
+  0:
+    name: "non_burnable"
+    burnable: false
+    fuel_load_kgm2: 0.0
+    canopy_cover: 0.0
+    m_dead: 0.30
+    tag: "simulated"
+  1:
+    name: "grass"
+    burnable: true
+    fuel_load_kgm2: 0.45
+    canopy_cover: 0.08
+    m_dead: 0.09
+    tag: "simulated"
+  2:
+    name: "shrub"
+    burnable: true
+    fuel_load_kgm2: 1.60
+    canopy_cover: 0.35
+    m_dead: 0.11
+    tag: "simulated"
+  3:
+    name: "timber"
+    burnable: true
+    fuel_load_kgm2: 3.80
+    canopy_cover: 0.72
+    m_dead: 0.14
+    tag: "simulated"
+  4:
+    name: "litter"
+    burnable: true
+    fuel_load_kgm2: 1.10
+    canopy_cover: 0.55
+    m_dead: 0.13
+    tag: "simulated"
+  5:
+    name: "road"
+    burnable: false
+    fuel_load_kgm2: 0.0
+    canopy_cover: 0.0
+    m_dead: 0.25
+    tag: "simulated"
+  6:
+    name: "water"
+    burnable: false
+    fuel_load_kgm2: 0.0
+    canopy_cover: 0.0
+    m_dead: 1.00
+    tag: "simulated"
+  7:
+    name: "urban"
+    burnable: false
+    fuel_load_kgm2: 0.10
+    canopy_cover: 0.15
+    m_dead: 0.20
+    tag: "simulated"

@@ -1,0 +1,18 @@
+{
+  "rows": [
+    {
+      "variant": "raster_only_rule_audit",
+      "macro_f1": 0.6429,
+      "inpaint_mae": 0.13897
+    },
+    {
+      "variant": "metadata_oracle_diagnostic",
+      "macro_f1": 0.8095
+    },
+    {
+      "variant": "unet_defect_model_masked_inpaint",
+      "macro_f1": 0.681,
+      "inpaint_mae": 0.12611
+    }
+  ]
+}

@@ -1,0 +1,38 @@
+{
+  "model": "FireMAE",
+  "git_sha": "714771e",
+  "seed": 101,
+  "config": {
+    "in_chans": 8,
+    "patch_t": 3,
+    "patch_h": 8,
+    "patch_w": 8,
+    "embed_dim": 64,
+    "depth": 2,
+    "num_heads": 4,
+    "decoder_dim": 48,
+    "decoder_depth": 1,
+    "mlp_ratio": 4.0,
+    "compute_tier": "T0"
+  },
+  "config_hash": "bd61dfa15bc55586f03b2880a6fe3d527b7cfde465d17c1cf31eaf77c7a3d182",
+  "tag": "simulated-trained",
+  "export": {
+    "weights_path": "weights.pt",
+    "torchscript_path": "model.pt",
+    "torchscript_size_bytes": 1292237,
+    "cpu_latency_ms": 6.895,
+    "peak_python_bytes": 1223,
+    "torchscript_max_abs_diff": 2.384185791015625e-07,
+    "torchscript_finite": true,
+    "torchscript_parity_ok": true,
+    "edge_max_abs_diff": 2.384185791015625e-07,
+    "edge_parity_ok": true,
+    "torch_export_ok": true,
+    "torch_export_note": "torch.export.export succeeded on CPU",
+    "onnx_exported": false,
+    "onnx_parity_ok": false,
+    "onnx_max_abs_diff": null,
+    "onnx_note": "onnx/onnxscript not installed in offline environment (onnxruntime only); TorchScript CPU parity verified."
+  }
+}

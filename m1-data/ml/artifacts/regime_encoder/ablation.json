@@ -1,0 +1,24 @@
+{
+  "rows": [
+    {
+      "variant": "kmeans_ohe",
+      "ari_seed": 0.7367,
+      "ari_aug": 0.4704,
+      "ari_true": 0.6104,
+      "probe_acc": 0.65
+    },
+    {
+      "variant": "raw_summary_logreg",
+      "probe_acc": 0.975,
+      "shifted_acc": 0.825
+    },
+    {
+      "variant": "regime_encoder_infonce",
+      "ari_seed": 0.227,
+      "ari_aug": 0.9338,
+      "ari_true": 0.2723,
+      "probe_acc": 0.975,
+      "shifted_acc": 0.65
+    }
+  ]
+}

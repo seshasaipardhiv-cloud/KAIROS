@@ -1,0 +1,77 @@
+scenario_id: "medium_dual_ignition_v01"
+description: "Medium deterministic scenario with two ignitions and three assets [ASSUMPTION]"
+grid:
+  rows: 32
+  cols: 32
+  cell_size_m: 30.0
+time:
+  dt_s: 60.0
+  horizon_steps: 30
+seed: 202
+weather:
+  wind_speed_mps: 4.0
+  wind_dir_deg: 75.0
+fuel_load_kg_m2: 1.5
+base_spread_mps: 0.28
+heat_yield_kj_kg: 18000.0     # [VERIFY]
+ignitions:
+  - [14, 7]
+  - [22, 10]
+assets:
+  - id: "clinic"
+    cell: [12, 23]
+    value: 150.0
+  - id: "water_plant"
+    cell: [20, 24]
+    value: 120.0
+  - id: "relay"
+    cell: [6, 18]
+    value: 80.0
+barriers:
+  - [10, 16]
+  - [11, 16]
+  - [12, 16]
+  - [13, 16]
+  - [14, 16]
+depots:
+  - [30, 3]
+  - [3, 28]
+units:
+  - id: "crew_1"
+    type: "hand_crew"
+    cell: [15, 12]
+  - id: "crew_2"
+    type: "hand_crew"
+    cell: [21, 15]
+  - id: "eng_1"
+    type: "engine_truck"
+    cell: [12, 21]
+  - id: "doz_1"
+    type: "dozer"
+    cell: [18, 17]
+  - id: "uav_1"
+    type: "scout_uav"
+    cell: [26, 8]
+slope_patches:
+  - r0: 4
+    c0: 4
+    r1: 8
+    c1: 8
+    slope_deg: 40.0
+  - r0: 24
+    c0: 20
+    r1: 28
+    c1: 25
+    slope_deg: 30.0
+roads:
+  - [12, 17]
+  - [12, 18]
+  - [12, 19]
+  - [12, 20]
+  - [12, 21]
+  - [12, 22]
+  - [12, 23]
+wind_events:
+  - step: 12
+    wind_speed_mps: 6.0
+    wind_dir_deg: 120.0

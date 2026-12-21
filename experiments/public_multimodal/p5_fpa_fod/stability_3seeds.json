@@ -1,0 +1,26 @@
+{
+  "seeds": [
+    {
+      "seed": 42,
+      "reg_mae": 1.34508,
+      "reg_r2": 0.21826,
+      "cls_pr_auc": 0.29074
+    },
+    {
+      "seed": 101,
+      "reg_mae": 1.35662,
+      "reg_r2": 0.21833,
+      "cls_pr_auc": 0.28127
+    },
+    {
+      "seed": 202,
+      "reg_mae": 1.34545,
+      "reg_r2": 0.21374,
+      "cls_pr_auc": 0.29987
+    }
+  ],
+  "mean_reg_mae": 1.34905,
+  "std_reg_mae": 0.00535,
+  "mean_reg_r2": 0.21678,
+  "mean_cls_pr_auc": 0.29063
+}

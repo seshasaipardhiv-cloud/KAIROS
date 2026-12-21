@@ -1,0 +1,211 @@
+{
+  "schema": "kairos_unified_dataset_registry_v2",
+  "generated_utc": "2026-12-21T13:45:00+00:00",
+  "phase5_2_updated": true,
+  "full_integration_branch": "kairos/full-project-integration",
+  "excluded_instruction_datasets": [
+    {
+      "filename": "wildfire_multimodal_instruct.csv",
+      "status": "EXCLUDED_BY_POLICY",
+      "reason": "Explicitly excluded; only wildfire_propagation_dynamics.csv and wildfire_simulation_instruct (1).csv are retained in the segregated non-evidence instructional text layer."
+    }
+  ],
+  "datasets": [
+    {
+      "id": "eo4wildfires_phase4",
+      "type": "real_static_burned_area",
+      "license": "CC BY-SA 4.0",
+      "events": 327,
+      "dynamic_spread": false,
+      "status": "VALIDATED"
+    },
+    {
+      "id": "sen2fire_phase4",
+      "type": "real_static_active_fire",
+      "license": "CC BY 4.0",
+      "patches": 127,
+      "scenes": 4,
+      "dynamic_spread": false,
+      "status": "VALIDATED"
+    },
+    {
+      "id": "fpa_fod_v2",
+      "type": "real_retrospective_size_tabular",
+      "license": "US Gov PD",
+      "records": 33600,
+      "dynamic_spread": false,
+      "status": "VALIDATED"
+    },
+    {
+      "id": "noaa_isd_v2_om_prevruns",
+      "type": "real_paired_weather_error",
+      "license": "PD + CC BY 4.0",
+      "records": 41515,
+      "dynamic_spread": false,
+      "status": "VALIDATED"
+    },
+    {
+      "id": "noaa_gefs_multidate_p4",
+      "type": "real_ensemble_weather_grib2",
+      "license": "US Gov PD",
+      "records": 361,
+      "dynamic_spread": false,
+      "status": "VALIDATED"
+    },
+    {
+      "id": "wildfirespreadts_zenodo_8006177",
+      "type": "real_daily_active_fire_progression",
+      "license": "CC BY 4.0",
+      "size_gb": 46.1,
+      "dynamic_spread": true,
+      "status": "BLOCKED_SIZE_BANDWIDTH"
+    },
+    {
+      "id": "nasa_firms_viirs_24h",
+      "type": "real_active_fire_points",
+      "license": "US Gov PD",
+      "dynamic_spread": false,
+      "status": "PROBED_HEADER_ONLY"
+    },
+    {
+      "id": "blackout_ps1",
+      "type": "supplied_synthetic_wind_shift",
+      "license": "supplied_benchmark",
+      "labelled_events": 1,
+      "blind_events": 2,
+      "transition_scenarios": 120,
+      "dynamic_spread": true,
+      "status": "COMPLETE_BLIND_PROTECTED"
+    },
+    {
+      "id": "kairos_phase5_m2_multievent",
+      "type": "simulated_multi_regime_engine_py",
+      "license": "repo_generated_simulated",
+      "events": 42,
+      "splits": {
+        "train": 20,
+        "val": 10,
+        "eval": 8,
+        "stress": 4
+      },
+      "regimes": [
+        "R1_grass_windy",
+        "R2_timber_steep",
+        "R3_shrub_drought",
+        "R4_mixed_coastal_shift"
+      ],
+      "dynamic_spread": true,
+      "status": "VALIDATED_SIMULATED"
+    },
+    {
+      "id": "pt_firesprd_v2_zenodo_16279793",
+      "type": "real_reconstructed_fire_progression_polygons",
+      "provenance_tag": "reconstructed",
+      "license": "CC BY 4.0",
+      "size_mb": 240.17,
+      "archive_bytes": 251835010,
+      "md5": "55b13e6e947114c1f14d5a7e23dcb4c7",
+      "sha256": "B346CFC1871CFAF230E2DFD124F802E40C8498F2894AB1B70039D8C5F47A2045",
+      "extracted_files": 1330,
+      "crs": "EPSG:32629",
+      "bbox_wgs84": [-9.44106, 37.16466, -6.38608, 42.03739],
+      "events": 155,
+      "l2_polygons": 3118,
+      "l3_periods": 465,
+      "splits_forward_time": {"train": 80, "cal": 10, "eval": 65},
+      "era5_evaluated_pairs": 50,
+      "events_with_airborne_or_geo_sources": 102,
+      "defects": {
+        "missing_geometry_features": 1,
+        "missing_geometry_sample": "PT_055_Serta_13092019/L2_55_1841",
+        "uncertain_or_missing_timestamps": 440,
+        "missing_ros_p": 1538,
+        "missing_ros_i": 1582
+      },
+      "dynamic_spread": true,
+      "raw_local_path_gitignored": "data/real_progression/raw/pt_firesprd_v2",
+      "status": "INGESTED_AND_EVALUATED_CC_BY_4_0",
+      "note": "Reconstructed L1/L2 progression polygons + L3 derived periods (Portugal 2015-2024). Interval timestamps (sdate/edate p10/p50/p90 = 60/90/600 min), NOT exact pixel ignition instants. Frozen zero-retraining eval (2023-2024, n=24): T1=0.2177, T2b=0.1997 vs B0=0.0465 (areaCov90=0.125)."
+    },
+    {
+      "id": "nwe_fire_progression_kml_zenodo_7019770",
+      "type": "real_viirs_overpass_progression_kml",
+      "provenance_tag": "observed",
+      "license": "CC BY 4.0",
+      "size_mb": 2.11,
+      "archive_bytes": 2215170,
+      "archives": [
+        {
+          "name": "NWE_FIRE_PERIMETERS.zip",
+          "bytes": 2062976,
+          "md5": "33dd89c5dfcd7e7c37f0257d55e60b57",
+          "sha256": "EE28859F77F6953DCAC3049F5B6C766680F793B2AA694D792C0DF29452AB3B1E",
+          "extracted_files": 209
+        },
+        {
+          "name": "Fire Progression Polygons.zip",
+          "bytes": 152194,
+          "md5": "55b5303314a0464d7a9c7931a789e17a",
+          "sha256": "27E1D94AC145EB772D95241F5BB041029FF5EB9D895E165722A9294435BA9611",
+          "extracted_files": 102
+        }
+      ],
+      "crs": "EPSG:4326",
+      "bbox_wgs84": [-10.336, 49.1913, 11.145, 58.56591],
+      "events": 206,
+      "multi_step_events_ge2_polys": 197,
+      "valid_polygons": 3501,
+      "kml_files": 102,
+      "era5_evaluated_pairs": 24,
+      "defects": {
+        "parse_errors": 0,
+        "cross_archive_duplicates_deduped": 0,
+        "events_flagged_centroid_jump_gt15km": 32
+      },
+      "dynamic_spread": true,
+      "raw_local_path_gitignored": "data/real_progression/raw/nwe_fire_perimeters",
+      "status": "INGESTED_AND_EVALUATED_CC_BY_4_0",
+      "note": "Sub-daily VIIRS 375 m overpass TimeSpan polygons (NW Europe 2012-2022, p10/p50/p90 = 100/600/1440 min). Lacks bundled weather/fuel/DEM/cloud masks/suppression logs. Frozen external-region test (n=24): B0 persistence (0.5004) beats all models (T1=0.4550, T2b=0.2807, T3=0.1329, T4=0.2341)."
+    },
+    {
+      "id": "day_of_burning_dryad_zenodo_11046212",
+      "type": "real_tabular_daily_area_progression",
+      "license": "CC0",
+      "size_mb": 12.49,
+      "events": 9636,
+      "dynamic_spread": false,
+      "status": "PROBED_README_INSPECTED",
+      "note": "Tabular daily area & circularized Eq.Radius.m (MTBS/NBAC + MODIS/VIIRS + TerraClimate); macro-scale growth distribution only, not spatial perimeter grid."
+    },
+    {
+      "id": "wildfire_propagation_dynamics_instruct",
+      "type": "instructional_text_unverified",
+      "provenance_tag": "instructional_text",
+      "sha256": "9BA574EABD4491EA2552D77007E8216B4CF21A36571E975CC95F1B588E20F117",
+      "bytes": 38318162,
+      "rows": 5000,
+      "retained_safe_instructional": 4811,
+      "quarantined": 128,
+      "excluded": 61,
+      "dynamic_spread": false,
+      "numeric_training_allowed": false,
+      "scientific_ground_truth_allowed": false,
+      "status": "AUDITED_SEGREGATED_TEXT_ONLY"
+    },
+    {
+      "id": "wildfire_simulation_instruct_1",
+      "type": "instructional_text_unverified",
+      "provenance_tag": "instructional_text",
+      "sha256": "58270B39E661EB0BFC712E58D23B8CF0E9143BDD2617D2C07027F0141D19C203",
+      "bytes": 27967087,
+      "rows": 5000,
+      "retained_safe_instructional": 1317,
+      "quarantined": 2717,
+      "excluded": 966,
+      "dynamic_spread": false,
+      "numeric_training_allowed": false,
+      "scientific_ground_truth_allowed": false,
+      "status": "AUDITED_SEGREGATED_TEXT_ONLY"
+    }
+  ]
+}

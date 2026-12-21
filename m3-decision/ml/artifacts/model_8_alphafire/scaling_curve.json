@@ -1,0 +1,30 @@
+{
+  "search_budget_curve": {
+    "budgets": [
+      4,
+      8,
+      12,
+      20
+    ],
+    "values": [
+      23.3822,
+      22.8826,
+      22.8826,
+      22.8826
+    ]
+  },
+  "sizes": [
+    4,
+    8,
+    12,
+    16
+  ],
+  "values": [
+    2.9218,
+    30.5251,
+    24.2437,
+    29.9711
+  ],
+  "xlabel": "Training scenarios",
+  "ylabel": "Held-out mean J (lower better)"
+}

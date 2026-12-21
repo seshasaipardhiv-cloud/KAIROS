@@ -1,0 +1,456 @@
+{
+  "scenario_provenance": "simulated_decision_recommendation_NOT_real_deployment",
+  "cutoff_step": 30,
+  "cutoff_minute": 300,
+  "optimizer": "KAIROS m3-decision assign_units_hungarian + wind-perpendicular barrier allocation",
+  "n_units_total": 6,
+  "n_units_assigned": 6,
+  "n_feasible_30m": 1,
+  "n_feasible_60m": 4,
+  "capacity_cells_allocated": 59,
+  "capacity_cells_available": 59,
+  "capacity_violations": 0,
+  "total_expected_risk_covered": 87.181,
+  "units": [
+    {
+      "unit_id": "U1",
+      "start_cell": "C0000",
+      "start_rc": [
+        0,
+        0
+      ],
+      "speed_m_per_min": 90.0,
+      "capacity_cells": 8,
+      "cooldown_min": 30.0,
+      "action": "build_line",
+      "task_id": "LINE_3",
+      "target_cell": "C2962",
+      "target_rc": [
+        46,
+        18
+      ],
+      "allocated_cells": [
+        [
+          46,
+          18
+        ],
+        [
+          46,
+          19
+        ],
+        [
+          46,
+          20
+        ],
+        [
+          45,
+          19
+        ],
+        [
+          46,
+          22
+        ],
+        [
+          47,
+          21
+        ],
+        [
+          46,
+          21
+        ],
+        [
+          47,
+          20
+        ]
+      ],
+      "n_cells_allocated": 8,
+      "travel_distance_m": 4939.6,
+      "travel_time_min": 54.88,
+      "feasible_within_30m": false,
+      "feasible_within_60m": true,
+      "cooldown_after_deployment_min": 30.0,
+      "expected_risk_covered": 12.163,
+      "target_p_burning": 0.102,
+      "target_p_affected": 0.102,
+      "target_p_new_30m": 0.555,
+      "target_p_new_60m": 0.866,
+      "target_uncertainty": 0.31,
+      "target_reliability": 0.026,
+      "rationale": "intercept_30_60m_front(p3=0.55,p6=0.87,fuel=0.83,unc=0.31); travel=54.9min @ 90m/min; cap=8/8 cells; cooldown=30min."
+    },
+    {
+      "unit_id": "U2",
+      "start_cell": "C0063",
+      "start_rc": [
+        0,
+        63
+      ],
+      "speed_m_per_min": 80.0,
+      "capacity_cells": 10,
+      "cooldown_min": 40.0,
+      "action": "build_line",
+      "task_id": "LINE_2",
+      "target_cell": "C2851",
+      "target_rc": [
+        44,
+        35
+      ],
+      "allocated_cells": [
+        [
+          44,
+          35
+        ],
+        [
+          44,
+          36
+        ],
+        [
+          43,
+          35
+        ],
+        [
+          43,
+          36
+        ],
+        [
+          43,
+          34
+        ],
+        [
+          44,
+          34
+        ],
+        [
+          46,
+          32
+        ],
+        [
+          44,
+          37
+        ],
+        [
+          43,
+          37
+        ],
+        [
+          45,
+          31
+        ]
+      ],
+      "n_cells_allocated": 10,
+      "travel_distance_m": 5215.4,
+      "travel_time_min": 65.19,
+      "feasible_within_30m": false,
+      "feasible_within_60m": false,
+      "cooldown_after_deployment_min": 40.0,
+      "expected_risk_covered": 14.741,
+      "target_p_burning": 0.084,
+      "target_p_affected": 0.084,
+      "target_p_new_30m": 0.624,
+      "target_p_new_60m": 0.868,
+      "target_uncertainty": 0.293,
+      "target_reliability": 0.024,
+      "rationale": "intercept_30_60m_front(p3=0.62,p6=0.87,fuel=0.31,unc=0.29); travel=65.2min @ 80m/min; cap=10/10 cells; cooldown=40min."
+    },
+    {
+      "unit_id": "U3",
+      "start_cell": "C4032",
+      "start_rc": [
+        63,
+        0
+      ],
+      "speed_m_per_min": 70.0,
+      "capacity_cells": 12,
+      "cooldown_min": 45.0,
+      "action": "build_line",
+      "task_id": "LINE_5",
+      "target_cell": "C3092",
+      "target_rc": [
+        48,
+        20
+      ],
+      "allocated_cells": [
+        [
+          48,
+          20
+        ],
+        [
+          48,
+          21
+        ],
+        [
+          48,
+          22
+        ],
+        [
+          47,
+          21
+        ],
+        [
+          47,
+          20
+        ],
+        [
+          47,
+          22
+        ],
+        [
+          48,
+          24
+        ],
+        [
+          46,
+          19
+        ],
+        [
+          47,
+          24
+        ],
+        [
+          46,
+          18
+        ],
+        [
+          48,
+          26
+        ],
+        [
+          47,
+          23
+        ]
+      ],
+      "n_cells_allocated": 12,
+      "travel_distance_m": 2500.0,
+      "travel_time_min": 35.71,
+      "feasible_within_30m": false,
+      "feasible_within_60m": true,
+      "cooldown_after_deployment_min": 45.0,
+      "expected_risk_covered": 17.554,
+      "target_p_burning": 0.103,
+      "target_p_affected": 0.103,
+      "target_p_new_30m": 0.487,
+      "target_p_new_60m": 0.833,
+      "target_uncertainty": 0.314,
+      "target_reliability": 0.0,
+      "rationale": "intercept_30_60m_front(p3=0.49,p6=0.83,fuel=0.94,unc=0.31); travel=35.7min @ 70m/min; cap=12/12 cells; cooldown=45min."
+    },
+    {
+      "unit_id": "U4",
+      "start_cell": "C4095",
+      "start_rc": [
+        63,
+        63
+      ],
+      "speed_m_per_min": 100.0,
+      "capacity_cells": 6,
+      "cooldown_min": 25.0,
+      "action": "build_line",
+      "task_id": "LINE_1",
+      "target_cell": "C3102",
+      "target_rc": [
+        48,
+        30
+      ],
+      "allocated_cells": [
+        [
+          48,
+          30
+        ],
+        [
+          47,
+          31
+        ],
+        [
+          48,
+          28
+        ],
+        [
+          48,
+          29
+        ],
+        [
+          48,
+          31
+        ],
+        [
+          47,
+          29
+        ]
+      ],
+      "n_cells_allocated": 6,
+      "travel_distance_m": 3624.9,
+      "travel_time_min": 36.25,
+      "feasible_within_30m": false,
+      "feasible_within_60m": true,
+      "cooldown_after_deployment_min": 25.0,
+      "expected_risk_covered": 9.22,
+      "target_p_burning": 0.086,
+      "target_p_affected": 0.086,
+      "target_p_new_30m": 0.606,
+      "target_p_new_60m": 0.866,
+      "target_uncertainty": 0.296,
+      "target_reliability": 0.012,
+      "rationale": "intercept_30_60m_front(p3=0.61,p6=0.87,fuel=0.68,unc=0.30); travel=36.2min @ 100m/min; cap=6/6 cells; cooldown=25min."
+    },
+    {
+      "unit_id": "U5",
+      "start_cell": "C0032",
+      "start_rc": [
+        0,
+        32
+      ],
+      "speed_m_per_min": 60.0,
+      "capacity_cells": 14,
+      "cooldown_min": 50.0,
+      "action": "build_line",
+      "task_id": "LINE_4",
+      "target_cell": "C2976",
+      "target_rc": [
+        46,
+        32
+      ],
+      "allocated_cells": [
+        [
+          46,
+          32
+        ],
+        [
+          47,
+          31
+        ],
+        [
+          47,
+          29
+        ],
+        [
+          46,
+          31
+        ],
+        [
+          47,
+          28
+        ],
+        [
+          48,
+          28
+        ],
+        [
+          44,
+          35
+        ],
+        [
+          48,
+          30
+        ],
+        [
+          47,
+          30
+        ],
+        [
+          46,
+          30
+        ],
+        [
+          46,
+          29
+        ],
+        [
+          44,
+          36
+        ],
+        [
+          48,
+          29
+        ],
+        [
+          45,
+          31
+        ]
+      ],
+      "n_cells_allocated": 14,
+      "travel_distance_m": 4600.0,
+      "travel_time_min": 76.67,
+      "feasible_within_30m": false,
+      "feasible_within_60m": false,
+      "cooldown_after_deployment_min": 50.0,
+      "expected_risk_covered": 21.388,
+      "target_p_burning": 0.127,
+      "target_p_affected": 0.127,
+      "target_p_new_30m": 0.613,
+      "target_p_new_60m": 0.846,
+      "target_uncertainty": 0.33,
+      "target_reliability": 0.0,
+      "rationale": "intercept_30_60m_front(p3=0.61,p6=0.85,fuel=0.58,unc=0.33); travel=76.7min @ 60m/min; cap=14/14 cells; cooldown=50min."
+    },
+    {
+      "unit_id": "U6",
+      "start_cell": "C2048",
+      "start_rc": [
+        32,
+        0
+      ],
+      "speed_m_per_min": 85.0,
+      "capacity_cells": 9,
+      "cooldown_min": 35.0,
+      "action": "build_line",
+      "task_id": "LINE_6",
+      "target_cell": "C2638",
+      "target_rc": [
+        41,
+        14
+      ],
+      "allocated_cells": [
+        [
+          41,
+          14
+        ],
+        [
+          40,
+          14
+        ],
+        [
+          41,
+          15
+        ],
+        [
+          40,
+          15
+        ],
+        [
+          41,
+          13
+        ],
+        [
+          41,
+          16
+        ],
+        [
+          39,
+          14
+        ],
+        [
+          42,
+          16
+        ],
+        [
+          43,
+          17
+        ]
+      ],
+      "n_cells_allocated": 9,
+      "travel_distance_m": 1664.3,
+      "travel_time_min": 19.58,
+      "feasible_within_30m": true,
+      "feasible_within_60m": true,
+      "cooldown_after_deployment_min": 35.0,
+      "expected_risk_covered": 12.115,
+      "target_p_burning": 0.061,
+      "target_p_affected": 0.061,
+      "target_p_new_30m": 0.44,
+      "target_p_new_60m": 0.817,
+      "target_uncertainty": 0.15,
+      "target_reliability": 0.529,
+      "rationale": "intercept_30_60m_front(p3=0.44,p6=0.82,fuel=0.55,unc=0.15); travel=19.6min @ 85m/min; cap=9/9 cells; cooldown=35min."
+    }
+  ]
+}

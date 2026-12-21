@@ -1,0 +1,30 @@
+{
+  "model": "DataDefectModel",
+  "git_sha": "714771e",
+  "seed": 202,
+  "config": {
+    "in_chans": 4,
+    "base_ch": 16,
+    "num_kinds": 7,
+    "compute_tier": "T0"
+  },
+  "tag": "simulated-trained",
+  "export": {
+    "weights_path": "weights.pt",
+    "torchscript_path": "model.pt",
+    "torchscript_size_bytes": 551985,
+    "cpu_latency_ms": 3.987,
+    "peak_python_bytes": 1972,
+    "torchscript_max_abs_diff": 0.0,
+    "torchscript_finite": true,
+    "torchscript_parity_ok": true,
+    "edge_max_abs_diff": 0.0,
+    "edge_parity_ok": true,
+    "torch_export_ok": true,
+    "torch_export_note": "torch.export.export succeeded on CPU",
+    "onnx_exported": false,
+    "onnx_parity_ok": false,
+    "onnx_max_abs_diff": null,
+    "onnx_note": "onnx/onnxscript not installed in offline environment (onnxruntime only); TorchScript CPU parity verified."
+  }
+}

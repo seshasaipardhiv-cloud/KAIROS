@@ -1,0 +1,133 @@
+{
+  "experiment_id": "P6_n3_gfs_isd_weather_pilot",
+  "total_paired_rows": 2876,
+  "stations": [
+    "boise",
+    "flagstaff",
+    "missoula",
+    "redding"
+  ],
+  "time_range_utc": [
+    "2024-01-01 00:00:00+00:00",
+    "2024-02-14 23:00:00+00:00"
+  ],
+  "split_strategy": "strict temporal (train < 2024-01-25, tune 2024-01-25..02-02, test >= 2024-02-03)",
+  "data_sha256": "6d17b6b9e6157c2cad6964c9ac74d93080952f7deece2ec745886c42503e22b2",
+  "limitation_note": "Uses real NOAA ISD station obs paired with real Open-Meteo archived GFS deterministic forecasts. Does NOT cover raw 21-member GEFS spread or multi-lead stratification (requires cfgrib/eccodes for GRIB2). Covers 1..4 stations over 45 winter days (Jan-Feb 2024), NOT peak wildfire season.",
+  "variables": {
+    "temp_c": {
+      "variable": "temp_c",
+      "n_train": 2196,
+      "n_val": 288,
+      "n_test": 276,
+      "n_stations": 4,
+      "raw_gfs_test": {
+        "mae": 1.1435,
+        "rmse": 1.4398,
+        "bias_obs_minus_pred": 1.0072
+      },
+      "bias_corrected_test": {
+        "mae": 0.8423,
+        "rmse": 1.0299,
+        "bias_obs_minus_pred": 0.047
+      },
+      "lgbm_residual_test": {
+        "mae": 0.7173,
+        "rmse": 0.9138,
+        "bias_obs_minus_pred": 0.0213
+      },
+      "train_err_std": 1.255,
+      "train_lag1_temporal_autocorr": 0.6977,
+      "test_cross_station_corr_mean": null,
+      "ppc_uniform_narrow": {
+        "cov90": 0.5543,
+        "width": 2.1536,
+        "ks_pval": 0.25
+      },
+      "ppc_gp_gaussian_train_sigma": {
+        "cov90": 0.9167,
+        "width": 3.8799,
+        "ks_pval": 0.6
+      },
+      "lgbm_beats_bias_corrected_rmse": true,
+      "lgbm_rmse_delta_vs_raw": 0.526,
+      "lgbm_rmse_delta_vs_bc": 0.1161
+    },
+    "rh_pct": {
+      "variable": "rh_pct",
+      "n_train": 2196,
+      "n_val": 288,
+      "n_test": 276,
+      "n_stations": 4,
+      "raw_gfs_test": {
+        "mae": 7.7295,
+        "rmse": 9.2093,
+        "bias_obs_minus_pred": -6.769
+      },
+      "bias_corrected_test": {
+        "mae": 5.0086,
+        "rmse": 6.5067,
+        "bias_obs_minus_pred": -1.8287
+      },
+      "lgbm_residual_test": {
+        "mae": 4.5626,
+        "rmse": 6.274,
+        "bias_obs_minus_pred": -2.4115
+      },
+      "train_err_std": 10.6726,
+      "train_lag1_temporal_autocorr": 0.7846,
+      "test_cross_station_corr_mean": null,
+      "ppc_uniform_narrow": {
+        "cov90": 0.6775,
+        "width": 18.3137,
+        "ks_pval": 0.4
+      },
+      "ppc_gp_gaussian_train_sigma": {
+        "cov90": 0.9819,
+        "width": 32.9948,
+        "ks_pval": 0.65
+      },
+      "lgbm_beats_bias_corrected_rmse": true,
+      "lgbm_rmse_delta_vs_raw": 2.9353,
+      "lgbm_rmse_delta_vs_bc": 0.2327
+    },
+    "wind_speed_ms": {
+      "variable": "wind_speed_ms",
+      "n_train": 2190,
+      "n_val": 286,
+      "n_test": 276,
+      "n_stations": 4,
+      "raw_gfs_test": {
+        "mae": 1.0825,
+        "rmse": 1.3553,
+        "bias_obs_minus_pred": 0.0734
+      },
+      "bias_corrected_test": {
+        "mae": 1.0825,
+        "rmse": 1.3554,
+        "bias_obs_minus_pred": 0.0759
+      },
+      "lgbm_residual_test": {
+        "mae": 1.0738,
+        "rmse": 1.3427,
+        "bias_obs_minus_pred": 0.1294
+      },
+      "train_err_std": 1.4611,
+      "train_lag1_temporal_autocorr": 0.4707,
+      "test_cross_station_corr_mean": null,
+      "ppc_uniform_narrow": {
+        "cov90": 0.6558,
+        "width": 2.5071,
+        "ks_pval": 0.35
+      },
+      "ppc_gp_gaussian_train_sigma": {
+        "cov90": 0.9094,
+        "width": 4.5169,
+        "ks_pval": 0.55
+      },
+      "lgbm_beats_bias_corrected_rmse": true,
+      "lgbm_rmse_delta_vs_raw": 0.0126,
+      "lgbm_rmse_delta_vs_bc": 0.0127
+    }
+  }
+}

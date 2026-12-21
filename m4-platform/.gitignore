@@ -1,0 +1,9 @@
+# Local generated runtime artifacts (kept out of git per no-large-binaries rule)
+work/
+fixtures/out/
+dist/
+ui/dist/
+vendor/wheelhouse/
+.pytest_cache/
+__pycache__/
+*.pyc

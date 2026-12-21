@@ -1,0 +1,10 @@
+# m1-data local ignores (generated outputs are reproducible offline)
+work/
+fixtures/out/
+*.duckdb
+*.duckdb.wal
+*.npz
+*.npy
+*.tif
+*.tiff
+*.nc

@@ -1,0 +1,307 @@
+{
+  "schema": "kairos_phase5_2_real_event_validation_v1",
+  "generated_utc": "2026-12-21T11:04:55.757864+00:00",
+  "weather_provenance": "RETROSPECTIVE_ERA5_OPEN_METEO_ARCHIVE (NOT archived operational forecast!)",
+  "fuel_assumption": "Generic biome prior [ASSUMPTION]: PT=(fuel_id=2, load=1.4), NWE=(fuel_id=1, load=1.1), m_dead=clip(0.03+0.0028*RH0, 0.04, 0.25)",
+  "zero_retraining_on_real_data": true,
+  "selected_pairs_total": 74,
+  "evaluated_events_total": 74,
+  "weather_fetch_failures": 0,
+  "pt_train_cal_n": {
+    "n_events": 26,
+    "median_cell_m": 101.7,
+    "median_dt_h": 3.75,
+    "mean_clipped_frac": 0.183,
+    "b0_persistence_soft_iou": {
+      "mean": 0.0423,
+      "ci95": [
+        0.02682,
+        0.06107
+      ]
+    },
+    "t1_era5_soft_iou": {
+      "mean": 0.2218,
+      "ci95": [
+        0.16703,
+        0.27855
+      ]
+    },
+    "t1_pers_soft_iou": {
+      "mean": 0.2205,
+      "ci95": [
+        0.15963,
+        0.2794
+      ]
+    },
+    "t2b_roth_soft_iou": {
+      "mean": 0.2005,
+      "ci95": [
+        0.16163,
+        0.23944
+      ]
+    },
+    "t3_conv_zero_shot_soft_iou": {
+      "mean": 0.0903,
+      "ci95": [
+        0.07361,
+        0.1078
+      ]
+    },
+    "t4_hybrid_soft_iou": {
+      "mean": 0.1881,
+      "ci95": [
+        0.15195,
+        0.22344
+      ]
+    },
+    "t1_era5_sym_m": 747.9,
+    "t2b_sym_m": 749.5,
+    "t2b_hd95_m": 1810.9,
+    "t2b_area_rel_err_median": 1.5092,
+    "t2b_abs_area_err_mean": 3.0234,
+    "ens24_area_cov90": 0.3077,
+    "ens24_mean_width_ha": 911.92,
+    "ring_cov90_mean": 0.8935,
+    "paired_t2b_beats_b0_events": 26,
+    "paired_t4_beats_t2b_events": 4
+  },
+  "pt_cal_2022": {
+    "n_events": 10,
+    "median_cell_m": 157.7,
+    "median_dt_h": 4.33,
+    "mean_clipped_frac": 0.1458,
+    "b0_persistence_soft_iou": {
+      "mean": 0.0387,
+      "ci95": [
+        0.02501,
+        0.05207
+      ]
+    },
+    "t1_era5_soft_iou": {
+      "mean": 0.2167,
+      "ci95": [
+        0.12893,
+        0.32299
+      ]
+    },
+    "t1_pers_soft_iou": {
+      "mean": 0.1898,
+      "ci95": [
+        0.10992,
+        0.28774
+      ]
+    },
+    "t2b_roth_soft_iou": {
+      "mean": 0.2004,
+      "ci95": [
+        0.14523,
+        0.26096
+      ]
+    },
+    "t3_conv_zero_shot_soft_iou": {
+      "mean": 0.0919,
+      "ci95": [
+        0.06771,
+        0.11735
+      ]
+    },
+    "t4_hybrid_soft_iou": {
+      "mean": 0.1857,
+      "ci95": [
+        0.13869,
+        0.24186
+      ]
+    },
+    "t1_era5_sym_m": 680.4,
+    "t2b_sym_m": 786.0,
+    "t2b_hd95_m": 1710.4,
+    "t2b_area_rel_err_median": 1.3655,
+    "t2b_abs_area_err_mean": 2.5362,
+    "ens24_area_cov90": 0.4,
+    "ens24_mean_width_ha": 1350.32,
+    "ring_cov90_mean": 0.8424,
+    "paired_t2b_beats_b0_events": 10,
+    "paired_t4_beats_t2b_events": 1
+  },
+  "pt_eval_2023_2024": {
+    "n_events": 24,
+    "median_cell_m": 100.0,
+    "median_dt_h": 2.12,
+    "mean_clipped_frac": 0.1852,
+    "b0_persistence_soft_iou": {
+      "mean": 0.0465,
+      "ci95": [
+        0.03328,
+        0.06065
+      ]
+    },
+    "t1_era5_soft_iou": {
+      "mean": 0.2177,
+      "ci95": [
+        0.16339,
+        0.27648
+      ]
+    },
+    "t1_pers_soft_iou": {
+      "mean": 0.2248,
+      "ci95": [
+        0.16366,
+        0.29816
+      ]
+    },
+    "t2b_roth_soft_iou": {
+      "mean": 0.1997,
+      "ci95": [
+        0.16094,
+        0.24403
+      ]
+    },
+    "t3_conv_zero_shot_soft_iou": {
+      "mean": 0.0821,
+      "ci95": [
+        0.06652,
+        0.1005
+      ]
+    },
+    "t4_hybrid_soft_iou": {
+      "mean": 0.1793,
+      "ci95": [
+        0.14558,
+        0.21991
+      ]
+    },
+    "t1_era5_sym_m": 693.6,
+    "t2b_sym_m": 703.5,
+    "t2b_hd95_m": 1743.0,
+    "t2b_area_rel_err_median": 2.2243,
+    "t2b_abs_area_err_mean": 3.0819,
+    "ens24_area_cov90": 0.125,
+    "ens24_mean_width_ha": 770.93,
+    "ring_cov90_mean": 0.9566,
+    "paired_t2b_beats_b0_events": 23,
+    "paired_t4_beats_t2b_events": 5
+  },
+  "nwe_external_region_test": {
+    "n_events": 24,
+    "median_cell_m": 191.2,
+    "median_dt_h": 13.1,
+    "mean_clipped_frac": 0.0487,
+    "b0_persistence_soft_iou": {
+      "mean": 0.5004,
+      "ci95": [
+        0.386,
+        0.62554
+      ]
+    },
+    "t1_era5_soft_iou": {
+      "mean": 0.455,
+      "ci95": [
+        0.36725,
+        0.54854
+      ]
+    },
+    "t1_pers_soft_iou": {
+      "mean": 0.4576,
+      "ci95": [
+        0.36896,
+        0.54928
+      ]
+    },
+    "t2b_roth_soft_iou": {
+      "mean": 0.2807,
+      "ci95": [
+        0.22626,
+        0.33538
+      ]
+    },
+    "t3_conv_zero_shot_soft_iou": {
+      "mean": 0.1329,
+      "ci95": [
+        0.11416,
+        0.151
+      ]
+    },
+    "t4_hybrid_soft_iou": {
+      "mean": 0.2341,
+      "ci95": [
+        0.19513,
+        0.2717
+      ]
+    },
+    "t1_era5_sym_m": 603.4,
+    "t2b_sym_m": 645.7,
+    "t2b_hd95_m": 1555.3,
+    "t2b_area_rel_err_median": 1.0059,
+    "t2b_abs_area_err_mean": 1.7757,
+    "ens24_area_cov90": 0.75,
+    "ens24_mean_width_ha": 1957.94,
+    "ring_cov90_mean": 0.6703,
+    "paired_t2b_beats_b0_events": 6,
+    "paired_t4_beats_t2b_events": 5
+  },
+  "pt_by_qc": {
+    "qc_1.0": {
+      "n_events": 2,
+      "t2b_soft_iou_mean": 0.1234,
+      "b0_soft_iou_mean": 0.0508,
+      "area_cov90": 0.5
+    },
+    "qc_2.0": {
+      "n_events": 4,
+      "t2b_soft_iou_mean": 0.2036,
+      "b0_soft_iou_mean": 0.0152,
+      "area_cov90": 0.25
+    },
+    "qc_3.0": {
+      "n_events": 12,
+      "t2b_soft_iou_mean": 0.2294,
+      "b0_soft_iou_mean": 0.0353,
+      "area_cov90": 0.1667
+    },
+    "qc_4.0": {
+      "n_events": 24,
+      "t2b_soft_iou_mean": 0.1905,
+      "b0_soft_iou_mean": 0.0509,
+      "area_cov90": 0.1667
+    },
+    "qc_5.0": {
+      "n_events": 8,
+      "t2b_soft_iou_mean": 0.2026,
+      "b0_soft_iou_mean": 0.0507,
+      "area_cov90": 0.375
+    }
+  },
+  "l2_derived_behaviour_audit": {
+    "evidence_class": "DERIVED FIRE-BEHAVIOUR DESCRIPTOR (PT-FireSprd L2 vs M2 generic biome prior)",
+    "n_l2_polygon_records_checked": 448,
+    "ros_median_rel_error": 1.543,
+    "wind_vs_spdir_median_deg": 51.0
+  },
+  "cross_region_area_growth_transfer": {
+    "pt_internal_forward_time_to_2023_2024": {
+      "n_train": 26,
+      "n_test": 24,
+      "baseline_median_mae": 1.1896,
+      "ridge_mae": 1.0231,
+      "ridge_r2": 0.3668,
+      "beats_baseline": true
+    },
+    "pt_to_nwe_med_to_temperate": {
+      "n_train": 50,
+      "n_test": 24,
+      "baseline_median_mae": 0.9199,
+      "ridge_mae": 1.717,
+      "ridge_r2": -3.4769,
+      "beats_baseline": false
+    },
+    "nwe_to_pt_eval_temperate_to_med": {
+      "n_train": 24,
+      "n_test": 24,
+      "baseline_median_mae": 1.3921,
+      "ridge_mae": 2.3949,
+      "ridge_r2": -1.8688,
+      "beats_baseline": false
+    }
+  },
+  "elapsed_sec": 303.5
+}

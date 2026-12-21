@@ -1,0 +1,41 @@
+{
+  "component_type": "ml_conditional_flow_matching_plus_smc",
+  "training_required": true,
+  "params": 15653,
+  "wall_time_s": 2.591,
+  "exact_posterior_toy_check": {
+    "exact_mu": 0.96,
+    "est_mu": 0.97275,
+    "mu_abs_err": 0.01275,
+    "exact_var": 0.2,
+    "est_var": 0.20209,
+    "var_abs_err": 0.00209,
+    "ess": 2837.8,
+    "ess_ratio": 0.7095
+  },
+  "plain_pf": {
+    "mean_iou": 0.1885,
+    "mean_mae": 0.4284,
+    "mean_ess_per_s": 8007.4
+  },
+  "defensive_smc_model7": {
+    "mean_iou": 0.8119,
+    "mean_mae": 0.0675,
+    "mean_ess_per_s": 4883.8,
+    "mean_cov90": 0.8989
+  },
+  "cloud_gap_recovery_iou": {
+    "0.1": 0.9523,
+    "0.35": 0.8669,
+    "0.65": 0.6219
+  },
+  "export": {
+    "torchscript_size_bytes": 84909,
+    "torchscript_max_abs_diff": 0.0,
+    "torchscript_parity_ok": true,
+    "onnx_exported": false,
+    "onnx_note": "onnx/onnxscript not installed offline; TorchScript CPU parity verified."
+  },
+  "verdict": "KEPT",
+  "tag": "simulated-trained"
+}

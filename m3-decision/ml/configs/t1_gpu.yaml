@@ -1,0 +1,100 @@
+# Compute Tier T1 (GPU) — identical code path, scaled width/depth/steps
+compute_tier: "T1"
+device: "cuda"
+seed: 31001
+tag: "simulated-trained"
+
+grid:
+  rows: 32
+  cols: 40
+  cell_m: 80.0
+  dt_min: 15.0
+
+scenario:
+  horizon_steps: 24
+  max_units: 6
+  min_units: 2
+  max_candidates: 24
+  max_front_tokens: 12
+  j_scale: 20.0
+  max_move_cells_per_step: 16.0
+  water_capacity: 8.0
+  cooldown_steps: 2
+  objective_weights:
+    burned_ha: 1.0
+    assets_lost: 5.0
+    water_units: 0.25
+    line_cells: 0.15
+    travel_km: 0.05
+
+splits:
+  train_seed_start: 1000
+  train_count: 64
+  val_seed_start: 5000
+  val_count: 16
+  eval_seed_start: 9000
+  eval_count: 24
+  stress_seed_start: 15000
+  stress_count: 24
+
+model:
+  d_model: 128
+  n_heads: 4
+  n_layers: 3
+  n_quantiles: 21
+  latent_dim: 64
+  hidden_dim: 128
+
+alphafire:
+  cvar_alpha: 0.25
+  c_puct: 1.4
+  pw_k: 2.0
+  pw_alpha: 0.5
+  mcts_simulations: 64
+  rollout_depth: 5
+  warmstart_epochs: 30
+  expert_iters: 5
+  epochs_per_iter: 20
+  batch_size: 64
+  lr: 0.001
+
+world_model:
+  epochs: 50
+  batch_size: 64
+  lr: 0.001
+  cem_horizon: 5
+  cem_pop: 64
+  cem_elites: 12
+  cem_iters: 4
+  drift_threshold: 0.30
+
+adversarial:
+  outer_iters: 8
+  candidates_per_iter: 24
+  n_select: 8
+  diversity_weight: 0.25
+  finetune_epochs: 15
+
+mappo:
+  updates: 40
+  episodes_per_update: 12
+  clip_eps: 0.2
+  gamma: 0.96
+  gae_lambda: 0.92
+  entropy_coef: 0.015
+  value_coef: 0.5
+  lr: 0.0005
+
+distill:
+  epochs: 40
+  batch_size: 64
+  lr: 0.001
+  confidence_threshold: 0.60
+
+eval:
+  eval_steps: 24
+  search_budget_sims: 64
+  latency_budget_ms: 80.0
+  scaling_sizes: [16, 32, 48, 64]
+  search_budget_curve: [16, 32, 64, 128]
+  onnx_parity_tol: 0.0001

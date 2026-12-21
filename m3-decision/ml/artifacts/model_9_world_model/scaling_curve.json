@@ -1,0 +1,16 @@
+{
+  "sizes": [
+    4,
+    8,
+    12,
+    16
+  ],
+  "values": [
+    0.175207,
+    0.101563,
+    0.044226,
+    0.037228
+  ],
+  "xlabel": "Training trajectories",
+  "ylabel": "Held-out horizon-1 MSE"
+}

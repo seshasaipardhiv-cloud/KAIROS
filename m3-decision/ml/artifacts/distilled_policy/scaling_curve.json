@@ -1,0 +1,16 @@
+{
+  "sizes": [
+    4,
+    8,
+    12,
+    16
+  ],
+  "values": [
+    29.3677,
+    82.8162,
+    82.8162,
+    82.8162
+  ],
+  "xlabel": "Training buffer fraction (equiv scenarios)",
+  "ylabel": "Held-out mean J (no fallback)"
+}

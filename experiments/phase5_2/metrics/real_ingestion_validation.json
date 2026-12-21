@@ -1,0 +1,13 @@
+{
+  "schema": "kairos_phase5_2_ingestion_validation_v1",
+  "generated_utc": "2026-12-21T10:58:32.226736+00:00",
+  "pt_unique_events": 155,
+  "nwe_unique_events": 206,
+  "total_unique_events": 361,
+  "contract_validation_error_count": 1,
+  "contract_validation_sample_errors": [
+    "PT_055_Serta_13092019/L2_55_1841: missing polygon geometry"
+  ],
+  "event_disjoint_splits_verified": true,
+  "elapsed_sec": 2.18
+}

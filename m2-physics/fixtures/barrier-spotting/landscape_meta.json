@@ -1,0 +1,86 @@
+{
+  "elevation_m": {
+    "source": "synthetic M2 fixture",
+    "native_res_m": 10,
+    "timestamp": "2026-01-01T00:00:00Z",
+    "quality": "illustrative",
+    "tag": "simulated"
+  },
+  "slope_rad": {
+    "source": "synthetic M2 fixture",
+    "native_res_m": 10,
+    "timestamp": "2026-01-01T00:00:00Z",
+    "quality": "illustrative",
+    "tag": "simulated"
+  },
+  "aspect_rad": {
+    "source": "synthetic M2 fixture",
+    "native_res_m": 10,
+    "timestamp": "2026-01-01T00:00:00Z",
+    "quality": "illustrative",
+    "tag": "simulated"
+  },
+  "fuel_id": {
+    "source": "synthetic M2 fixture",
+    "native_res_m": 10,
+    "timestamp": "2026-01-01T00:00:00Z",
+    "quality": "illustrative",
+    "tag": "simulated"
+  },
+  "fuel_load_kgm2": {
+    "source": "synthetic M2 fixture",
+    "native_res_m": 10,
+    "timestamp": "2026-01-01T00:00:00Z",
+    "quality": "illustrative",
+    "tag": "simulated"
+  },
+  "canopy_cover": {
+    "source": "synthetic M2 fixture",
+    "native_res_m": 10,
+    "timestamp": "2026-01-01T00:00:00Z",
+    "quality": "illustrative",
+    "tag": "simulated"
+  },
+  "m_dead": {
+    "source": "synthetic M2 fixture",
+    "native_res_m": 10,
+    "timestamp": "2026-01-01T00:00:00Z",
+    "quality": "illustrative",
+    "tag": "simulated"
+  },
+  "road_mask": {
+    "source": "synthetic M2 fixture",
+    "native_res_m": 10,
+    "timestamp": "2026-01-01T00:00:00Z",
+    "quality": "illustrative",
+    "tag": "simulated"
+  },
+  "water_mask": {
+    "source": "synthetic M2 fixture",
+    "native_res_m": 10,
+    "timestamp": "2026-01-01T00:00:00Z",
+    "quality": "illustrative",
+    "tag": "simulated"
+  },
+  "valid_mask": {
+    "source": "synthetic M2 fixture",
+    "native_res_m": 10,
+    "timestamp": "2026-01-01T00:00:00Z",
+    "quality": "illustrative",
+    "tag": "simulated"
+  },
+  "asset_value": {
+    "source": "synthetic M2 fixture",
+    "native_res_m": 10,
+    "timestamp": "2026-01-01T00:00:00Z",
+    "quality": "illustrative",
+    "tag": "simulated"
+  },
+  "trust": {
+    "source": "synthetic M2 fixture",
+    "native_res_m": 10,
+    "timestamp": "2026-01-01T00:00:00Z",
+    "quality": "illustrative",
+    "tag": "simulated"
+  }
+}

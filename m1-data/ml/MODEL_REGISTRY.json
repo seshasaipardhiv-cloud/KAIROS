@@ -1,0 +1,41 @@
+{
+  "provenance": "simulated-trained",
+  "original_tag_preserved": "m1-ml2-v1.0 (714771e)",
+  "models": [
+    {
+      "id": "firemae",
+      "version": "1.0.0",
+      "path": "artifacts/firemae",
+      "verdict": "DROPPED",
+      "note": "Historical v1 preserved untouched."
+    },
+    {
+      "id": "firemae_v2",
+      "version": "2.0.0",
+      "path": "artifacts/firemae_v2",
+      "verdict": "KEPT",
+      "note": "True asymmetric visible-only MAE with train-only norm; promotes recovery candidate."
+    },
+    {
+      "id": "data_defect",
+      "version": "1.0.0",
+      "path": "artifacts/data_defect",
+      "verdict": "PARTIAL",
+      "note": "Inpainting/res_mismatch/unseen@3.0 kept; classification dropped vs raster-only rule."
+    },
+    {
+      "id": "regime_encoder",
+      "version": "1.0.0",
+      "path": "artifacts/regime_encoder",
+      "verdict": "PARTIAL",
+      "note": "Augmentation-consistency ARI kept; seed/true ARI & shift trail baselines."
+    },
+    {
+      "id": "fire_np",
+      "version": "1.0.0",
+      "path": "artifacts/fire_np",
+      "verdict": "KEPT",
+      "note": "Group-level task-exchangeable split-conformal calibration (marginal guarantee)."
+    }
+  ]
+}

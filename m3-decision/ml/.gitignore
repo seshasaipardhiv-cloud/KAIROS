@@ -1,0 +1,8 @@
+work/
+*.pt
+*.pth
+*.ckpt
+*.onnx
+*.onnx.data
+*.npz
+*.npy

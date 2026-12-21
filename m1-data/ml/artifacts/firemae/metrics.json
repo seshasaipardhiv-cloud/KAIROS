@@ -1,0 +1,17 @@
+{
+  "params": 307072,
+  "wall_time_s": 2.784,
+  "masked_mse": 0.20925,
+  "train_mean_baseline_mse": 0.19913,
+  "burned_area_mae_baseline": 4.1134,
+  "burned_area_mae_frozen": 4.108,
+  "burned_area_mae_finetuned": 7.8607,
+  "arrival_mae_baseline": 0.6466,
+  "arrival_mae_frozen": 0.6781,
+  "regime_acc_baseline": 0.5,
+  "regime_acc_frozen": 0.5,
+  "downstream_wins": 0,
+  "mask_leakage_fix": "masked tokens zeroed strictly before encoder self-attention",
+  "verdict": "DROPPED",
+  "tag": "simulated-trained"
+}

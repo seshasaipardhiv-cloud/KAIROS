@@ -46,13 +46,31 @@ dist/
 .coverage
 htmlcov/
 .venv/
+.venv-kairos-train/
 venv/
 env/
+data/public/raw/
+data/public/interim/
+data/public/processed/
+data/real_progression/
+experiments/public_multimodal/checkpoints/
+experiments/public_multimodal/predictions/
 
 # Node / JS (if introduced later)
 node_modules/
 .next/
 out/
+
+# Rust build output and local package cache
+**/target/
+/m2-physics/.cargo-home/
+
+# Preserve vendored Cargo crate sources/fixtures matching build/, target/, or *.bin
+!m2-physics/vendor/**/target/
+!m2-physics/vendor/**/target/**
+!m2-physics/vendor/**/build/
+!m2-physics/vendor/**/build/**
+!m2-physics/vendor/**/*.bin
 
 # IDE & OS
 .vscode/
@@ -61,3 +79,10 @@ out/
 Thumbs.db
 *.swp
 *.swo
+
+# Small, reproducible M2 contract fixtures
+!m2-physics/fixtures/
+!m2-physics/fixtures/*.npz
+!m2-physics/fixtures/**/*.npz
+!m2-physics/fixtures/*.json
+!m2-physics/fixtures/**/*.json

@@ -1,0 +1,93 @@
+[
+  {
+    "zenodo_id": 8006177,
+    "label": "WildfireSpreadTS (reference blocked)",
+    "title": "WildfireSpreadTS: A dataset of multi-modal time series for wildfire spread prediction",
+    "doi": "10.5281/zenodo.8006177",
+    "license": "cc-by-4.0",
+    "publication_date": "2023-10-25",
+    "n_files": 2,
+    "total_mb": 46126.57,
+    "files": [
+      {
+        "key": "WildfireSpreadTS_Documentation.pdf",
+        "mb": 7.48,
+        "checksum": "md5:1abb9a9975a0dae1dbd0324a782d00dc"
+      },
+      {
+        "key": "WildfireSpreadTS.zip",
+        "mb": 46119.09,
+        "checksum": "md5:dc1a04e63ccc70037b277d585b8fe761"
+      }
+    ],
+    "description_excerpt": "<p>We present a <strong>multi-temporal</strong>, <strong>multi-modal</strong> remote-sensing dataset for predicting <strong>how active wildfires will spread</strong> at a resolution of 24 hours. The dataset consists of <strong>13.607 images</strong> across 607 fire events in the United States from January 2018 to October 2021. For each fire event, the dataset contains a <strong>full time series of daily observations</strong>, containing detected active fires and variables related to <strong>fuel, topography and weather conditions</strong>.</p><h2>Documentation</h2><p><i><strong>WildfireSpreadTS_Documentation.pdf</strong></i> includes further details about the dataset, following Gebru et al.'s <strong>\"Datasheets for Datasets\"</strong> framework. This documentation is similar to the supplementary material of the associated NeurIPS paper, excluding only information about experimental setup and results. For full details, please refer to the associated paper.&nbsp;</p><h2>Code: Getting started</h2><p>Get started working with the dataset at <a href=\"https://github.com/SebastianGer/WildfireSpreadTS\">https://github.com/SebastianGer/WildfireSpreadTS</a>.&nbsp;</p><p>The code includes a <st",
+    "url": "https://zenodo.org/records/8006177"
+  },
+  {
+    "zenodo_id": 16279793,
+    "label": "PT-FireSprd",
+    "title": "The Portuguese Large Wildfire Spread Database (PT-FireSprd)",
+    "doi": "10.5281/zenodo.16279793",
+    "license": "cc-by-4.0",
+    "publication_date": "2025-08-22",
+    "n_files": 1,
+    "total_mb": 240.17,
+    "files": [
+      {
+        "key": "ZENODO_PT-FireSprd_v2.0.zip",
+        "mb": 240.17,
+        "checksum": "md5:55b13e6e947114c1f14d5a7e23dcb4c7"
+      }
+    ],
+    "description_excerpt": "<p>The&nbsp;<strong>Portuguese Large Wildfire Spread Database (PT-FireSprd v2.0 )&nbsp;</strong>includes the reconstruction of the spread of 155 large wildfires that occurred in Portugal between 2015 and 2024. It includes a detailed set of fire behaviour descriptors, such as rate-of-spread (ROS), fire spread direction, fire growth rate (FGR) and fireline intensity.</p> <p>The wildfires were reconstructed by converging evidence from complementary data sources, such as satellite imagery/products, airborne and ground data collected by fire personnel, official fire data and information in external reports. We then implemented a digraph-based algorithm to estimate the fire behaviour descriptors. Fireline intensity was estimated using Byram's equation assuming full fuel load consumption as provided by national level fuel maps.</p> <p><strong>PT-WFireSprd database is organized in 3 levels:&nbsp;</strong></p> <ul> <li> <p><strong>L1: Wildfire Progression, </strong>representing the spatial and temporal evolution of the wildfire spread (i.e. where and when).</p> </li> <li> <p><strong>L2: Wildfire Behavior,</strong> including quantitative behavior descriptors of&nbsp; how a wildfire burned, s",
+    "url": "https://zenodo.org/records/16279793"
+  },
+  {
+    "zenodo_id": 11046212,
+    "label": "Day of burning dataset",
+    "title": "Day of burning dataset: Biogeography of daily wildfire progression",
+    "doi": "10.5061/dryad.2jm63xswg",
+    "license": "cc-zero",
+    "publication_date": "2024-04-23",
+    "n_files": 2,
+    "total_mb": 12.49,
+    "files": [
+      {
+        "key": "Biogeography_DailyFireProgressionDataset.csv",
+        "mb": 12.48,
+        "checksum": "md5:79c1966e8bf7f4eafc502fd016c299bf"
+      },
+      {
+        "key": "README.md",
+        "mb": 0.0,
+        "checksum": "md5:fc14182d6698d0262fe93c3a1d4dadd5"
+      }
+    ],
+    "description_excerpt": "<p><strong>Introduction</strong></p> <p>Climate change is predicted to increase the frequency of extreme single-day fire spread events, with major ecological and social implications. In contrast with well-documented spatio-temporal patterns of wildfire ignitions and perimeters, daily progression remains poorly understood across continental spatial scales, particularly for extreme single-day events (\"blow ups\"). Here, we characterize daily wildfire spread across North America, including occurrence of extreme single-day events, duration and seasonality of fire and extremes, and ecoregional climatic niches of fire in terms of Actual Evapotranspiration (AET) and Climatic Water Deficit (CWD) annual climate normals.</p> <p><strong>Methods</strong></p> <p>Remotely sensed daily progression of 9,636 wildfires \u2265400 ha was used to characterize ecoregional patterns of fire growth, extreme single-day events, duration, and seasonality. To explore occurrence, extent, and impacts of single-day extremes among ecoregions, we considered complementary ecoregional and continental extreme thresholds (Ecoregional or Continental Mean Daily Area Burned + 2SD). Ecoregional spread rates were regressed agains",
+    "url": "https://zenodo.org/records/11046212"
+  },
+  {
+    "zenodo_id": 7019770,
+    "label": "Northwestern Europe Wildfire Perimeter Polygons",
+    "title": "Northwestern Europe Wildfire Perimeter Polygons [2012-2022]",
+    "doi": "10.5281/zenodo.7019770",
+    "license": "cc-by-4.0",
+    "publication_date": "2022-03-04",
+    "n_files": 2,
+    "total_mb": 2.11,
+    "files": [
+      {
+        "key": "NWE_FIRE_PERIMETERS.zip",
+        "mb": 1.97,
+        "checksum": "md5:33dd89c5dfcd7e7c37f0257d55e60b57"
+      },
+      {
+        "key": "Fire Progression Polygons.zip",
+        "mb": 0.15,
+        "checksum": "md5:55b5303314a0464d7a9c7931a789e17a"
+      }
+    ],
+    "description_excerpt": "<p>This dataset contains KML files for wildfires detected from VIIRS across northwestern Europe from 2012 to 2022. Each file contains the fire progression at each satellite overpass. These files were used to detect the rate of spread for each wildfire event to characterize the fire behavior in temperate northwest Europe, a region with limited fire history.&nbsp;</p>",
+    "url": "https://zenodo.org/records/7019770"
+  }
+]

@@ -1,0 +1,78 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "witness/provisional-0.1/metrics.schema.json",
+  "title": "WITNESS Metrics Output (Provisional v0.1)",
+  "type": "object",
+  "required": ["provenance", "policy_name", "grid", "metrics"],
+  "properties": {
+    "provenance": {
+      "type": "object",
+      "required": ["contract_version", "data_tag", "source", "generator", "seed", "config_hash", "deterministic"],
+      "properties": {
+        "contract_version": { "type": "string" },
+        "data_tag": { "type": "string", "enum": ["observed", "derived", "forecast", "simulated"] },
+        "source": { "type": "string" },
+        "generator": { "type": "string" },
+        "seed": { "type": "integer" },
+        "config_hash": { "type": "string", "minLength": 16 },
+        "deterministic": { "type": "boolean" },
+        "notes": { "type": "array", "items": { "type": "string" } }
+      }
+    },
+    "policy_name": { "type": "string" },
+    "grid": {
+      "type": "object",
+      "required": ["rows", "cols", "cell_size_m", "dt_s", "horizon_steps"],
+      "properties": {
+        "rows": { "type": "integer", "minimum": 1 },
+        "cols": { "type": "integer", "minimum": 1 },
+        "cell_size_m": { "type": "number", "exclusiveMinimum": 0 },
+        "dt_s": { "type": "number", "exclusiveMinimum": 0 },
+        "horizon_steps": { "type": "integer", "minimum": 1 }
+      }
+    },
+    "metrics": {
+      "type": "object",
+      "required": [
+        "burned_cells",
+        "burned_area_m2",
+        "burned_fraction",
+        "assets_exposed",
+        "assets_burned",
+        "asset_value_total",
+        "asset_value_lost",
+        "asset_value_saved",
+        "line_cells_built",
+        "cells_suppressed",
+        "observe_actions",
+        "withdraw_actions",
+        "units_lost",
+        "replan_count",
+        "containment_time_s",
+        "total_travel_cells",
+        "peak_intensity_kw_m",
+        "runtime_ms"
+      ],
+      "properties": {
+        "burned_cells": { "type": "integer", "minimum": 0 },
+        "burned_area_m2": { "type": "number", "minimum": 0 },
+        "burned_fraction": { "type": "number", "minimum": 0, "maximum": 1 },
+        "assets_exposed": { "type": "integer", "minimum": 0 },
+        "assets_burned": { "type": "integer", "minimum": 0 },
+        "asset_value_total": { "type": "number", "minimum": 0 },
+        "asset_value_lost": { "type": "number", "minimum": 0 },
+        "asset_value_saved": { "type": "number", "minimum": 0 },
+        "line_cells_built": { "type": "integer", "minimum": 0 },
+        "cells_suppressed": { "type": "integer", "minimum": 0 },
+        "observe_actions": { "type": "integer", "minimum": 0 },
+        "withdraw_actions": { "type": "integer", "minimum": 0 },
+        "units_lost": { "type": "integer", "minimum": 0 },
+        "replan_count": { "type": "integer", "minimum": 0 },
+        "containment_time_s": { "type": ["number", "null"], "minimum": 0 },
+        "total_travel_cells": { "type": "integer", "minimum": 0 },
+        "peak_intensity_kw_m": { "type": "number", "minimum": 0 },
+        "runtime_ms": { "type": "number", "minimum": 0 }
+      }
+    }
+  }
+}

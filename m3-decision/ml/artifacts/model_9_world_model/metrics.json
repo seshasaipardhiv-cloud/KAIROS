@@ -1,0 +1,28 @@
+{
+  "cvar_025_J": 160.642,
+  "drift_resync_triggered": true,
+  "gate_violations": 0,
+  "heuristic_mean_J": 101.2908,
+  "horizon_1_mse": 0.037386,
+  "mean_J": 53.8089,
+  "p95_latency_ms": 28.63,
+  "persistence_h1_mse": 0.061113,
+  "rollout_errors": {
+    "persistence_mse_by_horizon": {
+      "1": 0.061113,
+      "2": 0.015081,
+      "3": 0.003422,
+      "4": 0.029717,
+      "5": 0.009369
+    },
+    "world_model_mse_by_horizon": {
+      "1": 0.037386,
+      "2": 0.082754,
+      "3": 0.363765,
+      "4": 1.351679,
+      "5": 4.430988
+    }
+  },
+  "survives_kill_criteria": true,
+  "tag": "simulated-trained"
+}

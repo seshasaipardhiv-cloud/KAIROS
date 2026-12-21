@@ -1,0 +1,55 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "witness/v0.1/actions.schema.json",
+  "title": "Actions",
+  "type": "array",
+  "items": {
+    "type": "object",
+    "required": [
+      "unit_id",
+      "kind",
+      "cells",
+      "amount"
+    ],
+    "properties": {
+      "unit_id": {
+        "type": "integer",
+        "minimum": 0
+      },
+      "kind": {
+        "type": "string",
+        "enum": [
+          "move",
+          "build_line",
+          "drop",
+          "direct_attack",
+          "observe",
+          "hold"
+        ]
+      },
+      "cells": {
+        "type": "array",
+        "items": {
+          "type": "array",
+          "prefixItems": [
+            {
+              "type": "integer",
+              "minimum": 0
+            },
+            {
+              "type": "integer",
+              "minimum": 0
+            }
+          ],
+          "minItems": 2,
+          "maxItems": 2
+        }
+      },
+      "amount": {
+        "type": "number",
+        "minimum": 0
+      }
+    },
+    "additionalProperties": false
+  }
+}

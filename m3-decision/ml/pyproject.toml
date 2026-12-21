@@ -1,0 +1,22 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "witness-ml"
+version = "1.0.0"
+description = "KAIROS/WITNESS M3 ML v2 learned search, world model, adversarial scenario design, MAPPO comparison, and ONNX distillation"
+requires-python = ">=3.11"
+dependencies = [
+    "numpy>=1.26",
+    "scipy>=1.11",
+    "PyYAML>=6.0",
+    "torch>=2.2",
+    "matplotlib>=3.8",
+    "onnx>=1.16",
+    "onnxruntime>=1.18",
+    "onnxscript>=0.1",
+]
+
+[tool.setuptools.packages.find]
+where = ["src"]

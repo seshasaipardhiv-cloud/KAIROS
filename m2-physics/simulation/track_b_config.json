@@ -1,0 +1,36 @@
+{
+  "design": {
+    "coarse_block_cells": [2, 4],
+    "delivery_latency_min": [0, 10],
+    "cloud_gap_probability": [0.0, 0.5],
+    "evaluation_seeds": [
+      31001, 31002, 31003, 31004, 31005, 31006,
+      31007, 31008, 31009, 31010, 31011, 31012
+    ],
+    "arms": ["no_assimilation", "filter"]
+  },
+  "simulation": {
+    "rows": 16,
+    "cols": 16,
+    "cell_m": 10.0,
+    "dt_min": 10.0,
+    "weather_intervals": 6,
+    "ensemble_members": 16,
+    "burn_duration_min": 30.0,
+    "base_wind_speed_ms": 2.0,
+    "truth_wind_speed_sigma_ms": 0.4,
+    "prior_wind_speed_sigma_ms": 0.6,
+    "truth_wind_direction_sigma_deg": 15.0,
+    "prior_wind_direction_sigma_deg": 20.0,
+    "observation_sigma_active_fraction": 0.15,
+    "resample_threshold_fraction": 0.5
+  },
+  "metric_conventions": {
+    "active_iou": "Mean across delivery frames; predicted and truth active masks use state probability >= 0.5 and engine state == BURNING. Empty union scores 1.",
+    "arrival_mae_min": "Across truth-reached cells, use absolute error when estimated arrival is finite; otherwise impute the fixed simulation horizon plus one time step. Also report missed-cell fraction.",
+    "calibration": "Brier score and 10-bin expected calibration error over every cell at every delivery frame.",
+    "degeneracy": "Report min/mean pre-resampling ESS divided by ensemble size, frames below 0.1 ESS fraction, and resampling count. This warning threshold is diagnostic, not a safety bound.",
+    "cloud_gap_probability": "Per scheduled observation, independently drop the complete frame using the frozen counter RNG; encode a dropped frame with mask=0 for every coarse cell."
+  },
+  "scope": "Synthetic simulator experiment only. No tuning is performed; the listed seeds are all evaluation seeds and are shared between paired arms."
+}

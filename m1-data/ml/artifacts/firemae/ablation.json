@@ -1,0 +1,12 @@
+{
+  "rows": [
+    {
+      "variant": "train_mean_baseline",
+      "masked_mse": 0.19913
+    },
+    {
+      "variant": "firemae_t0_cpu_5mask_noleak",
+      "masked_mse": 0.20925
+    }
+  ]
+}

@@ -1,0 +1,86 @@
+{
+  "experiment_id": "P5_fpa_fod_discovery_time",
+  "dataset_id": "fpa_fod",
+  "data_sha256": "117f47fc0511144eedc3970fabce8e4ec23accd6e2338d90c2c8b98697685ba8",
+  "provenance": "observed (USFS FPA-FOD 7th Ed.)",
+  "split_strategy": "strict forward-in-time by fire_year (2022=train, 2023=tune, 2024=test)",
+  "n_train": 1500,
+  "n_tune": 1500,
+  "n_test": 1500,
+  "features": [
+    "discovery_doy",
+    "doy_sin",
+    "doy_cos",
+    "discovery_hour",
+    "discovery_hour_missing",
+    "latitude",
+    "longitude",
+    "state",
+    "owner_descr",
+    "nwcg_reporting_agency",
+    "source_system_type"
+  ],
+  "forbidden_leakage_columns_excluded": [
+    "fire_size",
+    "fire_size_class",
+    "cont_date",
+    "cont_doy",
+    "cont_time",
+    "mtbs_id",
+    "nwcg_general_cause"
+  ],
+  "large_fire_threshold_acres": 300.0,
+  "large_fire_prevalence_train": 0.07,
+  "large_fire_prevalence_test": 0.04467,
+  "seed": 42,
+  "baselines": {
+    "train_mean_reg_test": {
+      "mae": 1.66296,
+      "rmse": 1.97215,
+      "r2": -0.06121
+    },
+    "train_prev_cls_test": {
+      "brier": 0.04331,
+      "pr_auc": 0.04467
+    }
+  },
+  "lightgbm_reg": {
+    "val_mae": 1.22846,
+    "val_rmse": 1.5067,
+    "val_r2": 0.17133,
+    "test_mae": 1.34508,
+    "test_rmse": 1.69267,
+    "test_r2": 0.21826,
+    "train_time_s": 0.033,
+    "best_iter": 46
+  },
+  "xgboost_reg": {
+    "val_mae": 1.30164,
+    "val_rmse": 1.59021,
+    "val_r2": 0.07693,
+    "test_mae": 1.40447,
+    "test_rmse": 1.74638,
+    "test_r2": 0.16785,
+    "train_time_s": 1.468,
+    "best_iter": 41
+  },
+  "lightgbm_cls": {
+    "val_pr_auc": 0.12559,
+    "val_roc_auc": 0.74859,
+    "val_best_f1": 0.21569,
+    "val_threshold": 0.2,
+    "test_pr_auc": 0.29074,
+    "test_roc_auc": 0.83239,
+    "test_f1_at_val_th": 0.27338,
+    "test_brier": 0.03763,
+    "train_time_s": 0.062
+  },
+  "xgboost_cls": {
+    "val_pr_auc": 0.09509,
+    "val_roc_auc": 0.72133,
+    "test_pr_auc": 0.30639,
+    "test_roc_auc": 0.81577,
+    "test_brier": 0.03698,
+    "train_time_s": 0.068
+  }
+}

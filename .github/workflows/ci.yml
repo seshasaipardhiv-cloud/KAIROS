@@ -43,7 +43,7 @@ jobs:
               - '.github/workflows/ci.yml'
 
   m1-data:
-    name: m1-data (test & conformance)
+    name: m1-data (test, ml & conformance)
     needs: changes
     if: ${{ github.event_name == 'workflow_dispatch' || needs.changes.outputs.m1 == 'true' }}
     runs-on: ubuntu-latest
@@ -51,14 +51,26 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with:
-          python-version: '3.11'
+          python-version: '3.13'
+      - name: Install m1-data Python dependencies
+        run: python3 -m pip install --disable-pip-version-check -r m1-data/requirements.txt
       - name: Run m1-data tests (offline)
         run: make -C m1-data test
       - name: Run m1-data conformance (offline)
         run: make -C m1-data conformance
+      - name: Run m1-data offline network check
+        run: make -C m1-data offline-check
+      - name: Install m1-data/ml CPU dependencies
+        run: |
+          python3 -m pip install --disable-pip-version-check --index-url https://download.pytorch.org/whl/cpu "torch<2.15"
+          python3 -m pip install --disable-pip-version-check matplotlib
+      - name: Run m1-data/ml tests (offline)
+        run: make -C m1-data/ml test
+      - name: Run m1-data/ml conformance (offline)
+        run: make -C m1-data/ml conformance
 
   m2-physics:
-    name: m2-physics (test & conformance)
+    name: m2-physics (test, ml & conformance)
     needs: changes
     if: ${{ github.event_name == 'workflow_dispatch' || needs.changes.outputs.m2 == 'true' }}
     runs-on: ubuntu-latest
@@ -71,9 +83,17 @@ jobs:
         run: make -C m2-physics test
       - name: Run m2-physics conformance (offline)
         run: make -C m2-physics conformance
+      - name: Install m2-physics/ml CPU dependencies
+        run: |
+          python3 -m pip install --disable-pip-version-check --index-url https://download.pytorch.org/whl/cpu torch
+          python3 -m pip install --disable-pip-version-check numpy pytest
+      - name: Run m2-physics/ml tests (offline)
+        run: make -C m2-physics/ml test
+      - name: Run m2-physics/ml conformance (offline)
+        run: make -C m2-physics/ml conformance
 
   m3-decision:
-    name: m3-decision (test & conformance)
+    name: m3-decision (rust, core, ml & conformance)
     needs: changes
     if: ${{ github.event_name == 'workflow_dispatch' || needs.changes.outputs.m3 == 'true' }}
     runs-on: ubuntu-latest
@@ -82,10 +102,31 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: '3.11'
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: m3-decision/rust -> target
+      - name: Build and test Rust witness-cut solver
+        working-directory: m3-decision/rust
+        run: |
+          cargo test
+          cargo build --release
+      - name: Install m3-decision core Python dependencies
+        run: python3 -m pip install --disable-pip-version-check -r m3-decision/requirements.txt pytest
       - name: Run m3-decision tests (offline)
         run: make -C m3-decision test
       - name: Run m3-decision conformance (offline)
         run: make -C m3-decision conformance
+      - name: Install m3-decision/ml CPU & ONNX dependencies
+        run: |
+          python3 -m pip install --disable-pip-version-check --index-url https://download.pytorch.org/whl/cpu torch
+          python3 -m pip install --disable-pip-version-check numpy scipy matplotlib PyYAML onnx onnxruntime onnxscript
+      - name: Run m3-decision/ml tests (offline)
+        run: make -C m3-decision/ml test
+      - name: Run m3-decision/ml conformance (offline)
+        run: make -C m3-decision/ml conformance
+      - name: Run m3-decision/ml offline network check
+        run: make -C m3-decision/ml offline-check
 
   m4-platform:
     name: m4-platform (test & conformance)
@@ -97,7 +138,104 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: '3.11'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Install m4-platform Python dependencies
+        run: python3 -m pip install --disable-pip-version-check -r m4-platform/requirements.txt
       - name: Run m4-platform tests (offline)
         run: make -C m4-platform test
       - name: Run m4-platform conformance (offline)
         run: make -C m4-platform conformance
+
+  integration:
+    name: cross-module integration & safety
+    needs: changes
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Install integration dependencies
+        run: python3 -m pip install --disable-pip-version-check -r m4-platform/requirements.txt -r m3-decision/requirements.txt
+      - name: Compile Python sources
+        run: python3 -m compileall -q m1-data m2-physics m3-decision m4-platform
+      - name: Cross-module contract validation & RNG parity
+        run: |
+          python3 - <<'PY'
+          import json, subprocess, sys, tempfile
+          from pathlib import Path
+
+          root = Path.cwd()
+          sys.path.insert(0, str(root / "m2-physics" / "py"))
+          sys.path.insert(0, str(root / "m3-decision"))
+          from engine import run_files
+          from witness_m3 import contract_v01 as m3c
+          from witness_m3.config import CONFIGS_DIR, load_scenario
+          from witness_m3.policy import WitnessPolicy
+          from witness_m3.simulator import run_episode
+
+          # 1. M3 RNG vs M2 authoritative golden vectors (1,024 rows)
+          vectors = json.loads((root / "m2-physics/spec/rng_vectors.json").read_text(encoding="utf-8"))
+          assert len(vectors) >= 1000
+          for row in vectors:
+              got = m3c.splitmix64_noise_stub(row["seed"], row["cell_id"], row["step"], row["stream_id"])
+              assert got == int(row["uint64"]), row
+
+          # 2. M2 reference engine -> M4 witness-validate (all 3 fixtures)
+          with tempfile.TemporaryDirectory() as tmp:
+              tdir = Path(tmp)
+              for fx in ("calm-circle", "north-wind", "barrier-spotting"):
+                  out = tdir / f"{fx}_trace.npz"
+                  run_files(root / "m2-physics/fixtures" / fx / "Scenario.json", out)
+                  rc = subprocess.call(
+                      [sys.executable, str(root / "m4-platform/tools/witness_validate.py"), str(out)],
+                      cwd=str(root / "m4-platform"),
+                  )
+                  assert rc == 0, f"M2 {fx} Trace.npz failed M4 validation"
+
+              # 3. M3 episode -> M4 witness-validate
+              cfg = load_scenario(CONFIGS_DIR / "scenario_containable.yaml")
+              ep = run_episode(cfg, seed=cfg["seed"], policy=WitnessPolicy(name="W_ci", ensemble_size=4))
+              m3c.export_contract_trace(ep, tdir / "Trace.npz")
+              (tdir / "Metrics.json").write_text(json.dumps(m3c.export_contract_metrics(ep)), encoding="utf-8")
+              for fn in ("Trace.npz", "Metrics.json"):
+                  rc = subprocess.call(
+                      [sys.executable, str(root / "m4-platform/tools/witness_validate.py"), str(tdir / fn)],
+                      cwd=str(root / "m4-platform"),
+                  )
+                  assert rc == 0, f"M3 {fn} failed M4 validation"
+          print("CROSS-MODULE INTEGRATION OK")
+          PY
+      - name: Scan tracked files for secrets
+        run: |
+          python3 - <<'PY'
+          import re, subprocess
+          from pathlib import Path
+          pats = [
+              re.compile(r"AKIA[0-9A-Z]{16}"),
+              re.compile(r"gh[pousr]_[A-Za-z0-9_]{36,}"),
+              re.compile(r"sk-[A-Za-z0-9]{20,}"),
+              re.compile(r"-----BEGIN [A-Z ]*PRIVATE KEY-----"),
+              re.compile(r"(?i)(password|api_key|secret_key)\s*[:=]\s*['\"][A-Za-z0-9/+_\-]{12,}['\"]"),
+          ]
+          files = subprocess.check_output(["git", "ls-files"], text=True).splitlines()
+          # Third-party vendored proptest regex test fixtures (click_1 / raven_0), not secrets.
+          allowlist = {"m2-physics/vendor/proptest-1.12.0/src/regex-contrib/crates_regex.rs"}
+          hits = []
+          for f in files:
+              if f in allowlist:
+                  continue
+              p = Path(f)
+              if p.suffix.lower() in {".png", ".jpg", ".npz", ".pt", ".onnx", ".pdf"}:
+                  continue
+              if not p.is_file() or p.stat().st_size > 2_000_000:
+                  continue
+              txt = p.read_text(encoding="utf-8", errors="ignore")
+              for pat in pats:
+                  if pat.search(txt):
+                      hits.append(f)
+          assert not hits, f"Secret pattern hits: {hits}"
+          print(f"SECRET SCAN OK ({len(files)} tracked files)")
+          PY

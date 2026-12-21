@@ -1,0 +1,1064 @@
+{
+  "experiment_id": "P6_n3_weather_v2",
+  "dataset_path": "data\\public\\processed\\weather_pairs\\prevruns_isd_paired_v2_2024.parquet",
+  "dataset_sha256": "b86654d0498b995d066fa7699ffa8cee4eda6654c05c3830a8a95dca00730562",
+  "licenses": {
+    "forecast_open_meteo_previous_runs": "CC BY 4.0 (attribution REQUIRED; NOT public domain)",
+    "observation_noaa_isd": "US Government Public Domain (NOAA NCEI)"
+  },
+  "total_rows": 41515,
+  "n_stations": 24,
+  "n_regions": 7,
+  "months_covered": [
+    1,
+    7,
+    9,
+    10
+  ],
+  "lead_time_curves": {
+    "temp_c": {
+      "day1_24h": {
+        "n": 31126,
+        "mae": 1.71,
+        "rmse": 2.2531,
+        "bias": 0.0813
+      },
+      "day2_48h": {
+        "n": 31088,
+        "mae": 2.1084,
+        "rmse": 2.7496,
+        "bias": 0.5976
+      },
+      "day3_72h": {
+        "n": 31084,
+        "mae": 2.2064,
+        "rmse": 2.8649,
+        "bias": 0.6151
+      }
+    },
+    "rh_pct": {
+      "day1_24h": {
+        "n": 31122,
+        "mae": 9.2476,
+        "rmse": 12.7658,
+        "bias": -5.3853
+      },
+      "day2_48h": {
+        "n": 31084,
+        "mae": 10.1911,
+        "rmse": 13.7541,
+        "bias": -6.4693
+      },
+      "day3_72h": {
+        "n": 31080,
+        "mae": 10.6729,
+        "rmse": 14.3613,
+        "bias": -6.309
+      }
+    },
+    "wind_speed_ms": {
+      "day1_24h": {
+        "n": 30983,
+        "mae": 1.4118,
+        "rmse": 1.8603,
+        "bias": -0.0819
+      },
+      "day2_48h": {
+        "n": 30945,
+        "mae": 1.5182,
+        "rmse": 2.0059,
+        "bias": -0.029
+      },
+      "day3_72h": {
+        "n": 30941,
+        "mae": 1.5536,
+        "rmse": 2.0499,
+        "bias": -0.018
+      }
+    }
+  },
+  "temporal_holdout_day1": {
+    "temp_c": {
+      "n_train": 17109,
+      "n_test": 14017,
+      "n_stations_test": 24,
+      "raw": {
+        "n": 14017,
+        "mae": 1.6922,
+        "rmse": 2.1972,
+        "bias": -0.1073,
+        "mean_sigma": 2.2857,
+        "spread_skill_ratio": 1.0403,
+        "cov80": 0.8366,
+        "cov90": 0.9182,
+        "cov95": 0.9526,
+        "width90": 7.5194,
+        "pit_ks_stat": 0.0718,
+        "pit_ks_p": 0.0
+      },
+      "bias_corrected": {
+        "n": 14017,
+        "mae": 1.7289,
+        "rmse": 2.2212,
+        "bias": -0.3431,
+        "mean_sigma": 2.2857,
+        "spread_skill_ratio": 1.029,
+        "cov80": 0.818,
+        "cov90": 0.914,
+        "cov95": 0.9535,
+        "width90": 7.5194,
+        "pit_ks_stat": 0.112,
+        "pit_ks_p": 0.0
+      },
+      "gp_residual": {
+        "n": 14017,
+        "mae": 1.7036,
+        "rmse": 2.2033,
+        "bias": -0.1965,
+        "mean_sigma": 2.3602,
+        "spread_skill_ratio": 1.0712,
+        "cov80": 0.846,
+        "cov90": 0.9231,
+        "cov95": 0.9596,
+        "width90": 7.7645,
+        "pit_ks_stat": 0.09,
+        "pit_ks_p": 0.0
+      },
+      "lgb_residual": {
+        "n": 14017,
+        "mae": 1.4831,
+        "rmse": 1.9649,
+        "bias": 0.5331,
+        "mean_sigma": 1.379,
+        "spread_skill_ratio": 0.7018,
+        "cov80": 0.684,
+        "cov90": 0.7848,
+        "cov95": 0.8511,
+        "width90": 4.5364,
+        "pit_ks_stat": 0.131,
+        "pit_ks_p": 0.0
+      },
+      "ci95_station_rmse_raw": [
+        1.919,
+        2.4531
+      ],
+      "ci95_station_rmse_bc": [
+        1.9727,
+        2.4585
+      ],
+      "ci95_station_rmse_gp": [
+        1.9336,
+        2.4545
+      ],
+      "ci95_station_rmse_lgb": [
+        1.7206,
+        2.2401
+      ]
+    },
+    "rh_pct": {
+      "n_train": 17105,
+      "n_test": 14017,
+      "n_stations_test": 24,
+      "raw": {
+        "n": 14017,
+        "mae": 9.8638,
+        "rmse": 13.6715,
+        "bias": -5.9468,
+        "mean_sigma": 10.9126,
+        "spread_skill_ratio": 0.7982,
+        "cov80": 0.7669,
+        "cov90": 0.844,
+        "cov95": 0.8881,
+        "width90": 35.8994,
+        "pit_ks_stat": 0.2392,
+        "pit_ks_p": 0.0
+      },
+      "bias_corrected": {
+        "n": 14017,
+        "mae": 8.8005,
+        "rmse": 12.3526,
+        "bias": -1.0216,
+        "mean_sigma": 10.9126,
+        "spread_skill_ratio": 0.8834,
+        "cov80": 0.7878,
+        "cov90": 0.8637,
+        "cov95": 0.9078,
+        "width90": 35.8994,
+        "pit_ks_stat": 0.0675,
+        "pit_ks_p": 0.0
+      },
+      "gp_residual": {
+        "n": 14017,
+        "mae": 8.793,
+        "rmse": 12.3996,
+        "bias": -1.4855,
+        "mean_sigma": 13.1472,
+        "spread_skill_ratio": 1.0603,
+        "cov80": 0.8465,
+        "cov90": 0.9093,
+        "cov95": 0.9433,
+        "width90": 43.2505,
+        "pit_ks_stat": 0.112,
+        "pit_ks_p": 0.0
+      },
+      "lgb_residual": {
+        "n": 14017,
+        "mae": 7.0968,
+        "rmse": 9.6777,
+        "bias": -1.3742,
+        "mean_sigma": 6.1551,
+        "spread_skill_ratio": 0.636,
+        "cov80": 0.67,
+        "cov90": 0.7612,
+        "cov95": 0.8224,
+        "width90": 20.2486,
+        "pit_ks_stat": 0.1015,
+        "pit_ks_p": 0.0
+      },
+      "ci95_station_rmse_raw": [
+        11.4286,
+        15.8518
+      ],
+      "ci95_station_rmse_bc": [
+        10.5561,
+        14.1259
+      ],
+      "ci95_station_rmse_gp": [
+        10.5628,
+        14.2441
+      ],
+      "ci95_station_rmse_lgb": [
+        8.569,
+        10.9842
+      ]
+    },
+    "wind_speed_ms": {
+      "n_train": 17013,
+      "n_test": 13970,
+      "n_stations_test": 24,
+      "raw": {
+        "n": 13970,
+        "mae": 1.3168,
+        "rmse": 1.7088,
+        "bias": -0.1235,
+        "mean_sigma": 1.9755,
+        "spread_skill_ratio": 1.1561,
+        "cov80": 0.8807,
+        "cov90": 0.9455,
+        "cov95": 0.9714,
+        "width90": 6.4988,
+        "pit_ks_stat": 0.0736,
+        "pit_ks_p": 0.0
+      },
+      "bias_corrected": {
+        "n": 13970,
+        "mae": 1.3142,
+        "rmse": 1.706,
+        "bias": -0.0757,
+        "mean_sigma": 1.9755,
+        "spread_skill_ratio": 1.1579,
+        "cov80": 0.8786,
+        "cov90": 0.9456,
+        "cov95": 0.9717,
+        "width90": 6.4988,
+        "pit_ks_stat": 0.0662,
+        "pit_ks_p": 0.0
+      },
+      "gp_residual": {
+        "n": 13970,
+        "mae": 1.3137,
+        "rmse": 1.7055,
+        "bias": -0.07,
+        "mean_sigma": 2.0829,
+        "spread_skill_ratio": 1.2212,
+        "cov80": 0.8968,
+        "cov90": 0.9563,
+        "cov95": 0.9774,
+        "width90": 6.852,
+        "pit_ks_stat": 0.0771,
+        "pit_ks_p": 0.0
+      },
+      "lgb_residual": {
+        "n": 13970,
+        "mae": 1.2809,
+        "rmse": 1.6983,
+        "bias": 0.1566,
+        "mean_sigma": 1.4865,
+        "spread_skill_ratio": 0.8753,
+        "cov80": 0.7754,
+        "cov90": 0.8717,
+        "cov95": 0.9202,
+        "width90": 4.8901,
+        "pit_ks_stat": 0.0624,
+        "pit_ks_p": 0.0
+      },
+      "ci95_station_rmse_raw": [
+        1.6031,
+        1.8492
+      ],
+      "ci95_station_rmse_bc": [
+        1.5989,
+        1.8441
+      ],
+      "ci95_station_rmse_gp": [
+        1.5985,
+        1.8434
+      ],
+      "ci95_station_rmse_lgb": [
+        1.5648,
+        1.8417
+      ]
+    }
+  },
+  "loso_day1": {
+    "temp_c": {
+      "n_stations": 24,
+      "n_rows": 31126,
+      "raw": {
+        "n": 31126,
+        "mae": 1.71,
+        "rmse": 2.2531,
+        "bias": 0.0813,
+        "mean_sigma": 2.2516,
+        "spread_skill_ratio": 0.9993,
+        "cov80": 0.8213,
+        "cov90": 0.9105,
+        "cov95": 0.945,
+        "width90": 7.4072,
+        "pit_ks_stat": 0.0353,
+        "pit_ks_p": 0.0
+      },
+      "bias_corrected": {
+        "n": 31126,
+        "mae": 1.7246,
+        "rmse": 2.2683,
+        "bias": -0.001,
+        "mean_sigma": 2.2683,
+        "spread_skill_ratio": 1.0,
+        "cov80": 0.8246,
+        "cov90": 0.9067,
+        "cov95": 0.9435,
+        "width90": 7.462,
+        "pit_ks_stat": 0.0381,
+        "pit_ks_p": 0.0
+      },
+      "gp_residual": {
+        "n": 31126,
+        "mae": 1.6865,
+        "rmse": 2.236,
+        "bias": -0.0675,
+        "mean_sigma": 2.0357,
+        "spread_skill_ratio": 0.9104,
+        "cov80": 0.7904,
+        "cov90": 0.8761,
+        "cov95": 0.9221,
+        "width90": 6.6968,
+        "pit_ks_stat": 0.0396,
+        "pit_ks_p": 0.0
+      },
+      "lgb_residual": {
+        "n": 31126,
+        "mae": 1.8498,
+        "rmse": 2.4619,
+        "bias": -0.0765,
+        "mean_sigma": 1.5229,
+        "spread_skill_ratio": 0.6186,
+        "cov80": 0.6337,
+        "cov90": 0.7396,
+        "cov95": 0.8056,
+        "width90": 5.01,
+        "pit_ks_stat": 0.1004,
+        "pit_ks_p": 0.0
+      },
+      "ci95_station_rmse_raw": [
+        2.0421,
+        2.4543
+      ],
+      "ci95_station_rmse_gp": [
+        2.0131,
+        2.4508
+      ],
+      "ci95_station_rmse_lgb": [
+        2.1339,
+        2.7549
+      ],
+      "per_station": {
+        "albuquerque_nm": {
+          "n": 1397,
+          "raw_rmse": 2.4466,
+          "bc_rmse": 2.4641,
+          "gp_rmse": 2.4527,
+          "lgb_rmse": 2.624
+        },
+        "asheville_nc": {
+          "n": 1307,
+          "raw_rmse": 2.0304,
+          "bc_rmse": 2.0713,
+          "gp_rmse": 1.9861,
+          "lgb_rmse": 1.7929
+        },
+        "atlanta_ga": {
+          "n": 1415,
+          "raw_rmse": 1.9877,
+          "bc_rmse": 2.0232,
+          "gp_rmse": 1.9852,
+          "lgb_rmse": 1.5944
+        },
+        "billings_mt": {
+          "n": 1413,
+          "raw_rmse": 2.139,
+          "bc_rmse": 2.1255,
+          "gp_rmse": 1.9765,
+          "lgb_rmse": 1.87
+        },
+        "cheyenne_wy": {
+          "n": 1425,
+          "raw_rmse": 1.8035,
+          "bc_rmse": 1.8139,
+          "gp_rmse": 1.85,
+          "lgb_rmse": 1.9868
+        },
+        "duluth_mn": {
+          "n": 1220,
+          "raw_rmse": 1.7302,
+          "bc_rmse": 1.7292,
+          "gp_rmse": 1.7422,
+          "lgb_rmse": 2.9932
+        },
+        "fairbanks_ak": {
+          "n": 1336,
+          "raw_rmse": 1.8889,
+          "bc_rmse": 1.8981,
+          "gp_rmse": 1.8996,
+          "lgb_rmse": 1.9186
+        },
+        "flagstaff_az": {
+          "n": 1319,
+          "raw_rmse": 3.0744,
+          "bc_rmse": 3.0621,
+          "gp_rmse": 3.7112,
+          "lgb_rmse": 4.3568
+        },
+        "fresno_ca": {
+          "n": 1177,
+          "raw_rmse": 2.0556,
+          "bc_rmse": 2.0509,
+          "gp_rmse": 1.5848,
+          "lgb_rmse": 1.5164
+        },
+        "grand_junction_co": {
+          "n": 1385,
+          "raw_rmse": 1.9679,
+          "bc_rmse": 1.9654,
+          "gp_rmse": 1.9608,
+          "lgb_rmse": 1.9302
+        },
+        "jacksonville_fl": {
+          "n": 1383,
+          "raw_rmse": 1.851,
+          "bc_rmse": 1.8746,
+          "gp_rmse": 1.808,
+          "lgb_rmse": 1.9177
+        },
+        "la_ca": {
+          "n": 1291,
+          "raw_rmse": 1.3809,
+          "bc_rmse": 1.4393,
+          "gp_rmse": 1.5028,
+          "lgb_rmse": 1.7855
+        },
+        "las_vegas_nv": {
+          "n": 1415,
+          "raw_rmse": 2.8993,
+          "bc_rmse": 2.993,
+          "gp_rmse": 2.8203,
+          "lgb_rmse": 2.9609
+        },
+        "medford_or": {
+          "n": 879,
+          "raw_rmse": 2.1727,
+          "bc_rmse": 2.1483,
+          "gp_rmse": 2.0829,
+          "lgb_rmse": 1.9308
+        },
+        "midland_tx": {
+          "n": 1332,
+          "raw_rmse": 1.779,
+          "bc_rmse": 1.7588,
+          "gp_rmse": 1.6506,
+          "lgb_rmse": 1.9414
+        },
+        "missoula_mt": {
+          "n": 1277,
+          "raw_rmse": 3.7013,
+          "bc_rmse": 3.7171,
+          "gp_rmse": 3.3703,
+          "lgb_rmse": 4.0407
+        },
+        "okc_ok": {
+          "n": 1479,
+          "raw_rmse": 2.2012,
+          "bc_rmse": 2.1854,
+          "gp_rmse": 2.2374,
+          "lgb_rmse": 2.012
+        },
+        "pendleton_or": {
+          "n": 1297,
+          "raw_rmse": 1.9719,
+          "bc_rmse": 1.9712,
+          "gp_rmse": 2.2177,
+          "lgb_rmse": 2.1143
+        },
+        "redding_ca": {
+          "n": 1271,
+          "raw_rmse": 1.8168,
+          "bc_rmse": 1.8032,
+          "gp_rmse": 1.7927,
+          "lgb_rmse": 1.7948
+        },
+        "sacramento_ca": {
+          "n": 1126,
+          "raw_rmse": 1.7844,
+          "bc_rmse": 1.7666,
+          "gp_rmse": 1.6884,
+          "lgb_rmse": 1.5339
+        },
+        "salt_lake_ut": {
+          "n": 1423,
+          "raw_rmse": 2.3552,
+          "bc_rmse": 2.423,
+          "gp_rmse": 2.4658,
+          "lgb_rmse": 2.8498
+        },
+        "spokane_wa": {
+          "n": 1064,
+          "raw_rmse": 2.0159,
+          "bc_rmse": 2.0468,
+          "gp_rmse": 2.1949,
+          "lgb_rmse": 2.8792
+        },
+        "tucson_az": {
+          "n": 1273,
+          "raw_rmse": 2.5627,
+          "bc_rmse": 2.6174,
+          "gp_rmse": 2.4964,
+          "lgb_rmse": 3.3863
+        },
+        "yakima_wa": {
+          "n": 1222,
+          "raw_rmse": 2.9759,
+          "bc_rmse": 2.9657,
+          "gp_rmse": 2.5071,
+          "lgb_rmse": 2.5039
+        }
+      }
+    },
+    "rh_pct": {
+      "n_stations": 24,
+      "n_rows": 31122,
+      "raw": {
+        "n": 31122,
+        "mae": 9.2476,
+        "rmse": 12.7658,
+        "bias": -5.3853,
+        "mean_sigma": 11.5742,
+        "spread_skill_ratio": 0.9067,
+        "cov80": 0.8041,
+        "cov90": 0.8766,
+        "cov95": 0.9179,
+        "width90": 38.0758,
+        "pit_ks_stat": 0.2275,
+        "pit_ks_p": 0.0
+      },
+      "bias_corrected": {
+        "n": 31122,
+        "mae": 8.4936,
+        "rmse": 11.6779,
+        "bias": 0.004,
+        "mean_sigma": 11.6779,
+        "spread_skill_ratio": 1.0,
+        "cov80": 0.8295,
+        "cov90": 0.8997,
+        "cov95": 0.9368,
+        "width90": 38.4169,
+        "pit_ks_stat": 0.0714,
+        "pit_ks_p": 0.0
+      },
+      "gp_residual": {
+        "n": 31122,
+        "mae": 7.6977,
+        "rmse": 10.2705,
+        "bias": 0.843,
+        "mean_sigma": 9.1836,
+        "spread_skill_ratio": 0.8942,
+        "cov80": 0.7841,
+        "cov90": 0.8707,
+        "cov95": 0.9182,
+        "width90": 30.2115,
+        "pit_ks_stat": 0.0723,
+        "pit_ks_p": 0.0
+      },
+      "lgb_residual": {
+        "n": 31122,
+        "mae": 8.0697,
+        "rmse": 10.7242,
+        "bias": -0.5026,
+        "mean_sigma": 6.9445,
+        "spread_skill_ratio": 0.6476,
+        "cov80": 0.6519,
+        "cov90": 0.7486,
+        "cov95": 0.8136,
+        "width90": 22.8452,
+        "pit_ks_stat": 0.0945,
+        "pit_ks_p": 0.0
+      },
+      "ci95_station_rmse_raw": [
+        11.0912,
+        14.2168
+      ],
+      "ci95_station_rmse_gp": [
+        9.3767,
+        11.1842
+      ],
+      "ci95_station_rmse_lgb": [
+        9.5164,
+        11.7901
+      ],
+      "per_station": {
+        "albuquerque_nm": {
+          "n": 1394,
+          "raw_rmse": 12.1776,
+          "bc_rmse": 9.8689,
+          "gp_rmse": 10.3486,
+          "lgb_rmse": 9.451
+        },
+        "asheville_nc": {
+          "n": 1307,
+          "raw_rmse": 12.994,
+          "bc_rmse": 12.995,
+          "gp_rmse": 11.0868,
+          "lgb_rmse": 9.5061
+        },
+        "atlanta_ga": {
+          "n": 1415,
+          "raw_rmse": 11.0643,
+          "bc_rmse": 12.0721,
+          "gp_rmse": 9.1432,
+          "lgb_rmse": 7.9187
+        },
+        "billings_mt": {
+          "n": 1413,
+          "raw_rmse": 13.9196,
+          "bc_rmse": 11.399,
+          "gp_rmse": 9.4955,
+          "lgb_rmse": 9.9829
+        },
+        "cheyenne_wy": {
+          "n": 1425,
+          "raw_rmse": 11.7078,
+          "bc_rmse": 9.9967,
+          "gp_rmse": 9.4856,
+          "lgb_rmse": 9.9627
+        },
+        "duluth_mn": {
+          "n": 1220,
+          "raw_rmse": 11.6138,
+          "bc_rmse": 10.8984,
+          "gp_rmse": 10.7293,
+          "lgb_rmse": 10.584
+        },
+        "fairbanks_ak": {
+          "n": 1336,
+          "raw_rmse": 10.7252,
+          "bc_rmse": 14.013,
+          "gp_rmse": 15.3406,
+          "lgb_rmse": 10.8465
+        },
+        "flagstaff_az": {
+          "n": 1319,
+          "raw_rmse": 15.9162,
+          "bc_rmse": 14.1244,
+          "gp_rmse": 13.3509,
+          "lgb_rmse": 13.1612
+        },
+        "fresno_ca": {
+          "n": 1177,
+          "raw_rmse": 13.3042,
+          "bc_rmse": 9.9937,
+          "gp_rmse": 8.8955,
+          "lgb_rmse": 6.8053
+        },
+        "grand_junction_co": {
+          "n": 1385,
+          "raw_rmse": 9.4867,
+          "bc_rmse": 7.7045,
+          "gp_rmse": 7.3344,
+          "lgb_rmse": 6.3714
+        },
+        "jacksonville_fl": {
+          "n": 1383,
+          "raw_rmse": 9.796,
+          "bc_rmse": 11.7872,
+          "gp_rmse": 8.8291,
+          "lgb_rmse": 9.313
+        },
+        "la_ca": {
+          "n": 1291,
+          "raw_rmse": 8.0074,
+          "bc_rmse": 12.4694,
+          "gp_rmse": 6.6217,
+          "lgb_rmse": 16.4217
+        },
+        "las_vegas_nv": {
+          "n": 1415,
+          "raw_rmse": 4.0167,
+          "bc_rmse": 6.5459,
+          "gp_rmse": 9.9953,
+          "lgb_rmse": 15.481
+        },
+        "medford_or": {
+          "n": 878,
+          "raw_rmse": 10.6685,
+          "bc_rmse": 8.9076,
+          "gp_rmse": 6.2758,
+          "lgb_rmse": 6.7213
+        },
+        "midland_tx": {
+          "n": 1332,
+          "raw_rmse": 10.4908,
+          "bc_rmse": 8.2902,
+          "gp_rmse": 9.6426,
+          "lgb_rmse": 10.0722
+        },
+        "missoula_mt": {
+          "n": 1277,
+          "raw_rmse": 24.3184,
+          "bc_rmse": 20.7853,
+          "gp_rmse": 14.432,
+          "lgb_rmse": 18.0231
+        },
+        "okc_ok": {
+          "n": 1479,
+          "raw_rmse": 14.661,
+          "bc_rmse": 11.8254,
+          "gp_rmse": 12.1992,
+          "lgb_rmse": 9.4226
+        },
+        "pendleton_or": {
+          "n": 1297,
+          "raw_rmse": 11.5795,
+          "bc_rmse": 9.5188,
+          "gp_rmse": 8.1086,
+          "lgb_rmse": 7.9397
+        },
+        "redding_ca": {
+          "n": 1271,
+          "raw_rmse": 13.8084,
+          "bc_rmse": 11.5778,
+          "gp_rmse": 8.7918,
+          "lgb_rmse": 8.2124
+        },
+        "sacramento_ca": {
+          "n": 1126,
+          "raw_rmse": 12.6578,
+          "bc_rmse": 10.3491,
+          "gp_rmse": 9.6045,
+          "lgb_rmse": 8.616
+        },
+        "salt_lake_ut": {
+          "n": 1423,
+          "raw_rmse": 8.7461,
+          "bc_rmse": 8.1024,
+          "gp_rmse": 9.4931,
+          "lgb_rmse": 8.9753
+        },
+        "spokane_wa": {
+          "n": 1064,
+          "raw_rmse": 14.1478,
+          "bc_rmse": 11.8485,
+          "gp_rmse": 9.5815,
+          "lgb_rmse": 12.1176
+        },
+        "tucson_az": {
+          "n": 1273,
+          "raw_rmse": 10.5993,
+          "bc_rmse": 12.0354,
+          "gp_rmse": 11.6803,
+          "lgb_rmse": 11.5471
+        },
+        "yakima_wa": {
+          "n": 1222,
+          "raw_rmse": 18.0304,
+          "bc_rmse": 15.0404,
+          "gp_rmse": 9.2305,
+          "lgb_rmse": 9.6089
+        }
+      }
+    },
+    "wind_speed_ms": {
+      "n_stations": 24,
+      "n_rows": 30983,
+      "raw": {
+        "n": 30983,
+        "mae": 1.4118,
+        "rmse": 1.8603,
+        "bias": -0.0819,
+        "mean_sigma": 1.8585,
+        "spread_skill_ratio": 0.999,
+        "cov80": 0.8338,
+        "cov90": 0.9144,
+        "cov95": 0.9517,
+        "width90": 6.114,
+        "pit_ks_stat": 0.04,
+        "pit_ks_p": 0.0
+      },
+      "bias_corrected": {
+        "n": 30983,
+        "mae": 1.4158,
+        "rmse": 1.8654,
+        "bias": -0.0006,
+        "mean_sigma": 1.8654,
+        "spread_skill_ratio": 1.0,
+        "cov80": 0.8334,
+        "cov90": 0.9142,
+        "cov95": 0.9519,
+        "width90": 6.1367,
+        "pit_ks_stat": 0.0281,
+        "pit_ks_p": 0.0
+      },
+      "gp_residual": {
+        "n": 30983,
+        "mae": 1.3988,
+        "rmse": 1.8235,
+        "bias": -0.0123,
+        "mean_sigma": 1.7655,
+        "spread_skill_ratio": 0.9682,
+        "cov80": 0.804,
+        "cov90": 0.8992,
+        "cov95": 0.9458,
+        "width90": 5.8078,
+        "pit_ks_stat": 0.016,
+        "pit_ks_p": 0.0
+      },
+      "lgb_residual": {
+        "n": 30983,
+        "mae": 1.3737,
+        "rmse": 1.795,
+        "bias": -0.1349,
+        "mean_sigma": 1.5314,
+        "spread_skill_ratio": 0.8532,
+        "cov80": 0.7574,
+        "cov90": 0.8644,
+        "cov95": 0.9189,
+        "width90": 5.038,
+        "pit_ks_stat": 0.0389,
+        "pit_ks_p": 0.0
+      },
+      "ci95_station_rmse_raw": [
+        1.7254,
+        2.0009
+      ],
+      "ci95_station_rmse_gp": [
+        1.706,
+        1.9643
+      ],
+      "ci95_station_rmse_lgb": [
+        1.6605,
+        1.9345
+      ],
+      "per_station": {
+        "albuquerque_nm": {
+          "n": 1397,
+          "raw_rmse": 2.4338,
+          "bc_rmse": 2.4314,
+          "gp_rmse": 2.3432,
+          "lgb_rmse": 2.5479
+        },
+        "asheville_nc": {
+          "n": 1286,
+          "raw_rmse": 1.7108,
+          "bc_rmse": 1.7252,
+          "gp_rmse": 1.8135,
+          "lgb_rmse": 1.668
+        },
+        "atlanta_ga": {
+          "n": 1415,
+          "raw_rmse": 1.5154,
+          "bc_rmse": 1.4953,
+          "gp_rmse": 1.4495,
+          "lgb_rmse": 1.4637
+        },
+        "billings_mt": {
+          "n": 1413,
+          "raw_rmse": 2.4186,
+          "bc_rmse": 2.4042,
+          "gp_rmse": 2.3845,
+          "lgb_rmse": 2.1151
+        },
+        "cheyenne_wy": {
+          "n": 1415,
+          "raw_rmse": 2.0117,
+          "bc_rmse": 2.0044,
+          "gp_rmse": 1.9433,
+          "lgb_rmse": 1.8373
+        },
+        "duluth_mn": {
+          "n": 1219,
+          "raw_rmse": 1.4723,
+          "bc_rmse": 1.4784,
+          "gp_rmse": 1.512,
+          "lgb_rmse": 1.5315
+        },
+        "fairbanks_ak": {
+          "n": 1334,
+          "raw_rmse": 1.4444,
+          "bc_rmse": 1.43,
+          "gp_rmse": 1.4505,
+          "lgb_rmse": 1.6095
+        },
+        "flagstaff_az": {
+          "n": 1300,
+          "raw_rmse": 2.3619,
+          "bc_rmse": 2.4348,
+          "gp_rmse": 2.2839,
+          "lgb_rmse": 2.3141
+        },
+        "fresno_ca": {
+          "n": 1177,
+          "raw_rmse": 1.432,
+          "bc_rmse": 1.4283,
+          "gp_rmse": 1.4354,
+          "lgb_rmse": 1.4238
+        },
+        "grand_junction_co": {
+          "n": 1374,
+          "raw_rmse": 2.418,
+          "bc_rmse": 2.4091,
+          "gp_rmse": 2.2425,
+          "lgb_rmse": 2.1786
+        },
+        "jacksonville_fl": {
+          "n": 1382,
+          "raw_rmse": 1.6511,
+          "bc_rmse": 1.6491,
+          "gp_rmse": 1.7472,
+          "lgb_rmse": 1.7047
+        },
+        "la_ca": {
+          "n": 1291,
+          "raw_rmse": 1.7553,
+          "bc_rmse": 1.7341,
+          "gp_rmse": 1.8527,
+          "lgb_rmse": 1.7145
+        },
+        "las_vegas_nv": {
+          "n": 1413,
+          "raw_rmse": 1.8525,
+          "bc_rmse": 1.8854,
+          "gp_rmse": 1.6525,
+          "lgb_rmse": 1.5798
+        },
+        "medford_or": {
+          "n": 878,
+          "raw_rmse": 1.4364,
+          "bc_rmse": 1.451,
+          "gp_rmse": 1.3582,
+          "lgb_rmse": 1.5133
+        },
+        "midland_tx": {
+          "n": 1308,
+          "raw_rmse": 1.7183,
+          "bc_rmse": 1.7034,
+          "gp_rmse": 1.829,
+          "lgb_rmse": 1.8154
+        },
+        "missoula_mt": {
+          "n": 1275,
+          "raw_rmse": 1.9426,
+          "bc_rmse": 1.98,
+          "gp_rmse": 2.0753,
+          "lgb_rmse": 1.9328
+        },
+        "okc_ok": {
+          "n": 1476,
+          "raw_rmse": 1.5686,
+          "bc_rmse": 1.587,
+          "gp_rmse": 1.4673,
+          "lgb_rmse": 1.4679
+        },
+        "pendleton_or": {
+          "n": 1286,
+          "raw_rmse": 2.1804,
+          "bc_rmse": 2.1618,
+          "gp_rmse": 2.2184,
+          "lgb_rmse": 1.9979
+        },
+        "redding_ca": {
+          "n": 1252,
+          "raw_rmse": 1.6388,
+          "bc_rmse": 1.6745,
+          "gp_rmse": 1.6004,
+          "lgb_rmse": 1.4727
+        },
+        "sacramento_ca": {
+          "n": 1118,
+          "raw_rmse": 1.3111,
+          "bc_rmse": 1.3534,
+          "gp_rmse": 1.2995,
+          "lgb_rmse": 1.1713
+        },
+        "salt_lake_ut": {
+          "n": 1422,
+          "raw_rmse": 1.9092,
+          "bc_rmse": 1.8956,
+          "gp_rmse": 1.7222,
+          "lgb_rmse": 1.9815
+        },
+        "spokane_wa": {
+          "n": 1060,
+          "raw_rmse": 1.59,
+          "bc_rmse": 1.6251,
+          "gp_rmse": 1.5253,
+          "lgb_rmse": 1.4459
+        },
+        "tucson_az": {
+          "n": 1269,
+          "raw_rmse": 1.9679,
+          "bc_rmse": 1.9561,
+          "gp_rmse": 1.8571,
+          "lgb_rmse": 1.9018
+        },
+        "yakima_wa": {
+          "n": 1223,
+          "raw_rmse": 1.7943,
+          "bc_rmse": 1.7816,
+          "gp_rmse": 1.6699,
+          "lgb_rmse": 1.6908
+        }
+      }
+    }
+  },
+  "error_structure_day1": {
+    "temp_c": {
+      "temporal_lag1_autocorr_mean": 0.8149,
+      "spatial_offdiag_corr_mean": 0.0967,
+      "spatial_offdiag_corr_max": 0.6181,
+      "n_station_pairs": 276
+    },
+    "rh_pct": {
+      "temporal_lag1_autocorr_mean": 0.8344,
+      "spatial_offdiag_corr_mean": 0.0737,
+      "spatial_offdiag_corr_max": 0.6367,
+      "n_station_pairs": 276
+    },
+    "wind_speed_ms": {
+      "temporal_lag1_autocorr_mean": 0.4296,
+      "spatial_offdiag_corr_mean": 0.0086,
+      "spatial_offdiag_corr_max": 0.1752,
+      "n_station_pairs": 276
+    }
+  },
+  "gefs_ensemble_status": "Raw 21-member GEFS GRIB2 slices saved in data/public/raw/noaa_gefs/, NOT decoded into this Open-Meteo deterministic Previous Runs evaluation.",
+  "elapsed_s": 45.71,
+  "p6_v1_preserved": "experiments/public_multimodal/p6_n3_weather/"
+}

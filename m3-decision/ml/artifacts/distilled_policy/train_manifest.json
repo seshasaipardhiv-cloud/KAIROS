@@ -1,0 +1,27 @@
+{
+  "compute_tier": "T0",
+  "config_hash": "625d5302716e381c5aa0e16d500df222e52f48a6ce65e3bc1bad38c5cb641c20",
+  "device": "cpu",
+  "flops": 36992,
+  "git_sha": "8d3eff9",
+  "model": "distilled_policy",
+  "onnx_parity": {
+    "batches_verified": [
+      1,
+      4
+    ],
+    "dynamic_batch": true,
+    "max_abs_diff": 1.1920928955078125e-07,
+    "onnx_path": "distilled_policy.onnx",
+    "onnx_sha256": "979d00fec9499618472d348bfaa5d65359781d7dc15dc08f5695da35fe1cfdba",
+    "opset_version": 17,
+    "parity_passed": true,
+    "parity_tol": 0.0001,
+    "runtime": "onnxruntime_cpu",
+    "size_bytes": 11983
+  },
+  "params": 2017,
+  "seed": 31013,
+  "tag": "simulated-trained",
+  "wall_time_s": 1.203
+}

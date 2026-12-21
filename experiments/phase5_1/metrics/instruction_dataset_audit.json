@@ -1,0 +1,177 @@
+{
+  "schema": "kairos_phase5_1_instruction_audit_v1",
+  "generated_utc": "2026-12-21T10:17:42.045335+00:00",
+  "provenance_tag": "instructional_text",
+  "numeric_training_allowed": false,
+  "scientific_ground_truth_allowed": false,
+  "note": "Text-only LLM-style instruction-completion datasets audited via deterministic regex/dedup rules. Raw personal transfer paths are intentionally NOT recorded. Curated excerpts carry verified_evidence=false and must NEVER be presented as observations or used to train numerical spread models.",
+  "datasets": [
+    {
+      "source_id": "wildfire_propagation_dynamics.csv",
+      "sha256": "9BA574EABD4491EA2552D77007E8216B4CF21A36571E975CC95F1B588E20F117",
+      "bytes": 38318162,
+      "encoding": {
+        "encoding": "utf-8",
+        "bom": false,
+        "strict_utf8_ok": true,
+        "replacement_chars": 0
+      },
+      "columns": [
+        "enhanced_prompt",
+        "enhanced_completion"
+      ],
+      "n_rows": 5000,
+      "malformed_column_rows": 0,
+      "null_prompt": 0,
+      "null_completion": 0,
+      "empty_prompt": 0,
+      "empty_completion": 0,
+      "prompt_chars_mean": 679.6,
+      "prompt_chars_min_max": [
+        118,
+        2150
+      ],
+      "completion_chars_mean": 6954.8,
+      "completion_chars_min_max": [
+        568,
+        35702
+      ],
+      "exact_dup_prompt": 0,
+      "exact_dup_completion": 0,
+      "exact_dup_pair": 0,
+      "cross_file_dup_prompt": 0,
+      "cross_file_dup_completion": 0,
+      "near_dup_prompt": 0,
+      "truncated_or_unbalanced_fence": 6,
+      "unbalanced_code_fences": 0,
+      "placeholder_or_omitted": 14,
+      "fabricated_table_or_csv_output": 0,
+      "false_or_unverified_validation_claim": 9,
+      "rows_with_ge3_numeric_claims": 4905,
+      "total_numeric_claim_mentions": 115532,
+      "implausible_unit_values": 46,
+      "mixed_si_imperial_units": 1321,
+      "contains_geographic_assumptions": 1184,
+      "contains_unverified_citation_names": 2209,
+      "distinguishes_observed_sim_forecast_hyp": 4880,
+      "contains_personal_or_local_path": 0,
+      "quality_score_mean": 0.88,
+      "quality_score_min_max": [
+        0.3,
+        1.0
+      ],
+      "status_counts": {
+        "retained_safe_instructional": 4811,
+        "quarantined_needs_review": 128,
+        "excluded": 61
+      },
+      "topic_counts": {
+        "terrain_fuel_weather": 4662,
+        "spread_physics_equations": 249,
+        "sensor_blackout_uncertainty": 44,
+        "dispatch_suppression_ops": 32,
+        "general_wildfire_text": 6,
+        "evaluation_metrics_reporting": 6,
+        "code_data_pipeline": 1
+      },
+      "reason_counts": {
+        "unsupported_numeric_claims_ge3": 4905,
+        "mixed_si_imperial_units": 1321,
+        "missing_evidence_status_qualifier": 120,
+        "implausible_physical_unit_value": 46,
+        "placeholder_or_omitted_content": 14,
+        "false_or_unverified_validation_claim": 9,
+        "truncated_or_unbalanced_code_fence": 6
+      }
+    },
+    {
+      "source_id": "wildfire_simulation_instruct (1).csv",
+      "sha256": "58270B39E661EB0BFC712E58D23B8CF0E9143BDD2617D2C07027F0141D19C203",
+      "bytes": 27967087,
+      "encoding": {
+        "encoding": "utf-8",
+        "bom": false,
+        "strict_utf8_ok": true,
+        "replacement_chars": 0
+      },
+      "columns": [
+        "enhanced_prompt",
+        "enhanced_completion"
+      ],
+      "n_rows": 5000,
+      "malformed_column_rows": 0,
+      "null_prompt": 0,
+      "null_completion": 0,
+      "empty_prompt": 0,
+      "empty_completion": 0,
+      "prompt_chars_mean": 511.4,
+      "prompt_chars_min_max": [
+        112,
+        2523
+      ],
+      "completion_chars_mean": 4963.4,
+      "completion_chars_min_max": [
+        1,
+        29069
+      ],
+      "exact_dup_prompt": 0,
+      "exact_dup_completion": 0,
+      "exact_dup_pair": 0,
+      "cross_file_dup_prompt": 0,
+      "cross_file_dup_completion": 0,
+      "near_dup_prompt": 4,
+      "truncated_or_unbalanced_fence": 567,
+      "unbalanced_code_fences": 1,
+      "placeholder_or_omitted": 337,
+      "fabricated_table_or_csv_output": 929,
+      "false_or_unverified_validation_claim": 1,
+      "rows_with_ge3_numeric_claims": 3094,
+      "total_numeric_claim_mentions": 21540,
+      "implausible_unit_values": 0,
+      "mixed_si_imperial_units": 8,
+      "contains_geographic_assumptions": 145,
+      "contains_unverified_citation_names": 13,
+      "distinguishes_observed_sim_forecast_hyp": 1835,
+      "contains_personal_or_local_path": 0,
+      "quality_score_mean": 0.7455,
+      "quality_score_min_max": [
+        0.0,
+        1.0
+      ],
+      "status_counts": {
+        "quarantined_needs_review": 2717,
+        "retained_safe_instructional": 1317,
+        "excluded": 966
+      },
+      "topic_counts": {
+        "code_data_pipeline": 1646,
+        "dispatch_suppression_ops": 1343,
+        "terrain_fuel_weather": 1082,
+        "evaluation_metrics_reporting": 373,
+        "spread_physics_equations": 219,
+        "general_wildfire_text": 204,
+        "sensor_blackout_uncertainty": 133
+      },
+      "reason_counts": {
+        "missing_evidence_status_qualifier": 3165,
+        "unsupported_numeric_claims_ge3": 3094,
+        "contains_synthetic_table_or_csv_output": 929,
+        "truncated_or_unbalanced_code_fence": 567,
+        "placeholder_or_omitted_content": 337,
+        "mixed_si_imperial_units": 8,
+        "near_duplicate_prompt": 4,
+        "false_or_unverified_validation_claim": 1
+      }
+    }
+  ],
+  "combined": {
+    "total_rows": 10000,
+    "total_bytes": 66285249,
+    "retained_safe_instructional": 6128,
+    "quarantined_needs_review": 2845,
+    "excluded": 1027,
+    "curated_excerpt_corpus_count": 120,
+    "curated_excerpt_corpus_path": "experiments/phase5_1/instruction_corpus/filtered_instruction_corpus.jsonl",
+    "quality_ledger_csv": "experiments/phase5_1/metrics/instruction_dataset_quality.csv"
+  }
+}

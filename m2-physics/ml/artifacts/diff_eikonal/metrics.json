@@ -1,0 +1,53 @@
+{
+  "component_type": "differentiable_physics_solver",
+  "training_required": false,
+  "dijkstra_isotropic_mae_min": 3.2994,
+  "temp_bias_curve": {
+    "0.02": {
+      "mae_vs_dijkstra": 0.2422,
+      "signed_bias_min": -0.2422,
+      "monotone_nonneg": true
+    },
+    "0.08": {
+      "mae_vs_dijkstra": 0.9689,
+      "signed_bias_min": -0.9689,
+      "monotone_nonneg": true
+    },
+    "0.25": {
+      "mae_vs_dijkstra": 3.0278,
+      "signed_bias_min": -3.0278,
+      "monotone_nonneg": true
+    },
+    "0.8": {
+      "mae_vs_dijkstra": 9.6912,
+      "signed_bias_min": -9.6912,
+      "monotone_nonneg": true
+    }
+  },
+  "autograd_grad": -62.68307,
+  "finite_diff_grad": -62.68692,
+  "grad_rel_error": 6e-05,
+  "resolution_12_corner_err": 0.0,
+  "resolution_24_corner_err": 0.0,
+  "calibration_vs_blackbox": {
+    "true_mult": 1.45,
+    "gd_mult": 1.3932,
+    "gd_abs_err": 0.0568,
+    "gd_steps": 40,
+    "gd_time_s": 0.523,
+    "bb_mult": 1.4568,
+    "bb_abs_err": 0.0068,
+    "bb_evals": 161,
+    "bb_time_s": 0.526
+  },
+  "fireline_relaxation": {
+    "budget_cells": 6,
+    "no_line_assets_burned": 6.0,
+    "relaxed_proxy_loss": 0.017,
+    "discrete_assets_burned": 0.0,
+    "relaxation_gap": -0.017,
+    "assets_saved_vs_none": 6.0
+  },
+  "verdict": "VALIDATED",
+  "tag": "physics-validated"
+}

@@ -1,0 +1,615 @@
+{
+  "schema": "kairos_unified_model_registry_v2",
+  "generated_utc": "2026-12-21T13:45:00+00:00",
+  "phase5_2_updated": true,
+  "full_integration_branch": "kairos/full-project-integration",
+  "base_registry_v1_models": 14,
+  "preserved_v1_models": [
+    {
+      "id": "firemae",
+      "version": "1.0.0",
+      "subsystem": "m1-data/ml",
+      "component_type": "ML",
+      "params": 307072,
+      "verdict": "DROPPED",
+      "provenance": "simulated-trained",
+      "artifact_dir": "m1-data/ml/artifacts/firemae",
+      "weights_present": true,
+      "torchscript_present": true,
+      "onnx_exported": false,
+      "key_metrics": {
+        "recon_mse": 0.2093,
+        "train_mean_baseline_mse": 0.1991,
+        "downstream_wins_at_32": "0/3"
+      },
+      "note": "Historical v1 preserved untouched; superseded by firemae_v2."
+    },
+    {
+      "id": "firemae_v2",
+      "version": "2.0.0",
+      "subsystem": "m1-data/ml",
+      "component_type": "ML",
+      "params": 559392,
+      "verdict": "KEPT",
+      "provenance": "simulated-trained",
+      "artifact_dir": "m1-data/ml/artifacts/firemae_v2",
+      "weights_present": true,
+      "torchscript_present": true,
+      "onnx_exported": false,
+      "key_metrics": {
+        "phys6_mse_mean": 0.02312,
+        "phys6_mse_training_seed_std": 0.00038,
+        "visible_mean_baseline_mse": 0.03105,
+        "train_mean_baseline_mse": 0.23177,
+        "orig_firemae_mse": 0.20832,
+        "downstream_wins_at_32": "2/3",
+        "downstream_wins_at_128": "3/3"
+      },
+      "note": "True asymmetric visible-only MAE with embedded train-only chan_mean/chan_std; 3 training seeds (101/202/303) on 48 shared held-out test scenarios."
+    },
+    {
+      "id": "data_defect",
+      "version": "1.0.0",
+      "subsystem": "m1-data/ml",
+      "component_type": "ML",
+      "params": 119580,
+      "verdict": "PARTIAL",
+      "provenance": "simulated-trained",
+      "artifact_dir": "m1-data/ml/artifacts/data_defect",
+      "weights_present": true,
+      "torchscript_present": true,
+      "onnx_exported": false,
+      "key_metrics": {
+        "macro_f1_ml": 0.681,
+        "macro_f1_raster_only_rule": 0.6429,
+        "clean_f1": 0.0,
+        "oracle_diag_macro_f1": 0.8095,
+        "inpaint_mae": 0.1261,
+        "bilinear_mae": 0.139,
+        "res_mismatch_f1": 1.0,
+        "unseen_at_3_0": 1.0,
+        "det_f1": 0.844,
+        "ece": 0.055
+      },
+      "note": "Inpainting, res_mismatch, and unseen@3.0 kept; clean classification fails against raster-only rule baseline."
+    },
+    {
+      "id": "regime_encoder",
+      "version": "1.0.0",
+      "subsystem": "m1-data/ml",
+      "component_type": "ML",
+      "params": 19832,
+      "verdict": "PARTIAL",
+      "provenance": "simulated-trained",
+      "artifact_dir": "m1-data/ml/artifacts/regime_encoder",
+      "weights_present": true,
+      "torchscript_present": true,
+      "onnx_exported": false,
+      "key_metrics": {
+        "aug_ari": 0.934,
+        "aug_ari_kmeans": 0.47,
+        "seed_ari": 0.227,
+        "seed_ari_kmeans": 0.737,
+        "true_ari": 0.272,
+        "true_ari_kmeans": 0.61,
+        "probe_acc": 0.975,
+        "raw_lr_probe_acc": 0.975,
+        "shift_acc": 0.65,
+        "raw_lr_shift_acc": 0.825,
+        "ece": 0.351
+      },
+      "note": "Augmentation-consistency ARI kept; seed/true ARI and distribution shift trail non-neural baselines."
+    },
+    {
+      "id": "fire_np",
+      "version": "1.0.0",
+      "subsystem": "m1-data/ml",
+      "component_type": "ML",
+      "params": 26882,
+      "verdict": "KEPT",
+      "provenance": "simulated-trained",
+      "artifact_dir": "m1-data/ml/artifacts/fire_np",
+      "weights_present": true,
+      "torchscript_present": true,
+      "onnx_exported": false,
+      "key_metrics": {
+        "k16_mae": 0.1635,
+        "k16_rmse": 0.1899,
+        "const_mae": 0.293,
+        "ridge_mae": 0.2146,
+        "gbm_mae": 0.1691,
+        "group_conformal_q90": 2.9431,
+        "task_simultaneous_cov90": 0.895,
+        "task_simultaneous_cov90_ci": [
+          0.8448,
+          0.9303
+        ],
+        "mean_width": 1.0044,
+        "cell_cov90": 0.9934
+      },
+      "note": "Group-level task-exchangeable split-conformal marginal guarantee (not conditional per regime/task); GBM/Ridge win at K=32 and x0.6 shift."
+    },
+    {
+      "id": "diff_eikonal",
+      "version": "1.0.0",
+      "subsystem": "m2-physics/ml",
+      "component_type": "physics",
+      "params": 0,
+      "verdict": "VALIDATED",
+      "provenance": "physics-validated",
+      "artifact_dir": "m2-physics/ml/artifacts/diff_eikonal",
+      "weights_present": false,
+      "torchscript_present": false,
+      "onnx_exported": false,
+      "key_metrics": {
+        "grad_rel_err": 6e-05,
+        "softmin_bias_tau_0_01_min": -0.134,
+        "softmin_bias_tau_0_05_min": -0.668,
+        "softmin_bias_tau_0_15_min": -2.005,
+        "field_cal_mae_before_min": 12.877,
+        "field_cal_mae_after_min": 1.426,
+        "fireline_assets_saved": "6.0/6.0",
+        "fireline_relaxation_gap": -0.017
+      },
+      "note": "Differentiable soft-min eikonal solver (Model 6); requires no ML training. Soft-min temperature bias explains 1D calibration GD discrepancy."
+    },
+    {
+      "id": "eikonal_operator",
+      "version": "1.0.0",
+      "subsystem": "m2-physics/ml",
+      "component_type": "ML",
+      "params": 186081,
+      "verdict": "PARTIAL",
+      "provenance": "simulated-trained",
+      "artifact_dir": "m2-physics/ml/artifacts/eikonal_operator",
+      "weights_present": true,
+      "torchscript_present": true,
+      "onnx_exported": false,
+      "key_metrics": {
+        "test_mae_min": 8.8529,
+        "test_rmse_min": 12.7655,
+        "const_baseline_mae_min": 35.131,
+        "cpu_speedup_vs_dijkstra": 21.2,
+        "target_mae_min": 2.5
+      },
+      "note": "Historical Model 5 v1 preserved untouched; exceeds 2.5 min screening target."
+    },
+    {
+      "id": "eikonal_operator_v2",
+      "version": "2.0.0",
+      "subsystem": "m2-physics/ml",
+      "component_type": "ML",
+      "params": 267577,
+      "verdict": "PARTIAL",
+      "provenance": "simulated-trained",
+      "artifact_dir": "m2-physics/ml/artifacts/eikonal_operator_v2",
+      "weights_present": true,
+      "torchscript_present": true,
+      "onnx_exported": false,
+      "key_metrics": {
+        "test_mae_min": 3.6567,
+        "test_rmse_min": 5.8086,
+        "no_barrier_mae_min": 2.995,
+        "barrier_mae_min": 3.717,
+        "aniso_prior_mae_min": 5.769,
+        "cpu_speedup_vs_dijkstra": 32.05,
+        "ts_max_abs_diff": 0.0,
+        "target_mae_min": 2.5
+      },
+      "note": "Residual anisotropic-prior operator relu(T_base + delta_T). Large reduction from v1 (8.853 -> 3.657 min) and 32.05x CPU speedup, but still above 2.5 min target."
+    },
+    {
+      "id": "posterior_generator_smc",
+      "version": "1.0.0",
+      "subsystem": "m2-physics/ml",
+      "component_type": "ML+statistical_inference",
+      "params": 15653,
+      "verdict": "KEPT",
+      "provenance": "simulated-trained",
+      "artifact_dir": "m2-physics/ml/artifacts/posterior_generator",
+      "weights_present": true,
+      "torchscript_present": true,
+      "onnx_exported": false,
+      "key_metrics": {
+        "toy_gaussian_mu_err": 0.0128,
+        "toy_gaussian_var_err": 0.0021,
+        "ess_ratio": 0.71,
+        "iou_vs_fair_pf": 0.8092,
+        "fair_pf_iou": 0.6809,
+        "mae_vs_fair_pf": 0.0677,
+        "fair_pf_mae": 0.1636,
+        "cov90": 0.8965
+      },
+      "note": "Observed-only conditional generator inside defensive-mixture SMC. All-cloud (mask=0) preserves uncertainty (mean=0.138, std=0.286)."
+    },
+    {
+      "id": "model_8_alphafire",
+      "version": "1.0.0",
+      "subsystem": "m3-decision/ml",
+      "component_type": "ML",
+      "verdict": "SURVIVE",
+      "provenance": "simulated-trained",
+      "artifact_dir": "m3-decision/ml/artifacts/model_8_alphafire",
+      "weights_present": true,
+      "weights_path_local": "m3-decision/ml/work/weights/alphafire.pt",
+      "weights_manifest": "m3-decision/ml/artifacts/MANIFEST.json",
+      "regen_manifest": "m3-decision/ml/work/weights/regen_pt_manifest.json",
+      "onnx_exported": false,
+      "onnx_note": "Historical alphafire.onnx recorded in remote MANIFEST.json (tag m3-ml2-v1.0); not regenerated locally because 'onnx' is not installed offline.",
+      "key_metrics": {
+        "mean_J": 0.2736,
+        "regen_pt_mean_J": 0.2736,
+        "baseline_tuned_heuristic_J": 22.7541,
+        "reference_full_rollout_J": 0.2736,
+        "cvar_025_J": 0.2862,
+        "gate_violations": 0
+      }
+    },
+    {
+      "id": "model_9_world_model",
+      "version": "1.0.0",
+      "subsystem": "m3-decision/ml",
+      "component_type": "ML",
+      "verdict": "SURVIVE",
+      "provenance": "simulated-trained",
+      "artifact_dir": "m3-decision/ml/artifacts/model_9_world_model",
+      "weights_present": true,
+      "weights_path_local": "m3-decision/ml/work/weights/world_model.pt",
+      "weights_manifest": "m3-decision/ml/artifacts/MANIFEST.json",
+      "regen_manifest": "m3-decision/ml/work/weights/regen_pt_manifest.json",
+      "onnx_exported": false,
+      "onnx_note": "Historical world_model.onnx recorded in remote MANIFEST.json (tag m3-ml2-v1.0); not regenerated locally because 'onnx' is not installed offline.",
+      "key_metrics": {
+        "mean_J": 0.5025,
+        "regen_pt_mean_J": 0.5025,
+        "baseline_J": 22.7541,
+        "cvar_025_J": 0.8244,
+        "gate_violations": 0
+      }
+    },
+    {
+      "id": "model_10_adversarial",
+      "version": "1.0.0",
+      "subsystem": "m3-decision/ml",
+      "component_type": "ML",
+      "verdict": "SURVIVE",
+      "provenance": "simulated-trained",
+      "artifact_dir": "m3-decision/ml/artifacts/model_10_adversarial",
+      "weights_present": true,
+      "weights_path_local": "m3-decision/ml/work/weights/alphafire_adversarial.pt",
+      "weights_manifest": "m3-decision/ml/artifacts/MANIFEST.json",
+      "regen_manifest": "m3-decision/ml/work/weights/regen_pt_manifest.json",
+      "onnx_exported": false,
+      "onnx_note": "Historical alphafire_adversarial.onnx recorded in remote MANIFEST.json (tag m3-ml2-v1.0); not regenerated locally because 'onnx' is not installed offline.",
+      "key_metrics": {
+        "adversarial_policy_stress_mean_J": 48.1414,
+        "regen_pt_stress_mean_J": 45.1795,
+        "uniform_policy_stress_mean_J": 47.9281,
+        "regen_pt_uniform_stress_mean_J": 45.3206,
+        "heuristic_stress_mean_J": 200.2761,
+        "robustness_gain_J": -0.2133,
+        "adversarial_stress_worst_J": 134.1846,
+        "regen_pt_stress_worst_J": 133.7614,
+        "diversity_score": 0.339935,
+        "contract_valid_rate": 1.0,
+        "gate_violations": 0
+      }
+    },
+    {
+      "id": "model_11_mappo",
+      "version": "1.0.0",
+      "subsystem": "m3-decision/ml",
+      "component_type": "ML",
+      "verdict": "KILL/MARGINAL",
+      "provenance": "simulated-trained",
+      "artifact_dir": "m3-decision/ml/artifacts/model_11_mappo",
+      "weights_present": true,
+      "weights_path_local": "m3-decision/ml/work/weights/mappo.pt",
+      "weights_manifest": "m3-decision/ml/artifacts/MANIFEST.json",
+      "regen_manifest": "m3-decision/ml/work/weights/regen_pt_manifest.json",
+      "onnx_exported": false,
+      "onnx_note": "Historical mappo.onnx recorded in remote MANIFEST.json (tag m3-ml2-v1.0); not regenerated locally because 'onnx' is not installed offline.",
+      "key_metrics": {
+        "mean_J": 27.966,
+        "regen_pt_mean_J": 47.2901,
+        "baseline_J": 22.7541,
+        "cvar_025_J": 82.939,
+        "gate_violations": 0
+      }
+    },
+    {
+      "id": "distilled_policy",
+      "version": "1.0.0",
+      "subsystem": "m3-decision/ml",
+      "component_type": "ML",
+      "verdict": "KILL/MARGINAL",
+      "provenance": "simulated-trained",
+      "artifact_dir": "m3-decision/ml/artifacts/distilled_policy",
+      "weights_present": true,
+      "weights_path_local": "m3-decision/ml/work/weights/distilled_policy.pt",
+      "weights_manifest": "m3-decision/ml/artifacts/MANIFEST.json",
+      "regen_manifest": "m3-decision/ml/work/weights/regen_pt_manifest.json",
+      "onnx_exported": false,
+      "onnx_note": "Historical distilled_policy.onnx recorded in remote MANIFEST.json (tag m3-ml2-v1.0); not regenerated locally because 'onnx' is not installed offline.",
+      "key_metrics": {
+        "mean_J": 26.3265,
+        "regen_pt_mean_J": 25.0096,
+        "baseline_teacher_J": 0.2736,
+        "cvar_025_J": 77.9919,
+        "gate_violations": 0
+      }
+    }
+  ],
+  "blackout_checkpoints_manifest": "experiments/blackout/models/SHA256SUMS.txt",
+  "phase5_models": [
+    {
+      "id": "phase5_logistic_baseline",
+      "version": "5.0.0",
+      "subsystem": "kairos_phase5",
+      "provenance": "simulated-trained",
+      "device": "cpu",
+      "checkpoint": "experiments/phase5/models/logistic_baseline.pkl",
+      "sha256": "5C969E7044B3DAF9C7A42BD5FCCFBDAE0468B7CFD4235F3D1D8EC1A150584E5B",
+      "eval_brier_mean4": 0.10436,
+      "eval_roc_mean4": 0.74198,
+      "stress_brier_mean4": 0.13591,
+      "selected_best_overall": false,
+      "selected_best_dl": false
+    },
+    {
+      "id": "phase5_lightgbm_baseline",
+      "version": "5.0.0",
+      "subsystem": "kairos_phase5",
+      "provenance": "simulated-trained",
+      "device": "cpu",
+      "checkpoint": "experiments/phase5/models/lightgbm_baseline.pkl",
+      "sha256": "8C217776C342178A88345A8AEC5EBD0413FA01A97D248777873D0B88E7AF65FD",
+      "eval_brier_mean4": 0.09794,
+      "eval_roc_mean4": 0.78558,
+      "stress_brier_mean4": 0.12813,
+      "selected_best_overall": false,
+      "selected_best_dl": false
+    },
+    {
+      "id": "phase5_static_cnn_4head",
+      "version": "5.0.0",
+      "subsystem": "kairos_phase5",
+      "provenance": "simulated-trained",
+      "device": "cpu",
+      "checkpoint": "experiments/phase5/models/static_cnn_4head.pt",
+      "sha256": "C28D1CD53C8DE616D256F7BA001FBC4423205189543D6FAA0A83ECD4B2287ACC",
+      "eval_brier_mean4": 0.07772,
+      "eval_roc_mean4": 0.85105,
+      "stress_brier_mean4": 0.12234,
+      "selected_best_overall": false,
+      "selected_best_dl": false
+    },
+    {
+      "id": "phase5_convlstm_4head",
+      "version": "5.0.0",
+      "subsystem": "kairos_phase5",
+      "provenance": "simulated-trained",
+      "device": "cpu",
+      "checkpoint": "experiments/phase5/models/convlstm_4head.pt",
+      "sha256": "0F200705F0DC3A4D5DC13F5684CDF5FED22E271E7B184E91B9D1D43907F5A962",
+      "eval_brier_mean4": 0.06452,
+      "eval_roc_mean4": 0.9024,
+      "stress_brier_mean4": 0.09664,
+      "selected_best_overall": true,
+      "selected_best_dl": true
+    },
+    {
+      "id": "phase5_temp_attn_cnn_4head",
+      "version": "5.0.0",
+      "subsystem": "kairos_phase5",
+      "provenance": "simulated-trained",
+      "device": "cpu",
+      "checkpoint": "experiments/phase5/models/temp_attn_cnn_4head.pt",
+      "sha256": "380DB932138CF031BC5E8D7BFFDB069407B1883260BC444AEE477EC206EBC197",
+      "eval_brier_mean4": 0.0643,
+      "eval_roc_mean4": 0.91574,
+      "stress_brier_mean4": 0.11546,
+      "selected_best_overall": false,
+      "selected_best_dl": false
+    },
+    {
+      "id": "phase5_hybrid_phys_temporal",
+      "version": "5.0.0",
+      "subsystem": "kairos_phase5",
+      "provenance": "simulated-trained",
+      "device": "cpu",
+      "checkpoint": "ensemble+physics",
+      "sha256": null,
+      "eval_brier_mean4": 0.06451,
+      "eval_roc_mean4": 0.90308,
+      "stress_brier_mean4": 0.0918,
+      "selected_best_overall": false,
+      "selected_best_dl": false
+    }
+  ],
+  "phase5_1_components": [
+    {
+      "id": "phase5_1_rothermel_matched_ens24",
+      "version": "5.1.0",
+      "subsystem": "kairos_phase5_1",
+      "component_type": "physics_ensemble_surrogate",
+      "params": 0,
+      "provenance": "simulated-evaluated",
+      "rothermel_parity_max_err_m_min": 0.0,
+      "eval_brier_mean4": 0.05875,
+      "eval_brier_ci95": [0.0486, 0.07216],
+      "stress_brier_mean4": 0.053,
+      "eval_arrival_mae_min": 18.69,
+      "eval_ppc_cov90": 0.9584,
+      "stress_ppc_cov90": 0.8332,
+      "eval_conformal_max_norm_sim100": 1.0,
+      "eval_conformal_max_norm_width_min": 286.502,
+      "note": "Exact vectorized Rothermel translation replacing broken Phase 5 heuristic (0.21053 -> 0.05875 Brier)."
+    },
+    {
+      "id": "phase5_1_hybrid_perhead_t4",
+      "version": "5.1.0",
+      "subsystem": "kairos_phase5_1",
+      "component_type": "calibrated_hybrid",
+      "provenance": "simulated-evaluated",
+      "val_only_per_head_alpha_dl": {
+        "burning_now": 0.4,
+        "affected_now": 0.8,
+        "new_affected_3": 0.3,
+        "new_affected_6": 0.1
+      },
+      "eval_brier_mean4": 0.05022,
+      "eval_brier_ci95": [0.04338, 0.05887],
+      "stress_brier_mean4": 0.05741,
+      "wins_vs_convlstm_eval": "8/8",
+      "note": "Combines reused Phase 5 ConvLSTM-ens3 with Track 2c Rothermel+ObsAssim; learning dominates affected_now while physics dominates +30m/+60m."
+    },
+    {
+      "id": "phase5_1_safe_instruction_retriever",
+      "version": "5.1.0",
+      "subsystem": "kairos_phase5_1",
+      "component_type": "non_ml_lexical_retriever",
+      "provenance": "instructional_text",
+      "verified_evidence": false,
+      "numeric_training_allowed": false,
+      "corpus_excerpts": 120,
+      "note": "Strictly segregated non-evidence text layer over audited supplied CSVs."
+    }
+  ],
+  "phase5_2_external_validation_notes": {
+    "artifact": "experiments/phase5_2/metrics/real_event_validation.json",
+    "inverse_crime_artifact": "experiments/phase5_2/metrics/inverse_crime_audit.json",
+    "zero_retraining_on_real_data": true,
+    "weather_provenance": "RETROSPECTIVE_ERA5_OPEN_METEO_ARCHIVE (NOT archived operational forecast)",
+    "tracks_preserved_frozen": true,
+    "overall_real_world_validated": false,
+    "inverse_crime_audit_simulated": {
+      "in_family_nominal_n8_brier": {"T1_M2": 0.05475, "T2b_Roth": 0.05783, "T3_Conv": 0.06429, "T4_Hyb": 0.05009},
+      "out_of_family_n28_brier": {"T1_M2": 0.14742, "T2b_Roth": 0.10852, "T3_Conv": 0.07299, "T4_Hyb": 0.07281},
+      "out_of_family_ppc_cov90_mean": 0.5657,
+      "min_perturbation_cov90": {"ellipse_lbr_1.2_round": 0.1131},
+      "conclusion": "Phase 5/5.1 physics advantage is an in-family simulator effect; hidden structural mismatch flips ranking to T3/T4 and collapses coverage."
+    },
+    "real_event_soft_iou": {
+      "pt_eval_2023_2024_n24_reconstructed": {
+        "B0_persistence": 0.0465,
+        "T1_M2_era5": 0.2177,
+        "T1_M2_persisted": 0.2248,
+        "T2b_Rothermel_Ens24": 0.1997,
+        "T3_ConvLSTM_ens3_zeroshot": 0.0821,
+        "T4_Hybrid_zeroshot": 0.1793,
+        "ens24_area_cov90": 0.125,
+        "ring_cov90_overshoot_artifact": 0.9566,
+        "t2b_beats_b0": "23/24",
+        "t4_beats_t2b": "5/24"
+      },
+      "nwe_external_region_test_n24_observed_viirs": {
+        "B0_persistence": 0.5004,
+        "T1_M2_era5": 0.455,
+        "T1_M2_persisted": 0.4576,
+        "T2b_Rothermel_Ens24": 0.2807,
+        "T3_ConvLSTM_ens3_zeroshot": 0.1329,
+        "T4_Hybrid_zeroshot": 0.2341,
+        "ens24_area_cov90": 0.75,
+        "ens24_mean_width_ha": 1957.94,
+        "ring_cov90": 0.6703,
+        "t2b_beats_b0": "6/24",
+        "t4_beats_t2b": "5/24"
+      }
+    },
+    "cross_region_area_growth_transfer_ridge": {
+      "pt_forward_time_26_to_24": {"baseline_mae": 1.1896, "ridge_mae": 1.0231, "r2": 0.3668, "beats_baseline": true},
+      "pt_to_nwe_50_to_24": {"baseline_mae": 0.9199, "ridge_mae": 1.717, "r2": -3.4769, "beats_baseline": false},
+      "nwe_to_pt_24_to_24": {"baseline_mae": 1.3921, "ridge_mae": 2.3949, "r2": -1.8688, "beats_baseline": false}
+    },
+    "l2_derived_descriptor_audit_n448": {
+      "ros_median_rel_error": 1.543,
+      "wind_vs_spdir_median_deg": 51.0
+    },
+    "unsupported_claims": [
+      "100m/10min real-time operational wildfire forecast",
+      "Real-world 90% conformal coverage guarantee",
+      "Real-world dispatch/VOI/suppression validation",
+      "Archived operational forecast skill (only retrospective ERA5 tested)",
+      "Cross-biome transfer to Western Ghats"
+    ]
+  },
+  "newly_integrated_m2_rust_and_track_b": {
+    "source_branch": "origin/m2/physics-world-model",
+    "source_sha": "0b62d780e467188a59141adff5b776be1d96c4b0",
+    "tags": ["m2-v0.1", "m2-v0.2", "m2-v1.0"],
+    "m2_py_modified": false,
+    "host_cargo_available_windows": false,
+    "components": [
+      {
+        "id": "m2_rust_engine_s5",
+        "path": "m2-physics/rust/engine",
+        "component_type": "physics_authoritative_cli_rust",
+        "provenance": "simulated",
+        "benchmark_64x64_8ticks_ms": 55.113,
+        "benchmark_ci_ms": [55.014, 55.213],
+        "benchmark_env": "AMD Ryzen 7 7840HS Linux x86_64, rustc 1.100.1",
+        "note": "Independent offline Rust reality engine sharing CONTRACT_v0.1 Trace.npz & splitmix64 RNG; vendored crates under m2-physics/vendor/."
+      },
+      {
+        "id": "m2_rust_planner_s6",
+        "path": "m2-physics/rust/planner",
+        "component_type": "physics_fast_planner_rust",
+        "provenance": "simulated",
+        "benchmark_32x32_8ticks_8mem_ms": 127.35,
+        "benchmark_ci_ms": [127.24, 127.48],
+        "benchmark_env": "Linux x86_64, rustc 1.100.1",
+        "note": "16-neighbor supercover weather-integrated arrival-field ensemble planner emitting ArrivalFields.npz."
+      },
+      {
+        "id": "m2_rust_filter_track_b_s7_s8",
+        "path": "m2-physics/rust/filter",
+        "component_type": "statistical_particle_filter_rust",
+        "provenance": "simulated",
+        "workload": "16x16 uniform grid, 6 ticks, 16-member PF, 8 settings x 12 seeds (192 rows)",
+        "active_iou_filter_vs_baseline": [0.834, 0.797],
+        "brier_filter_vs_baseline": [0.0437, 0.0471],
+        "ece10_filter_vs_baseline": [0.0406, 0.0439],
+        "arrival_mae_min_filter_vs_baseline": [6.685, 5.990],
+        "low_ess_runs_lt_0_1": "77/96",
+        "resampling_events": 364,
+        "negative_finding": "Arrival MAE is worse in all 8/8 settings and ESS<0.1 triggers in 77/96 runs; preserved honestly."
+      }
+    ]
+  },
+  "m3_ml_e21d7f5_regenerated_t0": {
+    "source_branch": "origin/m3/ml-dispatcher",
+    "source_sha": "e21d7f5b033581b0a72715c7953bda08f27f2f55",
+    "manifest_path": "m3-decision/ml/artifacts/MANIFEST.json",
+    "manifest_git_sha_recorded": "8d3eff9",
+    "config_hash": "625d5302716e381c5aa0e16d500df222e52f48a6ce65e3bc1bad38c5cb641c20",
+    "tag": "simulated-trained",
+    "note": "Historical 8d3eff9 metrics remain preserved above under preserved_v1_models. Strict edge-case audit items #1-#23 regenerated T0 artifacts over full 18/18 horizon:",
+    "baselines": {
+      "tuned_heuristic_mean_J": 101.2908,
+      "full_rollout_mean_J": 23.0057
+    },
+    "models": [
+      {"model": "Model 8: AlphaFire", "mean_J": 66.289, "baseline_J": 101.2908, "cvar_025_J": 197.0823, "status": "SURVIVE"},
+      {"model": "Model 9: World Model", "mean_J": 53.8089, "baseline_J": 101.2908, "cvar_025_J": 160.642, "status": "SURVIVE"},
+      {"model": "Model 10: Adversarial", "mean_J": 66.4675, "baseline_J": 58.7294, "cvar_025_J": 197.3707, "status": "KILL/MARGINAL", "status_change_vs_v1": "SURVIVE -> KILL/MARGINAL"},
+      {"model": "Model 11: MAPPO (cmp)", "mean_J": 61.5411, "baseline_J": 101.2908, "cvar_025_J": 183.536, "status": "SURVIVE", "status_change_vs_v1": "KILL/MARGINAL -> SURVIVE"},
+      {"model": "S7: Distilled Policy", "mean_J": 66.438, "baseline_J": 66.289, "cvar_025_J": 197.0823, "status": "SURVIVE", "status_change_vs_v1": "KILL/MARGINAL -> SURVIVE"}
+    ]
+  },
+  "phase3_phase4_public_data_families_ref": {
+    "artifact_root": "experiments/public_multimodal/",
+    "reports": [
+      "docs/public_data/MODEL_SURVIVAL_REPORT.md",
+      "docs/public_data/PUBLIC_MULTIMODAL_TRAINING_REPORT.md",
+      "docs/public_data/PHASE4_HIGH_END_DL_REPORT.md"
+    ],
+    "families": [
+      {"id": "p1_eo4wildfires_phase4", "dataset": "EO4Wildfires (327 events, CC BY-SA 4.0)", "best": "cross_attention PR-AUC 0.7443 +/- 0.0038", "scope": "static burned area only"},
+      {"id": "p2_sen2fire_phase4", "dataset": "Sen2Fire (127 patches, CC BY 4.0)", "best": "SegFormerMiT 13ch PR-AUC 0.2308 +/- 0.0902", "scope": "static active-fire mask only"},
+      {"id": "p5_fpa_fod_v2", "dataset": "FPA-FOD v2 (33,600 records, USFS PD)", "best": "XGB temporal log1p R2=0.114, geo R2=-0.188", "scope": "retrospective discovery-time tabular"},
+      {"id": "p6_weather_v2_and_gefs", "dataset": "NOAA ISD v2 + Open-Meteo (41,515) + GEFS v12 (361)", "best": "RH GP RMSE 10.27 vs 12.77; wind cov90=0.899", "scope": "weather forecast error only"}
+    ]
+  },
+  "full_integration_smoke_ref": "experiments/integration/e2e_operational_smoke.json"
+}

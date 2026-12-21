@@ -1,0 +1,23 @@
+{
+  "params": 267577,
+  "wall_time_s": 19.12,
+  "n_train": 480,
+  "n_val": 64,
+  "n_test": 32,
+  "val_mae_min": 3.5132,
+  "test_mae_min": 3.6567,
+  "test_rmse_min": 5.8086,
+  "test_mae_no_barrier": 2.995,
+  "test_mae_with_barrier": 3.7171,
+  "v1_test_mae_min": 8.8529,
+  "aniso_baseline_mae_min": 5.7688,
+  "const_baseline_mae_min": 35.0652,
+  "weak_eikonal_residual": 0.1266,
+  "operator_cpu_fields_per_s": 5915.26,
+  "dijkstra_cpu_fields_per_s": 184.58,
+  "batched_cpu_speedup_vs_dijkstra": 32.046,
+  "torchscript_max_abs_diff": 0.0,
+  "onnx_exported": false,
+  "verdict": "PARTIAL",
+  "tag": "simulated-trained"
+}

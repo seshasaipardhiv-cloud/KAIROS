@@ -1,0 +1,26 @@
+[build-system]
+requires = ["setuptools>=61.0"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "witness-m4-platform"
+version = "0.1.0"
+description = "WITNESS M4 platform: contracts tooling, evaluation harness, UI, replay, and twist drills"
+requires-python = ">=3.11"
+dependencies = [
+    "numpy>=1.26",
+    "scipy>=1.11",
+    "matplotlib>=3.8",
+    "jsonschema>=4.20",
+    "pyarrow>=14.0",
+]
+
+[project.scripts]
+witness-validate = "witness_platform.contracts.cli:main"
+
+[tool.setuptools.packages.find]
+include = ["witness_platform*"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-ra"
