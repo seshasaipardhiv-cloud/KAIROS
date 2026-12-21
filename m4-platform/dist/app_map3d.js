@@ -1,11 +1,13 @@
-/* KAIROS 2D/3D Perspective Geospatial Map Engine (app_map3d.js)
+/* KAIROS 2D/3D Perspective Geospatial Map Engine v2 (app_map3d.js)
  * Zero-dependency HTML5 Canvas engine featuring:
- *  - True 2D <-> 3D tilted perspective camera (drag pan, wheel zoom, Shift+drag/right-drag orbit & tilt)
- *  - Default 100% OFFLINE Dark Vector / Flat Metric Grid basemaps (0 external requests!)
- *  - Optional user-initiated Esri World Imagery / OpenTopoMap XYZ tile draping via affine-mapped
- *    perspective triangle quads, with automatic graceful offline fallback notice.
- *  - Real WGS84 multi-timestep progression polygons, derived spread vectors, ERA5 wind streaks,
- *    runtime Rothermel burn_prob raster overlay, uncertainty contours, and simulated unit markers.
+ *  - True 2D <-> 3D tilted perspective camera (drag pan, wheel zoom, Shift/right-drag orbit & tilt)
+ *  - Default 100% OFFLINE Dark Vector / Metric Cell Grid basemaps (0 external requests!)
+ *  - Optional user-initiated Esri World Imagery / OpenTopoMap XYZ tile draping AND real
+ *    AWS Terrarium Elevation DEM (SRTM/GMTED/ETOPO) 3D displaced triangle-mesh terrain!
+ *  - Back-to-front painter's algorithm for realistic mountain ridges, valleys, and atmospheric horizon.
+ *  - Terrain-hugging WGS84 progression polygons, vibrant Rothermel forecast burn_prob heatmap,
+ *    uncertainty envelope, derived spread vectors, ERA5 wind streaks, and floating unit pins.
+ *  - Automatic graceful offline fallback if online tiles are unreachable.
  */
 (function (global) {
   "use strict";
@@ -13,15 +15,18 @@
   const TILE_SOURCES = {
     esri_sat: {
       url: (z, x, y) => `https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/${z}/${y}/${x}`,
-      attrib: "Imagery © Esri, Maxar, Earthstar Geographics (online optional)",
-      maxZoom: 16,
+      attrib: "Imagery © Esri, Maxar · DEM © Mapzen/AWS Terrarium (online optional)",
+      maxZoom: 15,
+      useDem: true,
     },
     opentopo: {
       url: (z, x, y) => `https://tile.opentopomap.org/${z}/${x}/${y}.png`,
-      attrib: "Map © OpenTopoMap (CC-BY-SA), OpenStreetMap (online optional)",
-      maxZoom: 15,
+      attrib: "Map © OpenTopoMap (CC-BY-SA) · DEM © Mapzen/AWS Terrarium (online optional)",
+      maxZoom: 14,
+      useDem: true,
     },
   };
+  const DEM_URL = (z, x, y) => `https://s3.amazonaws.com/elevation-tiles-prod/terrarium/${z}/${x}/${y}.png`;
 
   function lonLatToWorldTile(lon, lat, z) {
     const n = Math.pow(2, z);
@@ -39,10 +44,23 @@
 
   function drawTexturedTri(ctx, img, sx0, sy0, sx1, sy1, sx2, sy2, dx0, dy0, dx1, dy1, dx2, dy2) {
     const denom = (sx1 - sx0) * (sy2 - sy0) - (sx2 - sx0) * (sy1 - sy0);
-    if (Math.abs(denom) < 1e-6) return;
+    if (Math.abs(denom) < 1e-5) return;
+    // Slight expansion around centroid prevents hairline seams between adjacent triangles
+    const cx = (dx0 + dx1 + dx2) / 3;
+    const cy = (dy0 + dy1 + dy2) / 3;
+    const pad = 0.45;
+    const ex = (px, py) => {
+      const vx = px - cx, vy = py - cy;
+      const len = Math.hypot(vx, vy) || 1;
+      return [px + (vx / len) * pad, py + (vy / len) * pad];
+    };
+    const [p0x, p0y] = ex(dx0, dy0);
+    const [p1x, p1y] = ex(dx1, dy1);
+    const [p2x, p2y] = ex(dx2, dy2);
+
     ctx.save();
     ctx.beginPath();
-    ctx.moveTo(dx0, dy0); ctx.lineTo(dx1, dy1); ctx.lineTo(dx2, dy2); ctx.closePath();
+    ctx.moveTo(p0x, p0y); ctx.lineTo(p1x, p1y); ctx.lineTo(p2x, p2y); ctx.closePath();
     ctx.clip();
     const a = ((dx1 - dx0) * (sy2 - sy0) - (dx2 - dx0) * (sy1 - sy0)) / denom;
     const b = ((dy1 - dy0) * (sy2 - sy0) - (dy2 - dy0) * (sy1 - sy0)) / denom;
@@ -61,21 +79,24 @@
       this.ctx = canvas.getContext("2d");
       this.onHover = opts.onHover || (() => {});
       this.onTileStatus = opts.onTileStatus || (() => {});
+      this.onDemStats = opts.onDemStats || (() => {});
 
-      // Origin in WGS84 (updated per event)
       this.lon0 = -7.72;
       this.lat0 = 39.83;
       this.mLat = 111132.0;
       this.mLon = 85000.0;
 
-      // Camera in local meters relative to (lon0, lat0)
       this.panX = 0;
       this.panY = 0;
-      this.zoomPxPerM = 0.09; // ~11 m/px
-      this.pitchDeg = 46; // Default 3D tilted perspective matching reference UX!
-      this.targetPitchDeg = 46;
-      this.yawDeg = -10;
+      this.zoomPxPerM = 0.09;
+      this.pitchDeg = 54; // Dramatic aerial 3D perspective matching reference screenshot
+      this.targetPitchDeg = 54;
+      this.yawDeg = -14;
       this.basemap = "dark_vector"; // 100% offline default!
+      this.terrainExag = 2.2;
+      this.demBaseElevM = 0;
+      this.demMinElevM = null;
+      this.demMaxElevM = null;
       this.opacity = 0.72;
       this.layers = {
         prog_all: true,
@@ -89,19 +110,19 @@
         response_units: true,
       };
 
-      // Data payload
       this.eventMeta = null;
-      this.geoData = null; // { steps: [...] }
+      this.geoData = null;
       this.currentStepIdx = 0;
-      this.weatherRow = null; // [t, ws, wfrom, wto, temp, rh, precip]
-      this.forecastGrid = null; // { lon0, lat0, rows, cols, cell_m, burn_prob, arr_p20, ... }
-      this.planData = null; // { units, cut_cells, assets, rows, cols, cell_m, lon0, lat0 }
-      this.synthEvent = null; // Phase 5 32x32 synthetic fallback
+      this.weatherRow = null;
+      this.forecastGrid = null;
+      this.planData = null;
+      this.synthEvent = null;
       this.windPhase = 0;
 
       this.tileCache = new Map();
+      this.demCache = new Map();
+      this.demZoom = 10;
       this.tileFailedCount = 0;
-      this.hoveredInfo = null;
       this._raf = null;
       this._animating = false;
       this._bindEvents();
@@ -122,7 +143,89 @@
       return [this.lon0 + x / this.mLon, this.lat0 + y / this.mLat];
     }
 
-    // 3D tilted ground-plane projection
+    // Request & decode real Terrarium elevation PNG tile (ONLY in online basemap modes!)
+    _getDemTile(z, tx, ty) {
+      const maxT = Math.pow(2, z);
+      if (tx < 0 || tx >= maxT || ty < 0 || ty >= maxT) return null;
+      const key = `${z}/${tx}/${ty}`;
+      let rec = this.demCache.get(key);
+      if (rec) return rec;
+      rec = { status: "loading", data: null, size: 256 };
+      const img = new Image();
+      img.crossOrigin = "anonymous";
+      img.onload = () => {
+        try {
+          const off = document.createElement("canvas");
+          off.width = 256; off.height = 256;
+          const octx = off.getContext("2d", { willReadFrequently: true });
+          octx.drawImage(img, 0, 0, 256, 256);
+          const px = octx.getImageData(0, 0, 256, 256).data;
+          const elev = new Float32Array(256 * 256);
+          let mn = Infinity, mx = -Infinity;
+          for (let i = 0; i < 256 * 256; i++) {
+            const h = px[i * 4] * 256 + px[i * 4 + 1] + px[i * 4 + 2] / 256 - 32768;
+            elev[i] = h;
+            if (h > -500 && h < 9000) { if (h < mn) mn = h; if (h > mx) mx = h; }
+          }
+          rec.data = elev;
+          rec.min = mn; rec.max = mx;
+          rec.status = "ok";
+          this._recomputeDemRange();
+          this.requestDraw();
+        } catch (_e) {
+          rec.status = "err";
+        }
+      };
+      img.onerror = () => { rec.status = "err"; };
+      img.src = DEM_URL(z, tx, ty);
+      this.demCache.set(key, rec);
+      return rec;
+    }
+
+    _recomputeDemRange() {
+      let mn = Infinity, mx = -Infinity;
+      for (const rec of this.demCache.values()) {
+        if (rec.status === "ok" && Number.isFinite(rec.min)) {
+          if (rec.min < mn) mn = rec.min;
+          if (rec.max > mx) mx = rec.max;
+        }
+      }
+      if (Number.isFinite(mn)) {
+        this.demMinElevM = Math.round(mn);
+        this.demMaxElevM = Math.round(mx);
+        this.demBaseElevM = this.sampleElevationM(this.lon0, this.lat0, false) ?? mn;
+        this.onDemStats(`Real DEM: ${this.demMinElevM}–${this.demMaxElevM} m (AWS Terrarium)`);
+      }
+    }
+
+    sampleElevationM(lon, lat, fetchIfMissing = false) {
+      if (!TILE_SOURCES[this.basemap] || !TILE_SOURCES[this.basemap].useDem || this.pitchDeg < 4) return 0;
+      const z = this.demZoom;
+      const [fx, fy] = lonLatToWorldTile(lon, lat, z);
+      const tx = Math.floor(fx), ty = Math.floor(fy);
+      const rec = fetchIfMissing ? this._getDemTile(z, tx, ty) : this.demCache.get(`${z}/${tx}/${ty}`);
+      if (!rec || rec.status !== "ok" || !rec.data) return 0;
+      const ux = Math.min(255, Math.max(0, (fx - tx) * 255));
+      const uy = Math.min(255, Math.max(0, (fy - ty) * 255));
+      const ix = Math.floor(ux), iy = Math.floor(uy);
+      const ix1 = Math.min(255, ix + 1), iy1 = Math.min(255, iy + 1);
+      const txFrac = ux - ix, tyFrac = uy - iy;
+      const d = rec.data;
+      const h00 = d[iy * 256 + ix], h10 = d[iy * 256 + ix1];
+      const h01 = d[iy1 * 256 + ix], h11 = d[iy1 * 256 + ix1];
+      const h0 = h00 + (h10 - h00) * txFrac;
+      const h1 = h01 + (h11 - h01) * txFrac;
+      return h0 + (h1 - h0) * tyFrac;
+    }
+
+    // Displaced vertical offset in local meters relative to event centroid elevation
+    elevZ(lon, lat) {
+      if (!TILE_SOURCES[this.basemap] || !TILE_SOURCES[this.basemap].useDem || this.pitchDeg < 4) return 0;
+      const h = this.sampleElevationM(lon, lat, false);
+      if (h === 0 && this.demMinElevM === null) return 0;
+      return (h - this.demBaseElevM) * this.terrainExag;
+    }
+
     project(x, y, z = 0) {
       const W = this.width, H = this.height;
       const dx = x - this.panX;
@@ -138,30 +241,28 @@
       const sy0 = ry * this.zoomPxPerM;
       const sz0 = z * this.zoomPxPerM;
 
-      // Rotate ground plane around X axis (camera tilt)
       const camY = sy0 * cp + sz0 * sp;
       const camZ = -sy0 * sp + sz0 * cp;
-      const focal = Math.max(W, H) * 1.15;
+      const focal = Math.max(W, H) * 1.1;
       const depth = focal + camZ;
-      if (depth < 40) return null; // behind camera
+      if (depth < 45) return null;
       const persp = focal / depth;
-      return [W * 0.5 + sx0 * persp, H * 0.53 - camY * persp, persp, depth];
+      return [W * 0.5 + sx0 * persp, H * 0.56 - camY * persp, persp, depth];
     }
 
     screenToLocal(sx, sy) {
-      // Iterative inverse onto z=0 plane (fast, accurate to <1m)
       const W = this.width, H = this.height;
       const yaw = (this.yawDeg * Math.PI) / 180;
       const pitch = (this.pitchDeg * Math.PI) / 180;
       const cp = Math.cos(pitch), sp = Math.sin(pitch);
-      const focal = Math.max(W, H) * 1.15;
+      const focal = Math.max(W, H) * 1.1;
       const u = sx - W * 0.5;
-      const v = H * 0.53 - sy;
+      const v = H * 0.56 - sy;
       const denom = cp * focal - sp * v;
       if (Math.abs(denom) < 20) return null;
       const ry = (v * focal) / denom / Math.max(1e-6, this.zoomPxPerM);
       const camZ = -ry * this.zoomPxPerM * sp;
-      const persp = focal / Math.max(40, focal + camZ);
+      const persp = focal / Math.max(45, focal + camZ);
       const rx = u / Math.max(1e-5, persp * this.zoomPxPerM);
       const cy = Math.cos(-yaw), syw = Math.sin(-yaw);
       return [this.panX + rx * cy - ry * syw, this.panY + rx * syw + ry * cy];
@@ -173,10 +274,10 @@
       this.synthEvent = synthEvent;
       this.forecastGrid = null;
       this.planData = null;
+      this.demMinElevM = null; this.demMaxElevM = null; this.demBaseElevM = 0;
       this.currentStepIdx = geoData && geoData.steps ? Math.max(0, geoData.steps.length - 1) : 0;
       if (meta && meta.lon != null && meta.lat != null) {
-        this.lon0 = meta.lon;
-        this.lat0 = meta.lat;
+        this.lon0 = meta.lon; this.lat0 = meta.lat;
       } else {
         this.lon0 = 0; this.lat0 = 0;
       }
@@ -186,8 +287,7 @@
     }
 
     fitBounds() {
-      this.panX = 0;
-      this.panY = 0;
+      this.panX = 0; this.panY = 0;
       let spanM = 3200;
       if (this.geoData && this.geoData.steps && this.geoData.steps.length) {
         let xmin = Infinity, xmax = -Infinity, ymin = Infinity, ymax = -Infinity;
@@ -205,11 +305,9 @@
           this.panY = (ymin + ymax) * 0.5;
           spanM = Math.max(xmax - xmin, ymax - ymin, 600);
         }
-      } else if (this.synthEvent) {
-        spanM = 3200;
       }
       const refDim = Math.min(this.width || 800, this.height || 600);
-      this.zoomPxPerM = Math.max(0.002, Math.min(1.5, (refDim * 0.56) / spanM));
+      this.zoomPxPerM = Math.max(0.002, Math.min(1.5, (refDim * 0.58) / spanM));
       this.requestDraw();
     }
 
@@ -218,12 +316,20 @@
       this.tileFailedCount = 0;
       if (mode === "dark_vector" || mode === "flat_grid") {
         this.onTileStatus(null);
+        this.onDemStats("Offline flat reference plane (0 external requests)");
+      } else {
+        this.onDemStats("Loading real DEM terrain tiles (AWS Terrarium)…");
       }
       this.requestDraw();
     }
 
+    setTerrainExag(val) {
+      this.terrainExag = Number(val) || 2.2;
+      this.requestDraw();
+    }
+
     set3D(is3D) {
-      this.targetPitchDeg = is3D ? 50 : 0;
+      this.targetPitchDeg = is3D ? 54 : 0;
       if (!is3D) this.yawDeg = 0;
       this._animating = true;
       this.requestDraw();
@@ -245,10 +351,7 @@
     }
 
     _bindEvents() {
-      let dragging = false;
-      let orbit = false;
-      let lx = 0, ly = 0;
-
+      let dragging = false, orbit = false, lx = 0, ly = 0;
       const onDown = (e) => {
         dragging = true;
         orbit = e.shiftKey || e.button === 2;
@@ -257,48 +360,39 @@
       };
       const onMove = (e) => {
         const rect = this.canvas.getBoundingClientRect();
-        const sx = e.clientX - rect.left;
-        const sy = e.clientY - rect.top;
+        const sx = e.clientX - rect.left, sy = e.clientY - rect.top;
         if (dragging) {
-          const dx = e.clientX - lx;
-          const dy = e.clientY - ly;
+          const dx = e.clientX - lx, dy = e.clientY - ly;
           lx = e.clientX; ly = e.clientY;
           if (orbit) {
             this.yawDeg = (this.yawDeg + dx * 0.45) % 360;
-            this.pitchDeg = Math.max(0, Math.min(64, this.pitchDeg - dy * 0.35));
+            this.pitchDeg = Math.max(0, Math.min(68, this.pitchDeg - dy * 0.35));
             this.targetPitchDeg = this.pitchDeg;
           } else {
             const yaw = (this.yawDeg * Math.PI) / 180;
             const cy = Math.cos(-yaw), syw = Math.sin(-yaw);
             const scale = 1 / Math.max(1e-5, this.zoomPxPerM);
             const pitchScale = 1 / Math.max(0.32, Math.cos((this.pitchDeg * Math.PI) / 180));
-            const mx = -dx * scale;
-            const my = dy * scale * pitchScale;
+            const mx = -dx * scale, my = dy * scale * pitchScale;
             this.panX += mx * cy - my * syw;
             this.panY += mx * syw + my * cy;
           }
           this.requestDraw();
           return;
         }
-        // Hit test cursor coordinate + polygon info
         const loc = this.screenToLocal(sx, sy);
         if (loc && this.eventMeta && this.eventMeta.lon != null) {
           const [lo, la] = this.toLonLat(loc[0], loc[1]);
-          this.onHover({ sx, sy, lon: lo, lat: la, step: this._hitTestStep(lo, la) });
+          const elev = this.demMinElevM !== null ? Math.round(this.sampleElevationM(lo, la, false)) : null;
+          this.onHover({ sx, sy, lon: lo, lat: la, elevM: elev, step: this._hitTestStep(lo, la) });
         } else {
           this.onHover(null);
         }
       };
-      const onUp = () => { dragging = false; };
-      const onWheel = (e) => {
-        e.preventDefault();
-        const f = e.deltaY < 0 ? 1.18 : 1 / 1.18;
-        this.zoomBy(f);
-      };
       this.canvas.addEventListener("pointerdown", onDown);
       window.addEventListener("pointermove", onMove);
-      window.addEventListener("pointerup", onUp);
-      this.canvas.addEventListener("wheel", onWheel, { passive: false });
+      window.addEventListener("pointerup", () => { dragging = false; });
+      this.canvas.addEventListener("wheel", (e) => { e.preventDefault(); this.zoomBy(e.deltaY < 0 ? 1.18 : 1 / 1.18); }, { passive: false });
       this.canvas.addEventListener("contextmenu", (e) => e.preventDefault());
       new ResizeObserver(() => { this._resize(); this.requestDraw(); }).observe(this.canvas);
     }
@@ -310,8 +404,7 @@
       for (const ring of st.rings) {
         let inside = false;
         for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
-          const xi = ring[i][0], yi = ring[i][1];
-          const xj = ring[j][0], yj = ring[j][1];
+          const xi = ring[i][0], yi = ring[i][1], xj = ring[j][0], yj = ring[j][1];
           if ((yi > lat) !== (yj > lat) && lon < ((xj - xi) * (lat - yi)) / ((yj - yi) || 1e-12) + xi) inside = !inside;
         }
         if (inside) return st;
@@ -346,13 +439,18 @@
     requestDraw() { this._dirty = true; }
 
     _drawBackgroundAndGrid(ctx, W, H) {
-      const is3D = this.pitchDeg > 8;
-      // Sky / deep charcoal backdrop
+      const isOnline3D = Boolean(TILE_SOURCES[this.basemap]) && this.pitchDeg > 16;
       const grad = ctx.createLinearGradient(0, 0, 0, H);
-      if (is3D) {
+      if (isOnline3D) {
+        // Atmospheric daylight-ridge sky band inspired by the OroraTech/Cesium 3D reference
+        grad.addColorStop(0, "#5e7f98");
+        grad.addColorStop(0.14, "#86a4b5");
+        grad.addColorStop(0.24, "#1e3240");
+        grad.addColorStop(0.45, "#0c161e");
+        grad.addColorStop(1, "#060b10");
+      } else if (this.pitchDeg > 8) {
         grad.addColorStop(0, "#142230");
-        grad.addColorStop(0.22, "#0d1a24");
-        grad.addColorStop(0.42, "#09131b");
+        grad.addColorStop(0.24, "#0d1a24");
         grad.addColorStop(1, "#060b10");
       } else {
         grad.addColorStop(0, "#081017");
@@ -361,12 +459,10 @@
       ctx.fillStyle = grad;
       ctx.fillRect(0, 0, W, H);
 
-      // Compute visible ground extent for offline terrain/grid
-      const halfSpan = Math.max(W, H) / Math.max(1e-4, this.zoomPxPerM) * 0.9;
+      const halfSpan = (Math.max(W, H) / Math.max(1e-4, this.zoomPxPerM)) * 0.9;
       const step = this._niceStep(halfSpan / 5.5);
 
       if (this.basemap === "dark_vector" || this.basemap === "flat_grid") {
-        // Subtle ground surface sheen
         const gPts = [
           this.project(this.panX - halfSpan * 1.4, this.panY - halfSpan * 1.4),
           this.project(this.panX + halfSpan * 1.4, this.panY - halfSpan * 1.4),
@@ -378,7 +474,7 @@
           ctx.moveTo(gPts[0][0], gPts[0][1]);
           for (let i = 1; i < 4; i++) ctx.lineTo(gPts[i][0], gPts[i][1]);
           ctx.closePath();
-          const tg = ctx.createRadialGradient(W * 0.5, H * 0.54, 40, W * 0.5, H * 0.54, Math.max(W, H) * 0.72);
+          const tg = ctx.createRadialGradient(W * 0.5, H * 0.56, 40, W * 0.5, H * 0.56, Math.max(W, H) * 0.72);
           tg.addColorStop(0, this.basemap === "flat_grid" ? "#111c26" : "#152530");
           tg.addColorStop(0.55, "#0d1720");
           tg.addColorStop(1, "#081017");
@@ -387,12 +483,10 @@
         }
       }
 
-      // Draw optional online XYZ tiles draped on perspective ground plane
       if (TILE_SOURCES[this.basemap] && this.eventMeta && this.eventMeta.lon != null) {
-        this._drawOnlineTiles(ctx, W, H, this.basemap);
+        this._drawOnlineTerrainTiles(ctx, W, H, this.basemap);
       }
 
-      // Subtle offline topographic-contour/coordinate lines
       const showGrid = this.basemap === "dark_vector" || this.basemap === "flat_grid" || this.layers.metric_grid;
       if (showGrid) {
         const gMinX = Math.floor((this.panX - halfSpan * 1.2) / step) * step;
@@ -402,43 +496,42 @@
         ctx.strokeStyle = this.layers.metric_grid ? "rgba(112,207,190,0.22)" : "rgba(65,98,122,0.22)";
         ctx.lineWidth = 1;
         for (let x = gMinX; x <= gMaxX; x += step) {
-          const p0 = this.project(x, gMinY);
-          const p1 = this.project(x, gMaxY);
+          const p0 = this.project(x, gMinY), p1 = this.project(x, gMaxY);
           if (p0 && p1) { ctx.beginPath(); ctx.moveTo(p0[0], p0[1]); ctx.lineTo(p1[0], p1[1]); ctx.stroke(); }
         }
         for (let y = gMinY; y <= gMaxY; y += step) {
-          const p0 = this.project(gMinX, y);
-          const p1 = this.project(gMaxX, y);
+          const p0 = this.project(gMinX, y), p1 = this.project(gMaxX, y);
           if (p0 && p1) { ctx.beginPath(); ctx.moveTo(p0[0], p0[1]); ctx.lineTo(p1[0], p1[1]); ctx.stroke(); }
-        }
-        // Subtle lat/lon tick labels along bottom edge
-        if (this.eventMeta && this.eventMeta.lon != null) {
-          ctx.fillStyle = "rgba(142,165,183,0.45)";
-          ctx.font = "9.5px monospace";
-          ctx.textAlign = "center";
-          for (let x = gMinX; x <= gMaxX; x += step * 2) {
-            const p = this.project(x, gMinY + step);
-            if (p && p[0] > 40 && p[0] < W - 40 && p[1] > 40 && p[1] < H - 45) {
-              const [lo] = this.toLonLat(x, 0);
-              ctx.fillText(`${lo.toFixed(3)}°`, p[0], p[1]);
-            }
-          }
         }
       }
     }
 
-    _drawOnlineTiles(ctx, W, H, mode) {
+    _drawOnlineTerrainTiles(ctx, W, H, mode) {
       const src = TILE_SOURCES[mode];
       const [cLon, cLat] = this.toLonLat(this.panX, this.panY);
-      // Pick WebMercator zoom approximating current zoomPxPerM
       const mPerPx = 1 / Math.max(1e-5, this.zoomPxPerM);
       const latFactor = Math.cos((cLat * Math.PI) / 180);
       const zFloat = Math.log2((156543.03 * latFactor) / Math.max(0.5, mPerPx));
-      const z = Math.max(4, Math.min(src.maxZoom, Math.round(zFloat)));
+      const z = Math.max(5, Math.min(src.maxZoom, Math.round(zFloat)));
+      this.demZoom = Math.max(6, Math.min(11, z - 1));
       const [txC, tyC] = lonLatToWorldTile(cLon, cLat, z);
-      const radius = this.pitchDeg > 20 ? 3 : 2;
+      const radius = this.pitchDeg > 22 ? 3 : 2;
       const maxT = Math.pow(2, z);
+      const useMesh = src.useDem && this.pitchDeg > 6;
+      const segs = useMesh ? 6 : 1; // 6x6 3D displaced elevation mesh per tile!
 
+      // Prefetch DEM tiles around center
+      if (useMesh) {
+        const [dxC, dyC] = lonLatToWorldTile(cLon, cLat, this.demZoom);
+        for (let ddy = -1; ddy <= 1; ddy++) {
+          for (let ddx = -1; ddx <= 1; ddx++) {
+            this._getDemTile(this.demZoom, Math.floor(dxC) + ddx, Math.floor(dyC) + ddy);
+          }
+        }
+      }
+
+      // Build tile render list and sort BACK-TO-FRONT (painter's algorithm by center depth)
+      const quadBatch = [];
       for (let dy = -radius; dy <= radius; dy++) {
         for (let dx = -radius; dx <= radius; dx++) {
           const tx = Math.floor(txC) + dx;
@@ -466,26 +559,52 @@
 
           const [lonW, latN] = worldTileToLonLat(tx, ty, z);
           const [lonE, latS] = worldTileToLonLat(tx + 1, ty + 1, z);
-          const [x0, y0] = this.toLocal(lonW, latN);
-          const [x1, y1] = this.toLocal(lonE, latS);
-          const p00 = this.project(x0, y0);
-          const p10 = this.project(x1, y0);
-          const p11 = this.project(x1, y1);
-          const p01 = this.project(x0, y1);
-          if (!p00 || !p10 || !p11 || !p01) continue;
           const iw = rec.img.naturalWidth || 256;
           const ih = rec.img.naturalHeight || 256;
-          drawTexturedTri(ctx, rec.img, 0, 0, iw, 0, iw, ih, p00[0], p00[1], p10[0], p10[1], p11[0], p11[1]);
-          drawTexturedTri(ctx, rec.img, 0, 0, iw, ih, 0, ih, p00[0], p00[1], p11[0], p11[1], p01[0], p01[1]);
+
+          for (let r = 0; r < segs; r++) {
+            const v0 = r / segs, v1 = (r + 1) / segs;
+            const la0 = latN + (latS - latN) * v0;
+            const la1 = latN + (latS - latN) * v1;
+            for (let c = 0; c < segs; c++) {
+              const u0 = c / segs, u1 = (c + 1) / segs;
+              const lo0 = lonW + (lonE - lonW) * u0;
+              const lo1 = lonW + (lonE - lonW) * u1;
+              const [x00, y00] = this.toLocal(lo0, la0);
+              const [x10, y10] = this.toLocal(lo1, la0);
+              const [x11, y11] = this.toLocal(lo1, la1);
+              const [x01, y01] = this.toLocal(lo0, la1);
+              const p00 = this.project(x00, y00, this.elevZ(lo0, la0));
+              const p10 = this.project(x10, y10, this.elevZ(lo1, la0));
+              const p11 = this.project(x11, y11, this.elevZ(lo1, la1));
+              const p01 = this.project(x01, y01, this.elevZ(lo0, la1));
+              if (!p00 || !p10 || !p11 || !p01) continue;
+              const depth = (p00[3] + p10[3] + p11[3] + p01[3]) * 0.25;
+              quadBatch.push({
+                depth, img: rec.img,
+                sx0: u0 * iw, sy0: v0 * ih, sx1: u1 * iw, sy1: v1 * ih,
+                p00, p10, p11, p01,
+              });
+            }
+          }
         }
       }
-      // Subtle horizon haze for 3D realism matching reference UI
-      if (this.pitchDeg > 18) {
-        const haze = ctx.createLinearGradient(0, 0, 0, H * 0.28);
-        haze.addColorStop(0, "rgba(13, 25, 36, 0.85)");
-        haze.addColorStop(1, "rgba(13, 25, 36, 0)");
+
+      // Draw far quads first so foreground mountain peaks occlude valleys cleanly!
+      quadBatch.sort((a, b) => b.depth - a.depth);
+      for (const q of quadBatch) {
+        drawTexturedTri(ctx, q.img, q.sx0, q.sy0, q.sx1, q.sy0, q.sx1, q.sy1, q.p00[0], q.p00[1], q.p10[0], q.p10[1], q.p11[0], q.p11[1]);
+        drawTexturedTri(ctx, q.img, q.sx0, q.sy0, q.sx1, q.sy1, q.sx0, q.sy1, q.p00[0], q.p00[1], q.p11[0], q.p11[1], q.p01[0], q.p01[1]);
+      }
+
+      // Horizon atmospheric haze blending far mountain ridges smoothly into sky
+      if (this.pitchDeg > 20) {
+        const haze = ctx.createLinearGradient(0, 0, 0, H * 0.30);
+        haze.addColorStop(0, "rgba(134, 164, 181, 0.72)");
+        haze.addColorStop(0.5, "rgba(105, 134, 152, 0.24)");
+        haze.addColorStop(1, "rgba(105, 134, 152, 0)");
         ctx.fillStyle = haze;
-        ctx.fillRect(0, 0, W, H * 0.28);
+        ctx.fillRect(0, 0, W, H * 0.30);
       }
     }
 
@@ -495,7 +614,7 @@
       let started = false;
       for (const [lo, la] of ringWgs) {
         const [lx, ly] = this.toLocal(lo, la);
-        const p = this.project(lx, ly);
+        const p = this.project(lx, ly, this.elevZ(lo, la) + 12);
         if (!p) continue;
         if (!started) { ctx.moveTo(p[0], p[1]); started = true; }
         else ctx.lineTo(p[0], p[1]);
@@ -513,32 +632,32 @@
       const halfW = (cols * cm) / 2;
       const halfH = (rows * cm) / 2;
       for (let r = 0; r < rows; r++) {
-        const y0 = oy + halfH - r * cm;
-        const y1 = y0 - cm;
+        const y0 = oy + halfH - r * cm, y1 = y0 - cm;
         for (let c = 0; c < cols; c++) {
           const pVal = bp[r * cols + c];
-          if (pVal < 0.06) continue;
-          const x0 = ox - halfW + c * cm;
-          const x1 = x0 + cm;
-          const a = Math.min(0.85, pVal * this.opacity);
+          if (pVal < 0.04) continue;
+          const x0 = ox - halfW + c * cm, x1 = x0 + cm;
+          const [lo0, la0] = this.toLonLat(x0, y0);
+          const [lo1, la1] = this.toLonLat(x1, y1);
+          const a = Math.min(0.92, (0.28 + pVal * 0.65) * this.opacity);
           if (this.layers.model_forecast) {
-            const p00 = this.project(x0, y0);
-            const p10 = this.project(x1, y0);
-            const p11 = this.project(x1, y1);
-            const p01 = this.project(x0, y1);
+            const p00 = this.project(x0, y0, this.elevZ(lo0, la0) + 18);
+            const p10 = this.project(x1, y0, this.elevZ(lo1, la0) + 18);
+            const p11 = this.project(x1, y1, this.elevZ(lo1, la1) + 18);
+            const p01 = this.project(x0, y1, this.elevZ(lo0, la1) + 18);
             if (!p00 || !p10 || !p11 || !p01) continue;
             ctx.beginPath();
             ctx.moveTo(p00[0], p00[1]); ctx.lineTo(p10[0], p10[1]);
             ctx.lineTo(p11[0], p11[1]); ctx.lineTo(p01[0], p01[1]); ctx.closePath();
             let col;
-            if (pVal > 0.72) col = `rgba(244, 128, 56, ${a})`;
-            else if (pVal > 0.42) col = `rgba(224, 80, 62, ${a * 0.9})`;
-            else col = `rgba(124, 180, 240, ${a * 0.75})`;
+            if (pVal > 0.72) col = `rgba(255, 118, 46, ${a})`;
+            else if (pVal > 0.35) col = `rgba(232, 78, 56, ${a * 0.92})`;
+            else col = `rgba(116, 178, 245, ${a * 0.85})`;
             ctx.fillStyle = col;
             ctx.fill();
-            if (this.layers.uncertainty_env && pVal >= 0.12 && pVal <= 0.65) {
-              ctx.strokeStyle = `rgba(184,152,238,${0.4 * this.opacity})`;
-              ctx.lineWidth = 0.8;
+            if (this.layers.uncertainty_env && pVal >= 0.08 && pVal <= 0.68) {
+              ctx.strokeStyle = `rgba(220, 198, 255, ${0.58 * this.opacity})`;
+              ctx.lineWidth = 1.0;
               ctx.stroke();
             }
           }
@@ -546,21 +665,19 @@
       }
     }
 
-    _drawPin(ctx, x, y, label, kind) {
-      const p = this.project(x, y, 18);
-      const base = this.project(x, y, 0);
+    _drawPin(ctx, x, y, zSurf, label, kind) {
+      const base = this.project(x, y, zSurf);
+      const p = this.project(x, y, zSurf + 110);
       if (!p || !base) return;
       ctx.save();
-      // Drop stem
-      ctx.strokeStyle = kind === "asset" ? "rgba(184,152,238,0.65)" : "rgba(89,185,230,0.72)";
-      ctx.lineWidth = 1.4;
+      ctx.strokeStyle = kind === "asset" ? "rgba(184,152,238,0.8)" : "rgba(112,207,255,0.85)";
+      ctx.lineWidth = 1.5;
       ctx.beginPath(); ctx.moveTo(base[0], base[1]); ctx.lineTo(p[0], p[1]); ctx.stroke();
-      // Circular aerial/unit badge inspired by reference screenshot
       const fill = kind === "asset" ? "#7e57c2" : kind === "drop" ? "#2e9ad6" : kind === "ignition" ? "#e58c34" : "#3a89c9";
       ctx.fillStyle = fill;
-      ctx.strokeStyle = "#e6f5ff";
-      ctx.lineWidth = 1.6;
-      ctx.beginPath(); ctx.arc(p[0], p[1], kind === "ignition" ? 7 : 10, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+      ctx.strokeStyle = "#f0f9ff";
+      ctx.lineWidth = 1.8;
+      ctx.beginPath(); ctx.arc(p[0], p[1], kind === "ignition" ? 8 : 10.5, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
       ctx.fillStyle = "#fff";
       ctx.font = "bold 8.5px sans-serif";
       ctx.textAlign = "center";
@@ -602,29 +719,25 @@
           else if (this.layers.model_forecast && fcst[i] > 20) drawCell(`rgba(240, 175, 75, ${(fcst[i] / 255) * this.opacity * 0.85})`);
           else if (this.layers.uncertainty_env && unc[i] > 28) drawCell(`rgba(184, 152, 238, ${(unc[i] / 255) * 0.5})`);
           if (assets[i] > 10 && this.layers.response_units) {
-            this._drawPin(ctx, x0 + cm / 2, y0 - cm / 2, "★", "asset");
+            this._drawPin(ctx, x0 + cm / 2, y0 - cm / 2, 0, "★", "asset");
           }
         }
       }
-      if (this.layers.response_units) {
-        const pol = ev.policies && ev.policies.P3_RiskAware_CVaR_VOI;
-        if (pol && pol.unit_records) {
-          for (const u of pol.unit_records) {
-            const [sr, sc] = u.start_rc;
-            const [tr, tc] = u.target_rc;
-            const sx = -half + (sc + 0.5) * cm, sy = half - (sr + 0.5) * cm;
-            const tx = -half + (tc + 0.5) * cm, ty = half - (tr + 0.5) * cm;
-            const ps = this.project(sx, sy), pt = this.project(tx, ty);
-            if (ps && pt && u.action !== "hold") {
-              ctx.strokeStyle = "rgba(88,201,185,0.85)"; ctx.setLineDash([4, 3]); ctx.lineWidth = 1.6;
-              ctx.beginPath(); ctx.moveTo(ps[0], ps[1]); ctx.lineTo(pt[0], pt[1]); ctx.stroke(); ctx.setLineDash([]);
-            }
-            this._drawPin(ctx, tx, ty, u.unit_id, u.action === "drop" ? "drop" : "unit");
+      if (this.layers.response_units && ev.policies && ev.policies.P3_RiskAware_CVaR_VOI) {
+        for (const u of (ev.policies.P3_RiskAware_CVaR_VOI.unit_records || [])) {
+          const [sr, sc] = u.start_rc, [tr, tc] = u.target_rc;
+          const sx = -half + (sc + 0.5) * cm, sy = half - (sr + 0.5) * cm;
+          const tx = -half + (tc + 0.5) * cm, ty = half - (tr + 0.5) * cm;
+          const ps = this.project(sx, sy), pt = this.project(tx, ty);
+          if (ps && pt && u.action !== "hold") {
+            ctx.strokeStyle = "rgba(88,201,185,0.85)"; ctx.setLineDash([4, 3]); ctx.lineWidth = 1.6;
+            ctx.beginPath(); ctx.moveTo(ps[0], ps[1]); ctx.lineTo(pt[0], pt[1]); ctx.stroke(); ctx.setLineDash([]);
           }
+          this._drawPin(ctx, tx, ty, 0, u.unit_id, u.action === "drop" ? "drop" : "unit");
         }
       }
       const [ir, ic] = ev.ignition_rc;
-      this._drawPin(ctx, -half + (ic + 0.5) * cm, half - (ir + 0.5) * cm, "▲", "ignition");
+      this._drawPin(ctx, -half + (ic + 0.5) * cm, half - (ir + 0.5) * cm, 0, "▲", "ignition");
     }
 
     _drawWindVectors(ctx, W, H) {
@@ -635,17 +748,17 @@
       const vx = Math.sin(rad), vy = Math.cos(rad);
       const len = Math.min(26, 8 + ws * 2.2);
       ctx.save();
-      ctx.strokeStyle = "rgba(122,179,242,0.45)";
+      ctx.strokeStyle = "rgba(180,218,255,0.52)";
       ctx.lineWidth = 1.3;
       const cols = 6, rows = 4;
       for (let r = 0; r < rows; r++) {
         for (let c = 0; c < cols; c++) {
           const sx = (c + 0.5 + (this.windPhase - 0.5) * vx * 0.45) * (W / cols);
           const sy = (r + 0.5 - (this.windPhase - 0.5) * vy * 0.45) * (H / rows);
-          if (sy < 60 || sy > H - 60) continue;
+          if (sy < 68 || sy > H - 68) continue;
           const ex = sx + vx * len, ey = sy - vy * len * 0.65;
           ctx.beginPath(); ctx.moveTo(sx, sy); ctx.lineTo(ex, ey); ctx.stroke();
-          ctx.fillStyle = "rgba(122,179,242,0.55)";
+          ctx.fillStyle = "rgba(180,218,255,0.68)";
           ctx.beginPath(); ctx.arc(ex, ey, 1.8, 0, Math.PI * 2); ctx.fill();
         }
       }
@@ -657,28 +770,28 @@
       const pl = this.planData;
       const [ox, oy] = pl.lon0 != null ? this.toLocal(pl.lon0, pl.lat0) : [0, 0];
       const cm = pl.cell_m || 100;
-      const halfW = (pl.cols * cm) / 2;
-      const halfH = (pl.rows * cm) / 2;
+      const halfW = (pl.cols * cm) / 2, halfH = (pl.rows * cm) / 2;
       for (const cc of (pl.cut_cells || [])) {
         const x = ox - halfW + (cc.c + 0.5) * cm;
         const y = oy + halfH - (cc.r + 0.5) * cm;
-        const p = this.project(x, y);
+        const [lo, la] = this.toLonLat(x, y);
+        const p = this.project(x, y, this.elevZ(lo, la) + 22);
         if (p) {
-          ctx.fillStyle = cc.feasible ? "rgba(88,201,185,0.85)" : "rgba(234,180,91,0.85)";
-          ctx.fillRect(p[0] - 3, p[1] - 3, 6, 6);
+          ctx.fillStyle = cc.feasible ? "rgba(88,201,185,0.92)" : "rgba(234,180,91,0.92)";
+          ctx.fillRect(p[0] - 3.5, p[1] - 3.5, 7, 7);
         }
       }
       for (const u of (pl.units || [])) {
         const [tr, tc] = u.target_rc;
         const tx = ox - halfW + (tc + 0.5) * cm;
         const ty = oy + halfH - (tr + 0.5) * cm;
-        this._drawPin(ctx, tx, ty, u.unit_id, u.action === "drop" ? "drop" : "unit");
+        const [lo, la] = this.toLonLat(tx, ty);
+        this._drawPin(ctx, tx, ty, this.elevZ(lo, la), u.unit_id, u.action === "drop" ? "drop" : "unit");
       }
     }
 
     draw() {
-      const ctx = this.ctx;
-      const W = this.width, H = this.height;
+      const ctx = this.ctx, W = this.width, H = this.height;
       this._drawBackgroundAndGrid(ctx, W, H);
 
       if (this.synthEvent) {
@@ -687,51 +800,42 @@
         const steps = this.geoData.steps;
         const curIdx = Math.min(this.currentStepIdx, steps.length - 1);
 
-        // Model forecast raster underneath or blended with current perimeter
-        if (this.forecastGrid) this._drawGridLayer(ctx, this.forecastGrid);
-
-        // Historical progression polygons up to currentStepIdx (translucent ember shade like ref UI)
         if (this.layers.prog_all) {
           for (let i = 0; i < curIdx; i++) {
             const frac = (i + 1) / Math.max(1, curIdx + 1);
-            const alpha = (0.14 + 0.24 * frac) * this.opacity;
+            const alpha = (0.16 + 0.25 * frac) * this.opacity;
             for (const r of (steps[i].rings || [])) {
-              this._drawRing(ctx, r, `rgba(201,109,92,${alpha})`, `rgba(235,175,160,${0.42 * this.opacity})`, 1.0);
+              this._drawRing(ctx, r, `rgba(210,115,96,${alpha})`, `rgba(248,205,190,${0.48 * this.opacity})`, 1.1);
             }
           }
         }
-        // Current active perimeter with crisp white/orange boundary like reference screenshot
+        if (this.forecastGrid) this._drawGridLayer(ctx, this.forecastGrid);
         if (this.layers.prog_current && steps[curIdx]) {
           for (const r of (steps[curIdx].rings || [])) {
-            this._drawRing(
-              ctx, r,
-              `rgba(222, 102, 74, ${0.42 * this.opacity})`,
-              "rgba(248, 250, 252, 0.92)",
-              1.9,
-            );
+            this._drawRing(ctx, r, `rgba(222, 102, 74, ${0.42 * this.opacity})`, "rgba(255, 255, 255, 0.95)", 2.1);
           }
         }
-        // Initial t0 perimeter dashed amber
         if (this.layers.prog_t0 && steps[0]) {
           for (const r of (steps[0].rings || [])) {
-            this._drawRing(ctx, r, null, "rgba(234,180,91,0.92)", 1.6, [5, 4]);
+            this._drawRing(ctx, r, null, "rgba(234,180,91,0.95)", 1.7, [5, 4]);
           }
           if (steps[0].centroid) {
-            const [ix, iy] = this.toLocal(steps[0].centroid[0], steps[0].centroid[1]);
-            this._drawPin(ctx, ix, iy, "t₀", "ignition");
+            const [lo, la] = steps[0].centroid;
+            const [ix, iy] = this.toLocal(lo, la);
+            this._drawPin(ctx, ix, iy, this.elevZ(lo, la), "t₀", "ignition");
           }
         }
-        // Derived centroid progression vectors
         if (this.layers.derived_vectors && curIdx >= 1) {
-          ctx.strokeStyle = "rgba(184,152,238,0.82)";
+          ctx.strokeStyle = "rgba(184,152,238,0.88)";
           ctx.lineWidth = 1.6;
           ctx.setLineDash([4, 3]);
           ctx.beginPath();
           let started = false;
           for (let i = 0; i <= curIdx; i++) {
             if (!steps[i].centroid) continue;
-            const [cx, cy] = this.toLocal(steps[i].centroid[0], steps[i].centroid[1]);
-            const p = this.project(cx, cy);
+            const [lo, la] = steps[i].centroid;
+            const [cx, cy] = this.toLocal(lo, la);
+            const p = this.project(cx, cy, this.elevZ(lo, la) + 18);
             if (!p) continue;
             if (!started) { ctx.moveTo(p[0], p[1]); started = true; }
             else ctx.lineTo(p[0], p[1]);

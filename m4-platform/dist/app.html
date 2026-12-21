@@ -180,9 +180,14 @@
             <div class="layer-grp-head"><span>Basemap</span><span class="badge ok">Offline Default</span></div>
             <label class="layer-row"><input type="radio" name="basemap" value="dark_vector" checked /> <span class="txt">Dark Vector (Offline)</span></label>
             <label class="layer-row"><input type="radio" name="basemap" value="flat_grid" /> <span class="txt">Metric Cell Grid (Offline)</span></label>
-            <label class="layer-row"><input type="radio" name="basemap" value="esri_sat" /> <span class="txt">Satellite Imagery (Online*)</span></label>
-            <label class="layer-row"><input type="radio" name="basemap" value="opentopo" /> <span class="txt">Topographic OT (Online*)</span></label>
-            <div style="font-size:9.5px;color:var(--dim);">*Online tiles load ONLY when selected; graceful offline fallback if blocked.</div>
+            <label class="layer-row"><input type="radio" name="basemap" value="esri_sat" /> <span class="txt">Satellite + 3D Terrain (Online*)</span></label>
+            <label class="layer-row"><input type="radio" name="basemap" value="opentopo" /> <span class="txt">Topographic + 3D DEM (Online*)</span></label>
+            <div style="display:grid;gap:3px;margin-top:4px;">
+              <div style="display:flex;justify-content:space-between;font-size:10px;color:var(--muted);"><span>Terrain Exaggeration</span><span id="exag-lbl">2.2×</span></div>
+              <input type="range" id="terrain-exag" min="1.0" max="4.0" step="0.2" value="2.2" />
+              <div style="font-size:9.5px;color:var(--cyan);" id="dem-stats-lbl">Offline flat reference plane (0 external requests)</div>
+            </div>
+            <div style="font-size:9.5px;color:var(--dim);">*Online tiles + AWS Terrarium DEM load ONLY when selected; graceful offline fallback.</div>
           </div>
           <div class="drawer-sec">
             <div class="layer-grp-head"><span>Fires &amp; Progression</span></div>
@@ -204,6 +209,13 @@
             <div style="display:grid;gap:3px;margin-top:4px;">
               <div style="display:flex;justify-content:space-between;font-size:10.5px;color:var(--muted);"><span>Overlay Opacity</span><span id="opacity-lbl">72%</span></div>
               <input type="range" id="layer-opacity" min="15" max="100" value="72" />
+            </div>
+            <div style="display:grid;gap:3px;margin-top:6px;padding-top:6px;border-top:1px solid var(--line);font-size:10px;color:var(--muted);">
+              <div style="font-weight:700;color:var(--text);">Unit / Drop Types <span class="badge sim">SIMULATED</span></div>
+              <div style="display:flex;align-items:center;gap:6px;"><span class="swatch" style="background:#2e9ad6;border-radius:50%;"></span> Aerial Water / Retardant</div>
+              <div style="display:flex;align-items:center;gap:6px;"><span class="swatch" style="background:#3a89c9;border-radius:50%;"></span> Hand Crew / Engine</div>
+              <div style="display:flex;align-items:center;gap:6px;"><span class="swatch" style="background:#58c9b9;"></span> Min-Cut Containment Line</div>
+              <div style="display:flex;align-items:center;gap:6px;"><span class="swatch" style="background:#e58c34;border-radius:50%;"></span> Initial Ignition (t₀)</div>
             </div>
           </div>
           <div class="drawer-sec" style="border-bottom:0;">

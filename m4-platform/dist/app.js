@@ -468,6 +468,10 @@
         document.getElementById("opacity-lbl").textContent = `${e.target.value}%`;
         this.map.requestDraw();
       });
+      document.getElementById("terrain-exag").addEventListener("input", (e) => {
+        document.getElementById("exag-lbl").textContent = `${Number(e.target.value).toFixed(1)}×`;
+        this.map.setTerrainExag(e.target.value);
+      });
 
       // Timeline playback
       const stepTo = (idx) => {
@@ -531,14 +535,18 @@
           tip.style.top = `${Math.max(10, info.sy - 14)}px`;
           if (info.step) {
             const s = info.step;
-            tip.innerHTML = `<b>${esc(s.t_utc ? s.t_utc.replace("T", " ").slice(0, 16) + " UTC" : "UNDATED")}</b><br/>Area: ${s.area_ha} ha · Src: ${esc(s.source)}${s.ros_p_m_min != null ? `<br/>ROS_p: ${s.ros_p_m_min} m/min` : ""}${s.int_p_kw_m != null ? ` · Int_p: ${s.int_p_kw_m} kW/m` : ""}<br/><span style="color:var(--muted);">${info.lat.toFixed(4)}°, ${info.lon.toFixed(4)}°</span>`;
+            tip.innerHTML = `<b>${esc(s.t_utc ? s.t_utc.replace("T", " ").slice(0, 16) + " UTC" : "UNDATED")}</b><br/>Area: ${s.area_ha} ha · Src: ${esc(s.source)}${s.ros_p_m_min != null ? `<br/>ROS_p: ${s.ros_p_m_min} m/min` : ""}${s.int_p_kw_m != null ? ` · Int_p: ${s.int_p_kw_m} kW/m` : ""}<br/><span style="color:var(--muted);">${info.lat.toFixed(4)}°, ${info.lon.toFixed(4)}°${info.elevM != null ? ` · ${info.elevM} m` : ""}</span>`;
           } else {
-            tip.innerHTML = `<span style="color:var(--muted);">${info.lat.toFixed(4)}°, ${info.lon.toFixed(4)}°</span>`;
+            tip.innerHTML = `<span style="color:var(--muted);">${info.lat.toFixed(4)}°, ${info.lon.toFixed(4)}°${info.elevM != null ? ` · ${info.elevM} m` : ""}</span>`;
           }
         },
         onTileStatus: (msg) => {
           if (!msg) { toast.hidden = true; return; }
           toast.hidden = false; toast.textContent = msg;
+        },
+        onDemStats: (txt) => {
+          const el = document.getElementById("dem-stats-lbl");
+          if (el) el.textContent = txt;
         },
       });
 
