@@ -77,7 +77,7 @@ def validate_event_record(ev: UnifiedEventRecord) -> list[str]:
         errors.append("ground_truth_available=True requires truth_state_t")
     if ev.truth_state_t is not None and ev.truth_state_t.shape != (ev.n_steps, ev.rows, ev.cols):
         errors.append(f"truth_state_t shape mismatch: {ev.truth_state_t.shape}")
-    for p in ev.packets[:2000]:  # fast check (full check in unit tests)
+    for p in ev.packets:  # Phase 5.1 fix: validate ALL packets, not just first 2000!
         if p.arrival_time_min < p.observation_time_min - 1e-9:
             errors.append(f"Packet {p.packet_id}: arrival < observation")
             break

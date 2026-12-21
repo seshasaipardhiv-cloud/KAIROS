@@ -550,13 +550,17 @@ def build_causal_sequence_tensor(
 
     # Build lagged causal sequence frames [cutoff-hist_len+1 .. cutoff]
     frames = []
-    # Track running time-since-observation causally up to each lag frame
+    # Track running time-since-observation & most-recent-available reading causally up to cutoff
     last_seen = np.full((H, W), -999.0, dtype=np.float32)
+    last_val = np.zeros((H, W), dtype=np.float32)
+    last_rel = np.zeros((H, W), dtype=np.float32)
     max_so_far = np.zeros((H, W), dtype=np.float32)
     start_s = max(0, cutoff_step - hist_len + 1)
     for s in range(cutoff_step + 1):
         m_s = obs_mask_t[s]
         last_seen = np.where(m_s, float(s), last_seen)
+        last_val = np.where(m_s, val_t[s], last_val)
+        last_rel = np.where(m_s, rel_t[s], last_rel)
         max_so_far = np.where(m_s, np.maximum(max_so_far, val_t[s]), max_so_far)
         if s >= start_s:
             tso = np.where(last_seen >= 0, (float(s) - last_seen) / 10.0, 2.0).astype(np.float32)
@@ -597,13 +601,22 @@ def build_causal_sequence_tensor(
         frames.insert(0, np.zeros_like(frames[0]))
 
     seq = np.stack(frames[-hist_len:], axis=0)  # (K=6, 20, 32, 32)
+    tso_final = np.where(last_seen >= 0, float(cutoff_step) - last_seen, float(cutoff_step + 1)).astype(np.float32)
+    last_mask_any = (last_seen >= 0).astype(np.float32)
+    recent_3step_mask = (last_seen >= max(0, cutoff_step - 2)).astype(np.float32)
     latest_summary = {
         "obs_mask": obs_mask_t[cutoff_step].astype(np.float32),
         "obs_val": val_t[cutoff_step],
         "reliability": rel_t[cutoff_step],
         "conflict": conflict_t[cutoff_step],
-        "time_since_obs": np.where(last_seen >= 0, float(cutoff_step) - last_seen, float(cutoff_step + 1)).astype(np.float32),
+        "time_since_obs": tso_final,
         "max_thermal_so_far": max_so_far,
+        # Phase 5.1 causal last-available summaries (fixes zero-at-exact-cutoff blind spot under non-zero latency!)
+        "last_obs_mask": last_mask_any,
+        "last_obs_val": last_val,
+        "last_obs_rel": last_rel,
+        "last_obs_age_steps": tso_final,
+        "recent_obs_mask_3step": recent_3step_mask,
     }
     audit = {
         "event_id": ev.event_id,
@@ -613,7 +626,8 @@ def build_causal_sequence_tensor(
         "packets_future_excluded": future_excluded,
         "packets_delayed_gt_1step": delayed_count,
         "recent_obs_fraction": round(float(obs_mask_t[cutoff_step].mean()), 4),
-        "ever_obs_fraction": round(float((last_seen >= 0).mean()), 4),
+        "recent_3step_obs_fraction": round(float(recent_3step_mask.mean()), 4),
+        "ever_obs_fraction": round(float(last_mask_any.mean()), 4),
     }
     return seq, latest_summary, audit
 
