@@ -1,0 +1,92 @@
+{
+  "schema": "kairos_unified_dataset_registry_v2",
+  "generated_utc": "2026-12-21T10:08:39.977788+00:00",
+  "datasets": [
+    {
+      "id": "eo4wildfires_phase4",
+      "type": "real_static_burned_area",
+      "license": "CC BY-SA 4.0",
+      "events": 327,
+      "dynamic_spread": false,
+      "status": "VALIDATED"
+    },
+    {
+      "id": "sen2fire_phase4",
+      "type": "real_static_active_fire",
+      "license": "CC BY 4.0",
+      "patches": 127,
+      "scenes": 4,
+      "dynamic_spread": false,
+      "status": "VALIDATED"
+    },
+    {
+      "id": "fpa_fod_v2",
+      "type": "real_retrospective_size_tabular",
+      "license": "US Gov PD",
+      "records": 33600,
+      "dynamic_spread": false,
+      "status": "VALIDATED"
+    },
+    {
+      "id": "noaa_isd_v2_om_prevruns",
+      "type": "real_paired_weather_error",
+      "license": "PD + CC BY 4.0",
+      "records": 41515,
+      "dynamic_spread": false,
+      "status": "VALIDATED"
+    },
+    {
+      "id": "noaa_gefs_multidate_p4",
+      "type": "real_ensemble_weather_grib2",
+      "license": "US Gov PD",
+      "records": 361,
+      "dynamic_spread": false,
+      "status": "VALIDATED"
+    },
+    {
+      "id": "wildfirespreadts_zenodo_8006177",
+      "type": "real_daily_active_fire_progression",
+      "license": "CC BY 4.0",
+      "size_gb": 46.1,
+      "dynamic_spread": true,
+      "status": "BLOCKED_SIZE_BANDWIDTH"
+    },
+    {
+      "id": "nasa_firms_viirs_24h",
+      "type": "real_active_fire_points",
+      "license": "US Gov PD",
+      "dynamic_spread": false,
+      "status": "PROBED_HEADER_ONLY"
+    },
+    {
+      "id": "blackout_ps1",
+      "type": "supplied_synthetic_wind_shift",
+      "license": "supplied_benchmark",
+      "labelled_events": 1,
+      "blind_events": 2,
+      "transition_scenarios": 120,
+      "dynamic_spread": true,
+      "status": "COMPLETE_BLIND_PROTECTED"
+    },
+    {
+      "id": "kairos_phase5_m2_multievent",
+      "type": "simulated_multi_regime_engine_py",
+      "license": "repo_generated_simulated",
+      "events": 42,
+      "splits": {
+        "train": 20,
+        "val": 10,
+        "eval": 8,
+        "stress": 4
+      },
+      "regimes": [
+        "R1_grass_windy",
+        "R2_timber_steep",
+        "R3_shrub_drought",
+        "R4_mixed_coastal_shift"
+      ],
+      "dynamic_spread": true,
+      "status": "VALIDATED_SIMULATED"
+    }
+  ]
+}

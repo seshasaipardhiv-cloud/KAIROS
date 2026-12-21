@@ -1,0 +1,361 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta name="color-scheme" content="dark" />
+  <title>KAIROS Phase 5 — Unified Master Command Console</title>
+  <style>
+    :root {
+      color-scheme: dark;
+      font-family: Inter, "Segoe UI", system-ui, -apple-system, sans-serif;
+      --bg: #0b1118; --surface: #121c26; --raised: #192531; --line: #293846;
+      --text: #e8edf2; --muted: #a2b1bf; --accent: #f28a48; --teal: #70cfbe;
+      --blue: #8ebcf2; --amber: #efbb6c; --purple: #c2a3ee; --red: #ef6a5b;
+      font-size: 13px; line-height: 1.45;
+    }
+    * { box-sizing: border-box; }
+    [hidden] { display: none !important; }
+    body { margin: 0; background: var(--bg); color: var(--text); }
+    button, select { font: inherit; color: var(--text); background: var(--raised); border: 1px solid var(--line); border-radius: 6px; padding: 6px 10px; cursor: pointer; }
+    button[aria-pressed="true"] { background: #2b3c4b; border-color: var(--accent); color: #fff; font-weight: 600; }
+    a { color: inherit; text-decoration: none; }
+    h1, h2, h3, p { margin: 0; }
+    .topbar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; padding: 12px 20px; border-bottom: 1px solid var(--line); background: #101923; }
+    .brand-row { display: flex; align-items: center; gap: 12px; }
+    .brand-mark { width: 36px; height: 36px; display: grid; place-items: center; border-radius: 8px; background: #2f1f16; border: 1px solid #7a492c; color: var(--accent); font-weight: 800; font-size: 17px; }
+    .brand { font-size: 16.5px; font-weight: 750; letter-spacing: .07em; }
+    .sub { font-size: 11px; color: var(--muted); }
+    .badges { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+    .badge { padding: 3px 8px; border-radius: 4px; font-size: 10px; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; border: 1px solid var(--line); color: var(--muted); white-space: nowrap; }
+    .badge.sim { color: var(--amber); background: #302419; border-color: #654a30; }
+    .badge.obs { color: var(--teal); background: #142c2c; border-color: #29504d; }
+    .badge.inf { color: var(--purple); background: #241d34; border-color: #54417a; }
+    .badge.pred { color: var(--blue); background: #19283c; border-color: #334d6d; }
+    .nav-pill { padding: 4px 10px; border: 1px solid var(--line); border-radius: 5px; background: var(--raised); font-size: 11px; font-weight: 600; }
+    .nav-pill:hover { border-color: var(--accent); }
+
+    .layout { display: grid; grid-template-columns: 280px minmax(0, 1fr) 340px; gap: 14px; padding: 14px 18px; max-width: 1920px; margin: 0 auto; }
+    @media (max-width: 1260px) { .layout { grid-template-columns: 1fr; } }
+    .panel { background: var(--surface); border: 1px solid var(--line); border-radius: 8px; overflow: hidden; }
+    .panel-head { padding: 10px 14px; border-bottom: 1px solid var(--line); display: flex; align-items: center; justify-content: space-between; gap: 8px; background: #101923; }
+    .panel-head h2 { font-size: 12px; text-transform: uppercase; letter-spacing: .06em; color: #cfd9e2; }
+    .panel-body { padding: 12px 14px; display: grid; gap: 9px; }
+
+    .canvas-trio { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 1px; background: var(--line); }
+    .canvas-single { display: grid; grid-template-columns: 1fr; }
+    .map-slot { background: #0a0f15; padding: 8px; text-align: center; }
+    .map-slot canvas { width: 100%; max-width: 480px; height: auto; aspect-ratio: 1; image-rendering: pixelated; border: 1px solid #1e2c3a; display: block; margin: 4px auto 0; }
+    .slot-lbl { font-size: 11px; color: var(--muted); display: flex; justify-content: center; align-items: center; gap: 6px; }
+    .unit-list { display: grid; gap: 6px; max-height: 290px; overflow-y: auto; }
+    .unit-card { background: #0e161f; border: 1px solid var(--line); border-radius: 6px; padding: 7px 9px; font-size: 11px; }
+    .unit-card .top { display: flex; justify-content: space-between; font-weight: 700; margin-bottom: 2px; }
+    .kpi-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 7px; }
+    .kpi { background: #0e161f; border: 1px solid var(--line); border-radius: 6px; padding: 7px 9px; }
+    .kpi .k { font-size: 10px; color: var(--muted); text-transform: uppercase; }
+    .kpi .v { font-size: 16px; font-weight: 700; font-variant-numeric: tabular-nums; margin-top: 1px; }
+    .layer-item { display: flex; align-items: center; justify-content: space-between; gap: 6px; font-size: 11.5px; padding: 2px 0; cursor: pointer; }
+    .layer-item label { display: flex; align-items: center; gap: 6px; cursor: pointer; }
+    .layer-item input { accent-color: var(--accent); margin: 0; }
+    table { width: 100%; border-collapse: collapse; font-size: 11px; font-variant-numeric: tabular-nums; }
+    th, td { text-align: left; padding: 4px 5px; border-bottom: 1px solid #22303c; }
+    th { color: var(--muted); font-weight: 600; }
+    .bottom-grid { display: grid; grid-template-columns: 1.1fr 1fr 1fr; gap: 14px; padding: 0 18px 24px; max-width: 1920px; margin: 0 auto; }
+    @media (max-width: 1180px) { .bottom-grid { grid-template-columns: 1fr; } }
+    canvas.chart { width: 100%; height: 155px; display: block; background: #0e161f; border: 1px solid var(--line); border-radius: 6px; }
+  </style>
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand-row">
+      <div class="brand-mark">K</div>
+      <div>
+        <div class="brand">KAIROS PHASE 5 — UNIFIED MASTER CONSOLE</div>
+        <div class="sub">Seven-layer evidence-scoped digital twin · Multi-event dynamic corpus · Conformal uncertainty · CRN dispatch &amp; Shapley</div>
+      </div>
+    </div>
+    <div class="badges">
+      <span class="badge sim">Simulated (M2 Engine.py)</span>
+      <span class="badge obs">100% Offline</span>
+      <a class="nav-pill" href="blackout.html">THE BLACKOUT →</a>
+      <a class="nav-pill" href="replay.html">Legacy Replay →</a>
+    </div>
+  </header>
+
+  <main class="layout">
+    <section class="panel">
+      <div class="panel-head"><h2>Event &amp; Layer Controls</h2></div>
+      <div class="panel-body">
+        <div>
+          <div class="sub" style="margin-bottom:4px;">Held-Out Multi-Event Scenario</div>
+          <select id="ev-select" style="width:100%;"></select>
+          <div class="sub" id="ev-meta" style="margin-top:4px;">—</div>
+        </div>
+        <div>
+          <div class="sub" style="margin-bottom:4px;">View Mode</div>
+          <div style="display:grid;grid-template-columns:1fr 1fr;gap:4px;">
+            <button id="btn-single" aria-pressed="true">Single + Overlay</button>
+            <button id="btn-trio" aria-pressed="false">Phys vs DL vs Hyb</button>
+          </div>
+        </div>
+        <div>
+          <div class="sub" style="margin-bottom:4px;">Dispatch Policy Overlay</div>
+          <select id="pol-select" style="width:100%;">
+            <option value="P3_RiskAware_CVaR_VOI">P3: Risk-Aware CVaR + VOI Scout</option>
+            <option value="P2_RiskAware_CVaR">P2: Risk-Aware CVaR (P20/P50/P80)</option>
+            <option value="P1_Deterministic_P50">P1: Deterministic P50 Baseline</option>
+            <option value="P4_Oracle_PerfectInfo">P4: Perfect-Info Oracle (Ref)</option>
+            <option value="P0_NoAction">P0: No Action Baseline</option>
+          </select>
+        </div>
+        <hr style="border:0;border-top:1px solid var(--line);margin:2px 0;" />
+        <div>
+          <div class="sub" style="margin-bottom:4px;">Evidence-Scoped Map Layer</div>
+          <div class="layer-item"><label><input type="radio" name="layer" value="burning_hyb" checked /> Active Burning (Hybrid)</label><span class="badge inf">Inferred</span></div>
+          <div class="layer-item"><label><input type="radio" name="layer" value="affected_hyb" /> Affected State (Hybrid)</label><span class="badge inf">Inferred</span></div>
+          <div class="layer-item"><label><input type="radio" name="layer" value="new_30m_hyb" /> Forecast +30m New</label><span class="badge pred">Predicted</span></div>
+          <div class="layer-item"><label><input type="radio" name="layer" value="new_60m_hyb" /> Forecast +60m New</label><span class="badge pred">Predicted</span></div>
+          <div class="layer-item"><label><input type="radio" name="layer" value="uncertainty" /> Posterior Uncertainty</label><span class="badge inf">Inferred</span></div>
+          <div class="layer-item"><label><input type="radio" name="layer" value="p20_norm" /> Arrival P20 (Worst-Case)</label><span class="badge pred">Predicted</span></div>
+          <div class="layer-item"><label><input type="radio" name="layer" value="p80_norm" /> Arrival P80 (Late)</label><span class="badge pred">Predicted</span></div>
+          <div class="layer-item"><label><input type="radio" name="layer" value="obs_thermal" /> Sensor Thermal Reading</label><span class="badge obs">Observed</span></div>
+          <div class="layer-item"><label><input type="radio" name="layer" value="reliability" /> Sensor Reliability</label><span class="badge obs">Observed</span></div>
+          <div class="layer-item"><label><input type="radio" name="layer" value="truth_burning" /> Engine.py Truth (Ref)</label><span class="badge sim">Simulated</span></div>
+        </div>
+        <div class="sub" id="provenance-foot" style="margin-top:4px;">Device: loading…</div>
+      </div>
+    </section>
+
+    <section class="panel">
+      <div class="panel-head">
+        <h2 id="map-title">Spatial Evidence, Forecast &amp; Dispatch Map (32×32, 100 m, Row 0 = North)</h2>
+        <span class="sub" id="wind-lbl">Wind —</span>
+      </div>
+      <div id="stage-single" class="canvas-single">
+        <div class="map-slot">
+          <div class="slot-lbl"><span id="single-lbl">Active Burning (Hybrid)</span> <span class="badge inf" id="single-tag">Inferred</span></div>
+          <canvas id="c-main" width="384" height="384"></canvas>
+        </div>
+      </div>
+      <div id="stage-trio" class="canvas-trio" hidden>
+        <div class="map-slot">
+          <div class="slot-lbl">Physics-Only <span class="badge sim">Simulated</span></div>
+          <canvas id="c-phys" width="288" height="288"></canvas>
+        </div>
+        <div class="map-slot">
+          <div class="slot-lbl">Learned DL (3-seed) <span class="badge inf">Inferred</span></div>
+          <canvas id="c-dl" width="288" height="288"></canvas>
+        </div>
+        <div class="map-slot">
+          <div class="slot-lbl">Hybrid (Phys + DL) <span class="badge pred">Predicted</span></div>
+          <canvas id="c-hyb" width="288" height="288"></canvas>
+        </div>
+      </div>
+      <div style="display:flex;flex-wrap:wrap;gap:12px;padding:8px 14px;border-top:1px solid var(--line);font-size:11px;color:var(--muted);">
+        <span>• <b style="color:var(--teal);">■</b> Allocated Line / Drop / Scout</span>
+        <span>• <b style="color:var(--blue);">●</b> Response Unit Start (U1–U6)</span>
+        <span>• <b style="color:var(--amber);">▲</b> Ignition</span>
+        <span>• <b style="color:var(--purple);">◆</b> Protected Assets</span>
+      </div>
+    </section>
+
+    <section class="panel">
+      <div class="panel-head"><h2>Dispatch, Safety &amp; Failure Audit</h2></div>
+      <div class="panel-body">
+        <div class="kpi-grid">
+          <div class="kpi"><div class="k">Policy Loss J</div><div class="v" id="k-j">—</div></div>
+          <div class="kpi"><div class="k">Burned Area (ha)</div><div class="v" id="k-ha">—</div></div>
+          <div class="kpi"><div class="k">Assets Protected</div><div class="v" id="k-ap">—</div></div>
+          <div class="kpi"><div class="k">Safety Violations</div><div class="v" id="k-sv">—</div></div>
+          <div class="kpi"><div class="k">Regret vs Oracle</div><div class="v" id="k-reg">—</div></div>
+          <div class="kpi"><div class="k">Obs Coverage</div><div class="v" id="k-obs">—</div></div>
+        </div>
+        <div class="unit-card" id="fail-box">Failure taxonomy: —</div>
+        <div class="sub" style="text-transform:uppercase;letter-spacing:.05em;">6 Heterogeneous Units (Hard Constraints)</div>
+        <div class="unit-list" id="unit-list"></div>
+      </div>
+    </section>
+  </main>
+
+  <section class="bottom-grid">
+    <div class="panel">
+      <div class="panel-head"><h2>3-Timestamp Timeline (obs ≤ arr ≤ avail)</h2><span class="sub">Cutoff t=140m</span></div>
+      <div class="panel-body"><canvas id="c-time" class="chart" width="420" height="155"></canvas></div>
+    </div>
+    <div class="panel">
+      <div class="panel-head"><h2>Model Eval Comparison (8 Held-Out Events)</h2><span class="sub">PR-AUC / Brier</span></div>
+      <div class="panel-body"><table id="tbl-models"><thead><tr><th>Model</th><th>Burn PR</th><th>Aff PR</th><th>+30m PR</th><th>+60m PR</th><th>Brier</th></tr></thead><tbody></tbody></table></div>
+    </div>
+    <div class="panel">
+      <div class="panel-head"><h2>CRN Dispatch (12 Events) &amp; Shapley</h2><span class="sub">Zero safety viol.</span></div>
+      <div class="panel-body"><table id="tbl-disp"><thead><tr><th>Policy</th><th>Mean J</th><th>CVaR-80</th><th>Assets Prot.</th><th>Viol.</th></tr></thead><tbody></tbody></table>
+        <div class="sub" id="unc-foot">—</div>
+      </div>
+    </div>
+  </section>
+
+  <script>
+  (() => {
+    "use strict";
+    let DATA = null;
+    let curEv = null;
+    let curPol = "P3_RiskAware_CVaR_VOI";
+    let curLayer = "burning_hyb";
+    let viewMode = "single";
+    const TAG_MAP = {
+      burning_hyb: ["Inferred", "inf"], affected_hyb: ["Inferred", "inf"],
+      new_30m_hyb: ["Predicted", "pred"], new_60m_hyb: ["Predicted", "pred"],
+      uncertainty: ["Inferred", "inf"], p20_norm: ["Predicted", "pred"], p80_norm: ["Predicted", "pred"],
+      obs_thermal: ["Observed", "obs"], reliability: ["Observed", "obs"], truth_burning: ["Simulated", "sim"],
+    };
+
+    function decode(b64) {
+      const bin = atob(b64);
+      const a = new Uint8Array(bin.length);
+      for (let i = 0; i < bin.length; i++) a[i] = bin.charCodeAt(i);
+      return a;
+    }
+    function ramp(layer, v) {
+      if (layer === "reliability") return [18 + 94 * v, 35 + 172 * v, 52 + 138 * v];
+      if (layer === "uncertainty") return [28 + 185 * v, 26 + 135 * v, 68 + 150 * v];
+      if (layer === "p20_norm" || layer === "p80_norm") { const inv = 1 - v; return [22 + 190 * inv, 35 + 130 * inv, 80 + 160 * v]; }
+      if (v < 0.35) { const u = v / 0.35; return [18 + 130 * u, 22 + 20 * u, 36 + 18 * u]; }
+      if (v < 0.7) { const u = (v - 0.35) / 0.35; return [148 + 98 * u, 42 + 96 * u, 54 - 20 * u]; }
+      const u = (v - 0.7) / 0.3; return [246 + 9 * u, 138 + 106 * u, 34 + 115 * u];
+    }
+
+    function drawMap(canvasId, layerKey, drawOverlay) {
+      const ev = DATA.events[curEv];
+      const N = DATA.grid.rows;
+      const bytes = decode(ev.layers_u8_b64[layerKey]);
+      const assets = decode(ev.layers_u8_b64.assets);
+      const nb = decode(ev.layers_u8_b64.non_burnable);
+      const canvas = document.getElementById(canvasId);
+      const ctx = canvas.getContext("2d");
+      const off = document.createElement("canvas");
+      off.width = N; off.height = N;
+      const octx = off.getContext("2d");
+      const img = octx.createImageData(N, N);
+      for (let i = 0; i < N * N; i++) {
+        if (nb[i] > 127) {
+          img.data[i * 4] = 28; img.data[i * 4 + 1] = 48; img.data[i * 4 + 2] = 74; img.data[i * 4 + 3] = 255;
+        } else {
+          const [r, g, b] = ramp(layerKey, bytes[i] / 255);
+          img.data[i * 4] = r; img.data[i * 4 + 1] = g; img.data[i * 4 + 2] = b; img.data[i * 4 + 3] = 255;
+        }
+      }
+      octx.putImageData(img, 0, 0);
+      ctx.imageSmoothingEnabled = false;
+      ctx.drawImage(off, 0, 0, canvas.width, canvas.height);
+      if (!drawOverlay) return;
+      const sx = canvas.width / N, sy = canvas.height / N;
+      // Assets
+      for (let r = 0; r < N; r++) for (let c = 0; c < N; c++) if (assets[r * N + c] > 10) {
+        const x = (c + 0.5) * sx, y = (r + 0.5) * sy;
+        ctx.fillStyle = "#c2a3ee"; ctx.beginPath();
+        ctx.moveTo(x, y - 5); ctx.lineTo(x + 5, y); ctx.lineTo(x, y + 5); ctx.lineTo(x - 5, y); ctx.closePath(); ctx.fill();
+      }
+      // Ignition
+      const [ir, ic] = ev.ignition_rc;
+      ctx.fillStyle = "#efbb6c"; ctx.beginPath();
+      ctx.moveTo((ic + 0.5) * sx, (ir + 0.5) * sy - 7); ctx.lineTo((ic + 0.5) * sx + 6, (ir + 0.5) * sy + 5); ctx.lineTo((ic + 0.5) * sx - 6, (ir + 0.5) * sy + 5); ctx.closePath(); ctx.fill();
+      // Policy units
+      const pol = ev.policies[curPol];
+      for (const u of (pol.unit_records || [])) {
+        const [sr, sc] = u.start_rc, [tr, tc] = u.target_rc;
+        if (u.action !== "hold") {
+          ctx.strokeStyle = "rgba(112,207,190,0.85)"; ctx.lineWidth = 1.6; ctx.setLineDash([4, 3]);
+          ctx.beginPath(); ctx.moveTo((sc + 0.5) * sx, (sr + 0.5) * sy); ctx.lineTo((tc + 0.5) * sx, (tr + 0.5) * sy); ctx.stroke(); ctx.setLineDash([]);
+          ctx.fillStyle = u.action === "observe" ? "#efbb6c" : "#70cfbe";
+          for (const [ar, ac] of (u.allocated_cells || [])) ctx.fillRect(ac * sx + 1, ar * sy + 1, sx - 2, sy - 2);
+        }
+        ctx.fillStyle = "#8ebcf2"; ctx.strokeStyle = "#0b1118"; ctx.lineWidth = 1.5;
+        ctx.beginPath(); ctx.arc((sc + 0.5) * sx, (sr + 0.5) * sy, 6.5, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+        ctx.fillStyle = "#0b1118"; ctx.font = "bold 8px sans-serif"; ctx.textAlign = "center"; ctx.textBaseline = "middle";
+        ctx.fillText(u.unit_id, (sc + 0.5) * sx, (sr + 0.5) * sy + 0.5);
+      }
+    }
+
+    function drawTimeline() {
+      const ev = DATA.events[curEv];
+      const cv = document.getElementById("c-time");
+      const ctx = cv.getContext("2d");
+      const W = cv.width, H = cv.height;
+      ctx.clearRect(0, 0, W, H);
+      const xOf = (t) => 24 + (t / 320) * (W - 36);
+      const yOf = (t) => (H - 22) - (t / 380) * (H - 34);
+      ctx.strokeStyle = "#2f4355"; ctx.beginPath(); ctx.moveTo(xOf(0), yOf(0)); ctx.lineTo(xOf(320), yOf(320)); ctx.stroke();
+      ctx.strokeStyle = "#f28a48"; ctx.setLineDash([4, 3]); ctx.beginPath(); ctx.moveTo(xOf(0), yOf(140)); ctx.lineTo(xOf(320), yOf(140)); ctx.stroke(); ctx.setLineDash([]);
+      for (const [tObs, tArr, tAvail] of ev.packet_sample_3ts) {
+        ctx.strokeStyle = tAvail <= 140 ? "rgba(112,207,190,0.45)" : "rgba(162,177,191,0.16)";
+        ctx.beginPath(); ctx.moveTo(xOf(tObs), yOf(tArr)); ctx.lineTo(xOf(tObs), yOf(tAvail)); ctx.stroke();
+        ctx.fillStyle = tAvail <= 140 ? "#70cfbe" : "rgba(162,177,191,0.28)";
+        ctx.beginPath(); ctx.arc(xOf(tObs), yOf(tAvail), 2.1, 0, Math.PI * 2); ctx.fill();
+      }
+      ctx.fillStyle = "#a2b1bf"; ctx.font = "10px sans-serif";
+      ctx.fillText("obs_time (min) →", W - 92, H - 5); ctx.fillText("avail", 2, 14);
+      ctx.fillStyle = "#70cfbe"; ctx.fillText("teal = avail ≤ 140m (vertical stem = QC lag)", 38, 14);
+    }
+
+    function render() {
+      const ev = DATA.events[curEv];
+      const pol = ev.policies[curPol];
+      document.getElementById("ev-meta").textContent = `${ev.split.toUpperCase()} · ${ev.regime} · Wind shift ${ev.shift_mag_deg}°`;
+      document.getElementById("wind-lbl").textContent = `Fcst TO ${ev.wind_fcst_to_deg}° vs True ${ev.wind_true_to_deg}° (t=140m)`;
+      document.getElementById("k-j").textContent = pol.J.toFixed(1);
+      document.getElementById("k-ha").textContent = pol.burned_ha.toFixed(1);
+      document.getElementById("k-ap").textContent = `${pol.assets_protected.toFixed(1)}/${pol.assets_total.toFixed(1)}`;
+      document.getElementById("k-sv").textContent = pol.safety_violations;
+      document.getElementById("k-reg").textContent = `${ev.failure_diagnosis.regret_vs_oracle_J >= 0 ? "+" : ""}${ev.failure_diagnosis.regret_vs_oracle_J.toFixed(1)}`;
+      document.getElementById("k-obs").textContent = `${(ev.obs_fraction * 100).toFixed(0)}%`;
+      document.getElementById("fail-box").textContent = `Failure Taxonomy — dominant: ${(ev.failure_diagnosis.dominant_cause || ev.failure_diagnosis.dominant_mode || "none")} | gain vs P0: ${ev.failure_diagnosis.gain_vs_noaction_J.toFixed(1)} J`;
+      document.getElementById("unit-list").innerHTML = (pol.unit_records || []).map((u) =>
+        `<div class="unit-card"><div class="top"><span>${u.unit_id} (${u.unit_type})</span><span style="color:${u.action === "observe" ? "var(--amber)" : "var(--teal)"};">${u.action.toUpperCase()}</span></div><div class="sub">Travel ${u.travel_min}m · Safe: ${u.reachable_safe ? "✓" : "✗"} · Cells: ${u.cells_count}/${u.capacity || 0}</div><div class="sub">${u.rationale}</div></div>`
+      ).join("") || `<div class="sub">No units dispatched (P0 baseline).</div>`;
+
+      const [tl, tc] = TAG_MAP[curLayer] || ["Inferred", "inf"];
+      document.getElementById("single-lbl").textContent = curLayer;
+      const st = document.getElementById("single-tag"); st.textContent = tl; st.className = `badge ${tc}`;
+      document.getElementById("stage-single").hidden = viewMode !== "single";
+      document.getElementById("stage-trio").hidden = viewMode !== "trio";
+      if (viewMode === "single") drawMap("c-main", curLayer, true);
+      else { drawMap("c-phys", "burning_phys", false); drawMap("c-dl", "burning_dl", false); drawMap("c-hyb", "burning_hyb", true); }
+      drawTimeline();
+    }
+
+    async function boot() {
+      const r = await fetch("phase5_master_data.json", { cache: "no-store" });
+      DATA = await r.json();
+      const sel = document.getElementById("ev-select");
+      const ids = Object.keys(DATA.events);
+      ids.forEach((id) => { const o = document.createElement("option"); o.value = id; o.textContent = `${id} (${DATA.events[id].split})`; sel.appendChild(o); });
+      curEv = ids[0];
+      sel.addEventListener("change", () => { curEv = sel.value; render(); });
+      document.getElementById("pol-select").addEventListener("change", (e) => { curPol = e.target.value; render(); });
+      document.querySelectorAll('input[name="layer"]').forEach((x) => x.addEventListener("change", () => { if (x.checked) { curLayer = x.value; render(); } }));
+      document.getElementById("btn-single").addEventListener("click", () => { viewMode = "single"; btnToggle(); render(); });
+      document.getElementById("btn-trio").addEventListener("click", () => { viewMode = "trio"; btnToggle(); render(); });
+      function btnToggle() {
+        document.getElementById("btn-single").setAttribute("aria-pressed", String(viewMode === "single"));
+        document.getElementById("btn-trio").setAttribute("aria-pressed", String(viewMode === "trio"));
+      }
+      document.getElementById("provenance-foot").textContent = `Device: ${DATA.device} · Best DL: ${DATA.selected_best_dl} · α=${DATA.hybrid_alpha_dl}`;
+      const rowsM = Object.entries(DATA.eval_summary).map(([mk, m]) => {
+        const mb = ((m.burning_now.brier + m.affected_now.brier + m.new_affected_3.brier + m.new_affected_6.brier) / 4).toFixed(4);
+        return `<tr><td>${mk}</td><td>${m.burning_now.pr_auc ?? "—"}</td><td>${m.affected_now.pr_auc ?? "—"}</td><td>${m.new_affected_3.pr_auc ?? "—"}</td><td>${m.new_affected_6.pr_auc ?? "—"}</td><td>${mb}</td></tr>`;
+      }).join("");
+      document.querySelector("#tbl-models tbody").innerHTML = rowsM;
+      const rowsD = ["P0_NoAction", "P1_Deterministic_P50", "P2_RiskAware_CVaR", "P3_RiskAware_CVaR_VOI", "P4_Oracle_PerfectInfo"].map((p) => {
+        const d = DATA.dispatch_aggregate[p];
+        return `<tr><td>${p.replace("_", " ")}</td><td>${d.mean_J}</td><td>${d.cvar80_J}</td><td>${d.mean_assets_protected}</td><td>${d.total_safety_violations}</td></tr>`;
+      }).join("");
+      document.querySelector("#tbl-disp tbody").innerHTML = rowsD;
+      const ca = DATA.conformal_arrival_90;
+      document.getElementById("unc-foot").textContent = `Conformal q̂=${ca.q_hat} (event-level) · PPC raw fast-planner cov90=${DATA.ppc_arrival.empirical_coverage ?? "—"} · Shapley resid=${DATA.shapley.efficiency_residual}`;
+      render();
+    }
+    boot().catch((err) => { document.getElementById("ev-meta").textContent = `Error: ${err.message}`; });
+  })();
+  </script>
+</body>
+</html>
