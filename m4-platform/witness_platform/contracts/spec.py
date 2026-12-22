@@ -143,7 +143,7 @@ JSON_SCHEMAS: dict[str, dict] = {
                     "required": ["type", "count", "start_rc"],
                     "properties": {
                         "type": {"type": "string", "minLength": 1},
-                        "count": {"type": "integer", "minimum": 0},
+                        "count": {"type": "integer", "minimum": 1},
                         "start_rc": {
                             "type": "array",
                             "prefixItems": [
@@ -227,7 +227,7 @@ JSON_SCHEMAS: dict[str, dict] = {
                 "items": {
                     "type": "array",
                     "minItems": 1,
-                    "items": {"type": "number"},
+                    "items": {"type": ["number", "null"]},
                 },
             },
             "quality": {

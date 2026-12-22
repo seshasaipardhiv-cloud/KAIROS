@@ -12,8 +12,10 @@ import sys
 from pathlib import Path
 
 M4_ROOT = Path(__file__).resolve().parents[1]
-REQUIRED_PY_PACKAGES = ("numpy", "scipy", "matplotlib", "jsonschema", "pyarrow", "pandas", "pytest", "PyYAML")
+REQUIRED_PY_PACKAGES = ("numpy", "scipy", "matplotlib", "jsonschema", "pyarrow", "pytest")
+OPTIONAL_PY_PACKAGES = ("pandas", "PyYAML")
 EXTERNAL_TOOLS = ("node", "npm", "cargo", "rustc", "julia", "zig", "mojo", "make", "tsc", "esbuild")
+NATIVE_COMPILERS = ("cargo", "rustc", "julia", "zig", "mojo")
 
 
 def collect_manifest() -> dict:
@@ -23,15 +25,27 @@ def collect_manifest() -> dict:
             py_pkgs[pkg] = md.version(pkg)
         except md.PackageNotFoundError:
             py_pkgs[pkg] = None
+    opt_pkgs: dict[str, str | None] = {}
+    for pkg in OPTIONAL_PY_PACKAGES:
+        try:
+            opt_pkgs[pkg] = md.version(pkg)
+        except md.PackageNotFoundError:
+            opt_pkgs[pkg] = None
 
-    tools: dict[str, str | None] = {t: shutil.which(t) for t in EXTERNAL_TOOLS}
+    # Record availability without leaking machine-specific absolute user paths
+    tools: dict[str, str | None] = {t: ("available" if shutil.which(t) else None) for t in EXTERNAL_TOOLS}
+    python_ui_ok = all(v is not None for v in py_pkgs.values()) and tools["node"] is not None
+    compilers_ok = all(tools[t] is not None for t in NATIVE_COMPILERS)
     return {
-        "platform": platform.platform(),
+        "platform": platform.system(),
         "python_version": sys.version.split()[0],
-        "python_executable": sys.executable,
+        "python_executable": Path(sys.executable).name,
         "python_packages": py_pkgs,
+        "optional_python_packages": opt_pkgs,
         "external_tools": tools,
-        "offline_runtime_ok": all(v is not None for v in py_pkgs.values()) and tools["node"] is not None,
+        "python_ui_offline_ok": python_ui_ok,
+        "compiled_toolchains_available": compilers_ok,
+        "offline_runtime_ok": python_ui_ok,
     }
 
 

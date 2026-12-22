@@ -3,7 +3,23 @@
 from __future__ import annotations
 
 import json
+import sys
 from pathlib import Path
+
+
+def _measured_runtime_label(results_dir: Path) -> str:
+    manifest_path = results_dir.parent / "vendor" / "MANIFEST.json"
+    py_ver = f"{sys.version_info.major}.{sys.version_info.minor}.{sys.version_info.micro}"
+    node_label = "Node"
+    if manifest_path.is_file():
+        try:
+            m = json.loads(manifest_path.read_text(encoding="utf-8"))
+            py_ver = str(m.get("python_version", py_ver))
+            node_status = (m.get("external_tools") or {}).get("node")
+            node_label = "Node (available)" if node_status else "Node (not measured)"
+        except (OSError, json.JSONDecodeError):
+            pass
+    return f"Python {py_ver} and {node_label}"
 
 
 def generate_docs(results_dir: Path, out_dir: Path) -> dict[str, Path]:
@@ -85,7 +101,7 @@ def generate_docs(results_dir: Path, out_dir: Path) -> dict[str, Path]:
             "| --- | --- | --- |",
             "| A1 | `[ASSUMPTION]` | Mock composite objective `J` is a lower-is-better weighted sum pending frozen contract weights. |",
             "| A2 | `[ASSUMPTION]` | Mock RNG uses a local `splitmix64`-style counter function pending `m2-physics/spec/rng.md`. |",
-            "| A3 | `[VERIFY]` | `cargo`, `julia`, `zig`, and `mojo` toolchains are not installed on this host; only Python 3.11 and Node 26 are verified offline. |",
+            f"| A3 | `[VERIFY]` | `cargo`, `julia`, `zig`, and `mojo` toolchains are not installed on this host; only {_measured_runtime_label(results_dir)} are verified offline. |",
             "| A4 | `[ASSUMPTION]` | Mock strategy effect sizes (`B0..O-full`) exist solely to validate statistical power, null calibration, and UI rendering. |",
             "",
             "See `docs/TOOLCHAIN_SPIKE.md` for measured host environment details.",

@@ -51,8 +51,12 @@ test("MockJsEngine is deterministic and honors contract actions", async () => {
   assert.equal(r1.state.suppression[4 * 10 + 5], 1.0);
 });
 
-test("WASM bridge rejects remote http(s) URLs (offline policy)", async () => {
+test("WASM bridge rejects remote and scheme URLs (offline policy)", async () => {
   await assert.rejects(() => createEngineBridge({ wasmUrl: "https://example.com/engine.wasm" }));
+  await assert.rejects(() => createEngineBridge({ wasmUrl: "//example.com/engine.wasm" }));
+  await assert.rejects(() => createEngineBridge({ wasmUrl: "wss://example.com/engine.wasm" }));
+  await assert.rejects(() => createEngineBridge({ wasmUrl: "file:///tmp/engine.wasm" }));
+  await assert.rejects(() => createEngineBridge({ wasmUrl: "data:application/wasm;base64,AA==" }));
 });
 
 test("WASM bridge allows clean swap-in adapter", async () => {

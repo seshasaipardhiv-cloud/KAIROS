@@ -83,6 +83,16 @@ export interface StepEvent {
   detail?: string;
 }
 
+export interface Observation {
+  sensor: string;
+  t_min_acquired: number;
+  latency_min: number;
+  footprint_m: number;
+  mask: number[][];
+  values: Array<Array<number | null>>;
+  quality: number[][];
+}
+
 export interface EngineAdapter {
   readonly backend: "wasm" | "mock-js";
   init(landscape: Landscape, weather: Weather, scenario: Scenario): SimState;
@@ -111,6 +121,8 @@ export interface ReplayPayload {
     fuel_load: number[][];
     m_dead: number[][];
     trust: number[][];
+    road_mask?: number[][];
+    water_mask?: number[][];
     burn_prob: number[][];
     wind_speed_ms: number[];
     wind_to_deg: number[];

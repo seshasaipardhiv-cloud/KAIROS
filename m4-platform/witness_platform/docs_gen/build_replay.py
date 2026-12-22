@@ -26,20 +26,22 @@ def _extract_sample_trace(mock_dir: Path, baseline: str = "B0", optimised: str =
     if not (base_dir / "Trace.npz").is_file() or not (opt_dir / "Trace.npz").is_file():
         return None
 
-    with np.load(scn_dir / "Landscape.npz") as l_npz:
+    with np.load(scn_dir / "Landscape.npz", allow_pickle=False) as l_npz:
         elevation = np.round(l_npz["elevation_m"], 2).tolist()
         fuel_load = np.round(l_npz["fuel_load_kgm2"], 3).tolist()
         m_dead = np.round(l_npz["m_dead"], 4).tolist()
         trust = np.round(l_npz["trust"], 3).tolist()
-    with np.load(scn_dir / "Weather.npz") as w_npz:
+        road_mask = l_npz["road_mask"].tolist()
+        water_mask = l_npz["water_mask"].tolist()
+    with np.load(scn_dir / "Weather.npz", allow_pickle=False) as w_npz:
         wind_speed_ms = np.round(w_npz["wind_speed_ms"], 3).tolist()
         wind_to_deg = np.round(w_npz["wind_to_deg"], 2).tolist()
-    with np.load(scn_dir / "ArrivalFields.npz") as a_npz:
+    with np.load(scn_dir / "ArrivalFields.npz", allow_pickle=False) as a_npz:
         burn_prob = np.round(a_npz["burn_prob"], 3).tolist()
-    with np.load(base_dir / "Trace.npz") as bt:
+    with np.load(base_dir / "Trace.npz", allow_pickle=False) as bt:
         base_state_t = bt["state_t"].tolist()
         base_units = np.round(bt["units"], 3).tolist()
-    with np.load(opt_dir / "Trace.npz") as ot:
+    with np.load(opt_dir / "Trace.npz", allow_pickle=False) as ot:
         opt_state_t = ot["state_t"].tolist()
         opt_units = np.round(ot["units"], 3).tolist()
 
@@ -57,6 +59,8 @@ def _extract_sample_trace(mock_dir: Path, baseline: str = "B0", optimised: str =
         "fuel_load": fuel_load,
         "m_dead": m_dead,
         "trust": trust,
+        "road_mask": road_mask,
+        "water_mask": water_mask,
         "burn_prob": burn_prob,
         "wind_speed_ms": wind_speed_ms,
         "wind_to_deg": wind_to_deg,
@@ -93,9 +97,10 @@ def build_replay_html(
 
     template = ui_html_path.read_text(encoding="utf-8")
     js_bundle = ui_bundle_path.read_text(encoding="utf-8")
-    # Escape closing script tags safely
-    payload_json = json.dumps(payload, separators=(",", ":")).replace("</script", "<\\/script")
-    js_safe = js_bundle.replace("</script", "<\\/script")
+    # Escape closing script tags (case-insensitive) and JS line separators safely
+    payload_json = re.sub(r"</script", r"<\/script", json.dumps(payload, separators=(",", ":")), flags=re.IGNORECASE)
+    payload_json = payload_json.replace("\u2028", "\\u2028").replace("\u2029", "\\u2029")
+    js_safe = re.sub(r"</script", r"<\/script", js_bundle, flags=re.IGNORECASE)
 
     inline_tag = (
         f"<script>window.__WITNESS_REPLAY__ = {payload_json};</script>\n"

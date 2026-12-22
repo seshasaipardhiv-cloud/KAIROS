@@ -173,37 +173,42 @@
       "role": "crew",
       "mean_credit": 398.062653,
       "ci95_low": 258.034473,
-      "ci95_high": 531.350083
+      "ci95_high": 531.350083,
+      "method": "mock_weight_proxy"
     },
     {
       "unit_id": 1,
       "role": "crew",
       "mean_credit": 475.732466,
       "ci95_low": 341.138438,
-      "ci95_high": 638.812514
+      "ci95_high": 638.812514,
+      "method": "mock_weight_proxy"
     },
     {
       "unit_id": 2,
       "role": "crew",
       "mean_credit": 547.948266,
       "ci95_low": 421.91366,
-      "ci95_high": 682.457573
+      "ci95_high": 682.457573,
+      "method": "mock_weight_proxy"
     },
     {
       "unit_id": 3,
       "role": "air",
       "mean_credit": 642.730025,
       "ci95_low": 495.110194,
-      "ci95_high": 811.738004
+      "ci95_high": 811.738004,
+      "method": "mock_weight_proxy"
     }
   ],
   "optimism_gap": {
-    "definition": "J(plan_on_posterior) - J(plan_on_truth) [lower J is better]",
-    "plan_on_truth_mean_J": 867.070467,
+    "definition": "J(O-full, obs_delay_min=10) - J(O-full, obs_delay_min=0) at equal base effect_size [mock proxy; lower J is better]",
+    "method": "mock_delay_proxy",
+    "plan_on_truth_mean_J": 1174.57802,
     "plan_on_posterior_mean_J": 1362.092363,
-    "mean_gap": 495.021896,
-    "ci95_low": 305.756064,
-    "ci95_high": 741.18942
+    "mean_gap": 187.514343,
+    "ci95_low": 102.500973,
+    "ci95_high": 279.7778
   },
   "robustness_map": {
     "axes": {
@@ -223,222 +228,308 @@
         25.0
       ]
     },
+    "n_scenarios": 3,
+    "seeds": [
+      101,
+      102
+    ],
     "cells": [
       {
         "spread_bias": 0.8,
         "unit_effectiveness": 0.6,
         "obs_delay_min": 0.0,
-        "baseline_J": 2198.091365,
-        "candidate_J": 1056.545286,
-        "delta_J": -1141.546079
+        "n_scenarios": 3,
+        "baseline_J": 1995.548975,
+        "candidate_J": 1073.031879,
+        "delta_J": -922.517096,
+        "ci95_low": -1137.7746,
+        "ci95_high": -757.027007
       },
       {
         "spread_bias": 0.8,
         "unit_effectiveness": 0.6,
         "obs_delay_min": 10.0,
-        "baseline_J": 2198.091365,
-        "candidate_J": 1066.433488,
-        "delta_J": -1131.657877
+        "n_scenarios": 3,
+        "baseline_J": 1995.548975,
+        "candidate_J": 1338.215032,
+        "delta_J": -657.333942,
+        "ci95_low": -794.553841,
+        "ci95_high": -483.587902
       },
       {
         "spread_bias": 0.8,
         "unit_effectiveness": 0.6,
         "obs_delay_min": 25.0,
-        "baseline_J": 2198.091365,
-        "candidate_J": 1170.6886,
-        "delta_J": -1027.402765
+        "n_scenarios": 3,
+        "baseline_J": 1995.548975,
+        "candidate_J": 1409.367385,
+        "delta_J": -586.18159,
+        "ci95_low": -734.827878,
+        "ci95_high": -408.091238
       },
       {
         "spread_bias": 0.8,
         "unit_effectiveness": 1.0,
         "obs_delay_min": 0.0,
-        "baseline_J": 2198.091365,
-        "candidate_J": 272.482016,
-        "delta_J": -1925.609349
+        "n_scenarios": 3,
+        "baseline_J": 1995.548975,
+        "candidate_J": 399.328669,
+        "delta_J": -1596.220305,
+        "ci95_low": -1895.291152,
+        "ci95_high": -1318.627248
       },
       {
         "spread_bias": 0.8,
         "unit_effectiveness": 1.0,
         "obs_delay_min": 10.0,
-        "baseline_J": 2198.091365,
-        "candidate_J": 800.202173,
-        "delta_J": -1397.889192
+        "n_scenarios": 3,
+        "baseline_J": 1995.548975,
+        "candidate_J": 571.278294,
+        "delta_J": -1424.270681,
+        "ci95_low": -1852.608484,
+        "ci95_high": -1042.762796
       },
       {
         "spread_bias": 0.8,
         "unit_effectiveness": 1.0,
         "obs_delay_min": 25.0,
-        "baseline_J": 2198.091365,
-        "candidate_J": 971.298792,
-        "delta_J": -1226.792573
+        "n_scenarios": 3,
+        "baseline_J": 1995.548975,
+        "candidate_J": 732.043238,
+        "delta_J": -1263.505737,
+        "ci95_low": -1722.50595,
+        "ci95_high": -811.661493
       },
       {
         "spread_bias": 0.8,
         "unit_effectiveness": 1.3,
         "obs_delay_min": 0.0,
-        "baseline_J": 2198.091365,
-        "candidate_J": 57.735678,
-        "delta_J": -2140.355687
+        "n_scenarios": 3,
+        "baseline_J": 1995.548975,
+        "candidate_J": 301.273068,
+        "delta_J": -1694.275907,
+        "ci95_low": -1716.203546,
+        "ci95_high": -1655.475846
       },
       {
         "spread_bias": 0.8,
         "unit_effectiveness": 1.3,
         "obs_delay_min": 10.0,
-        "baseline_J": 2198.091365,
-        "candidate_J": 183.506542,
-        "delta_J": -2014.584823
+        "n_scenarios": 3,
+        "baseline_J": 1995.548975,
+        "candidate_J": 426.063088,
+        "delta_J": -1569.485887,
+        "ci95_low": -1669.3224,
+        "ci95_high": -1423.723661
       },
       {
         "spread_bias": 0.8,
         "unit_effectiveness": 1.3,
         "obs_delay_min": 25.0,
-        "baseline_J": 2198.091365,
-        "candidate_J": 796.392684,
-        "delta_J": -1401.698681
+        "n_scenarios": 3,
+        "baseline_J": 1995.548975,
+        "candidate_J": 507.958031,
+        "delta_J": -1487.590944,
+        "ci95_low": -1883.929068,
+        "ci95_high": -1064.529217
       },
       {
         "spread_bias": 1.0,
         "unit_effectiveness": 0.6,
         "obs_delay_min": 0.0,
-        "baseline_J": 2509.196118,
-        "candidate_J": 1943.920056,
-        "delta_J": -565.276062
+        "n_scenarios": 3,
+        "baseline_J": 2254.71707,
+        "candidate_J": 1819.767636,
+        "delta_J": -434.949435,
+        "ci95_low": -589.845879,
+        "ci95_high": -353.060283
       },
       {
         "spread_bias": 1.0,
         "unit_effectiveness": 0.6,
         "obs_delay_min": 10.0,
-        "baseline_J": 2509.196118,
-        "candidate_J": 1991.016839,
-        "delta_J": -518.179279
+        "n_scenarios": 3,
+        "baseline_J": 2254.71707,
+        "candidate_J": 1863.249197,
+        "delta_J": -391.467874,
+        "ci95_low": -522.033545,
+        "ci95_high": -324.344122
       },
       {
         "spread_bias": 1.0,
         "unit_effectiveness": 0.6,
         "obs_delay_min": 25.0,
-        "baseline_J": 2509.196118,
-        "candidate_J": 2063.824343,
-        "delta_J": -445.371775
+        "n_scenarios": 3,
+        "baseline_J": 2254.71707,
+        "candidate_J": 1949.159745,
+        "delta_J": -305.557326,
+        "ci95_low": -328.116922,
+        "ci95_high": -284.224539
       },
       {
         "spread_bias": 1.0,
         "unit_effectiveness": 1.0,
         "obs_delay_min": 0.0,
-        "baseline_J": 2509.196118,
-        "candidate_J": 1051.544834,
-        "delta_J": -1457.651284
+        "n_scenarios": 3,
+        "baseline_J": 2254.71707,
+        "candidate_J": 1048.362173,
+        "delta_J": -1206.354897,
+        "ci95_low": -1430.057112,
+        "ci95_high": -980.651272
       },
       {
         "spread_bias": 1.0,
         "unit_effectiveness": 1.0,
         "obs_delay_min": 10.0,
-        "baseline_J": 2509.196118,
-        "candidate_J": 1165.709278,
-        "delta_J": -1343.48684
+        "n_scenarios": 3,
+        "baseline_J": 2254.71707,
+        "candidate_J": 1356.826451,
+        "delta_J": -897.890619,
+        "ci95_low": -1114.32427,
+        "ci95_high": -719.301569
       },
       {
         "spread_bias": 1.0,
         "unit_effectiveness": 1.0,
         "obs_delay_min": 25.0,
-        "baseline_J": 2509.196118,
-        "candidate_J": 1724.509635,
-        "delta_J": -784.686483
+        "n_scenarios": 3,
+        "baseline_J": 2254.71707,
+        "candidate_J": 1682.49436,
+        "delta_J": -572.22271,
+        "ci95_low": -746.616129,
+        "ci95_high": -484.641102
       },
       {
         "spread_bias": 1.0,
         "unit_effectiveness": 1.3,
         "obs_delay_min": 0.0,
-        "baseline_J": 2509.196118,
-        "candidate_J": 796.718724,
-        "delta_J": -1712.477394
+        "n_scenarios": 3,
+        "baseline_J": 2254.71707,
+        "candidate_J": 507.558319,
+        "delta_J": -1747.158751,
+        "ci95_low": -2166.819413,
+        "ci95_high": -1275.266519
       },
       {
         "spread_bias": 1.0,
         "unit_effectiveness": 1.3,
         "obs_delay_min": 10.0,
-        "baseline_J": 2509.196118,
-        "candidate_J": 874.568957,
-        "delta_J": -1634.627161
+        "n_scenarios": 3,
+        "baseline_J": 2254.71707,
+        "candidate_J": 672.684731,
+        "delta_J": -1582.032339,
+        "ci95_low": -2008.301395,
+        "ci95_high": -1180.546189
       },
       {
         "spread_bias": 1.0,
         "unit_effectiveness": 1.3,
         "obs_delay_min": 25.0,
-        "baseline_J": 2509.196118,
-        "candidate_J": 1060.402074,
-        "delta_J": -1448.794044
+        "n_scenarios": 3,
+        "baseline_J": 2254.71707,
+        "candidate_J": 1060.056664,
+        "delta_J": -1194.660406,
+        "ci95_low": -1410.077409,
+        "ci95_high": -971.986061
       },
       {
         "spread_bias": 1.25,
         "unit_effectiveness": 0.6,
         "obs_delay_min": 0.0,
-        "baseline_J": 2724.354617,
-        "candidate_J": 2463.849771,
-        "delta_J": -260.504846
+        "n_scenarios": 3,
+        "baseline_J": 2661.083923,
+        "candidate_J": 2172.253259,
+        "delta_J": -488.830664,
+        "ci95_low": -639.928255,
+        "ci95_high": -411.414199
       },
       {
         "spread_bias": 1.25,
         "unit_effectiveness": 0.6,
         "obs_delay_min": 10.0,
-        "baseline_J": 2724.354617,
-        "candidate_J": 2466.608188,
-        "delta_J": -257.746429
+        "n_scenarios": 3,
+        "baseline_J": 2661.083923,
+        "candidate_J": 2222.174842,
+        "delta_J": -438.909081,
+        "ci95_low": -533.445135,
+        "ci95_high": -385.117213
       },
       {
         "spread_bias": 1.25,
         "unit_effectiveness": 0.6,
         "obs_delay_min": 25.0,
-        "baseline_J": 2724.354617,
-        "candidate_J": 2524.924382,
-        "delta_J": -199.430235
+        "n_scenarios": 3,
+        "baseline_J": 2661.083923,
+        "candidate_J": 2358.424833,
+        "delta_J": -302.65909,
+        "ci95_low": -372.683296,
+        "ci95_high": -263.225496
       },
       {
         "spread_bias": 1.25,
         "unit_effectiveness": 1.0,
         "obs_delay_min": 0.0,
-        "baseline_J": 2724.354617,
-        "candidate_J": 1941.673767,
-        "delta_J": -782.68085
+        "n_scenarios": 3,
+        "baseline_J": 2661.083923,
+        "candidate_J": 1826.782729,
+        "delta_J": -834.301194,
+        "ci95_low": -1038.379311,
+        "ci95_high": -728.560614
       },
       {
         "spread_bias": 1.25,
         "unit_effectiveness": 1.0,
         "obs_delay_min": 10.0,
-        "baseline_J": 2724.354617,
-        "candidate_J": 2039.112793,
-        "delta_J": -685.241824
+        "n_scenarios": 3,
+        "baseline_J": 2661.083923,
+        "candidate_J": 1886.611929,
+        "delta_J": -774.471994,
+        "ci95_low": -965.850712,
+        "ci95_high": -674.07779
       },
       {
         "spread_bias": 1.25,
         "unit_effectiveness": 1.0,
         "obs_delay_min": 25.0,
-        "baseline_J": 2724.354617,
-        "candidate_J": 2364.778131,
-        "delta_J": -359.576486
+        "n_scenarios": 3,
+        "baseline_J": 2661.083923,
+        "candidate_J": 2077.505246,
+        "delta_J": -583.578677,
+        "ci95_low": -720.612177,
+        "ci95_high": -491.09317
       },
       {
         "spread_bias": 1.25,
         "unit_effectiveness": 1.3,
         "obs_delay_min": 0.0,
-        "baseline_J": 2724.354617,
-        "candidate_J": 1060.672829,
-        "delta_J": -1663.681788
+        "n_scenarios": 3,
+        "baseline_J": 2661.083923,
+        "candidate_J": 1300.204376,
+        "delta_J": -1360.879548,
+        "ci95_low": -1619.667206,
+        "ci95_high": -1146.213906
       },
       {
         "spread_bias": 1.25,
         "unit_effectiveness": 1.3,
         "obs_delay_min": 10.0,
-        "baseline_J": 2724.354617,
-        "candidate_J": 1492.556152,
-        "delta_J": -1231.798465
+        "n_scenarios": 3,
+        "baseline_J": 2661.083923,
+        "candidate_J": 1584.7288,
+        "delta_J": -1076.355124,
+        "ci95_low": -1242.0089,
+        "ci95_high": -943.236214
       },
       {
         "spread_bias": 1.25,
         "unit_effectiveness": 1.3,
         "obs_delay_min": 25.0,
-        "baseline_J": 2724.354617,
-        "candidate_J": 1962.602674,
-        "delta_J": -761.751943
+        "n_scenarios": 3,
+        "baseline_J": 2661.083923,
+        "candidate_J": 1847.103995,
+        "delta_J": -813.979928,
+        "ci95_low": -1015.273548,
+        "ci95_high": -704.969467
       }
     ]
   }

@@ -4,8 +4,8 @@ module WitnessContract
 struct GridConfig
     rows::Int
     cols::Int
-    cell_m::Float32
-    dt_min::Float32
+    cell_m::Float64
+    dt_min::Float64
 end
 
 struct LayerMeta
@@ -61,6 +61,16 @@ struct TraceMeta
     seed::UInt64
     config_hash::String
     run_hash::String
+end
+
+struct Observation
+    sensor::String
+    t_min_acquired::Float64
+    latency_min::Float64
+    footprint_m::Float64
+    mask::Vector{Vector{UInt8}}
+    values::Vector{Vector{Union{Float32, Nothing}}}
+    quality::Vector{Vector{Float32}}
 end
 
 struct ArrivalFields

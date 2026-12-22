@@ -1,10 +1,11 @@
 // S7: Deterministic mock JS engine obeying contracts/CONTRACT_v0.1.md Engine API.
 import type { Action, EngineAdapter, Landscape, Scenario, SimState, StepEvent, Weather } from "./types.ts";
 
-function mix32(a: number, b: number, c: number): number {
+function mix32(a: number, b: number, c: number, d: number): number {
   let h = (a ^ 0x9e3779b9) >>> 0;
   h = Math.imul(h ^ b, 0x85ebca6b) >>> 0;
   h = Math.imul(h ^ c, 0xc2b2ae35) >>> 0;
+  h = Math.imul(h ^ d, 0x27d4eb2f) >>> 0;
   h = (h ^ (h >>> 16)) >>> 0;
   return h / 4294967296;
 }
@@ -33,7 +34,7 @@ export class MockJsEngine implements EngineAdapter {
     const fuelRemaining = new Float32Array(landscape.fuel_load_kgm2);
 
     for (let i = 0; i < n; i++) {
-      if (landscape.water_mask[i] > 0 || landscape.valid_mask[i] === 0) {
+      if (landscape.road_mask[i] > 0 || landscape.water_mask[i] > 0 || landscape.valid_mask[i] === 0) {
         state[i] = 4; // non-burnable
       }
     }
@@ -98,7 +99,10 @@ export class MockJsEngine implements EngineAdapter {
       }
     }
 
-    const wi = Math.min(tick, this.weather.wind_to_deg.length - 1);
+    if (this.weather.wind_to_deg.length === 0 || this.weather.wind_speed_ms.length === 0) {
+      throw new Error("MockJsEngine requires non-empty weather time series");
+    }
+    const wi = Math.min(Math.max(0, tick), this.weather.wind_to_deg.length - 1, this.weather.wind_speed_ms.length - 1);
     const windRad = (this.weather.wind_to_deg[wi] * Math.PI) / 180.0;
     const wx = Math.sin(windRad);
     const wy = -Math.cos(windRad);
@@ -127,7 +131,7 @@ export class MockJsEngine implements EngineAdapter {
             const windGain = 1.0 + 0.05 * ws * Math.max(-0.2, align);
             const moistPenalty = Math.max(0.15, 1.2 - 2.0 * (this.landscape.m_dead[nIdx] + next.moist_boost[nIdx]));
             const p = Math.min(0.95, 0.32 * windGain * moistPenalty * next.ros_mult[nIdx]);
-            if (mix32(seed32, nIdx, tick) < p) {
+            if (mix32(seed32, idx, nIdx, tick) < p) {
               next.state[nIdx] = 1;
               if (!Number.isFinite(next.arrival_min[nIdx])) {
                 next.arrival_min[nIdx] = (tick + 1) * dt;

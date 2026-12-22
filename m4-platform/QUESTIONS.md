@@ -37,6 +37,15 @@ Per WITNESS rules, ambiguities in `contracts/CONTRACT_v0.1.md` and cross-module 
    - Mission S1 references Arrow/NPZ validators, while `contracts/CONTRACT_v0.1.md` currently lists `.npz` and `.json` formats only.
    - **Current handling:** Validator also supports `.arrow`/`.ipc`/`.feather`/`.parquet` tabular inspection via `pyarrow` when provided (checking column presence and nullability for metrics/summary tables).
 
+8. **`Scenario.json` `units[].count` minimum vs placeholder example**
+   - `contracts/CONTRACT_v0.1.md` §4 shows a placeholder `"units": [{ "type": "...", "count": 0, "start_rc": [0, 0] }]`.
+   - **Question:** Should `count: 0` be permitted or rejected as a misconfigured unit entry?
+   - **Current handling:** `witness_platform/contracts/spec.py` enforces `"minimum": 1` for active unit entries, matching `m1-data` and `m3-decision/ml`.
+
+9. **`Observation.json` unobserved cell encoding (`mask == 0`)**
+   - `contracts/CONTRACT_v0.1.md` §9 states an unobserved or cloud-masked cell is never a no-fire label.
+   - **Current handling:** `observation.schema.json` allows `null` in `values`, and `validate_observation()` enforces `mask == 0 -> value is null` and `mask == 1 -> finite value in [0, 1]`.
+
 ## Cross-Module Requests (`request` label candidates)
 
 - **`CONTRIBUTING.md` (repo root):** S0 mentions `CONTRIBUTING.md` at repo root, which is outside `m4-platform/` and therefore not edited here. Please add via a root-level PR if desired.

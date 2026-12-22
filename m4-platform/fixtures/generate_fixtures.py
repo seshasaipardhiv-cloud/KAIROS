@@ -42,7 +42,8 @@ def generate_fixtures(
     elevation = np.ascontiguousarray(100.0 + 180.0 * np.sin(np.pi * x) * np.cos(0.5 * np.pi * y), dtype=np.float32)
     gy, gx = np.gradient(elevation, cell_m)
     slope = np.ascontiguousarray(np.arctan(np.hypot(gx, gy)), dtype=np.float32)
-    aspect = np.ascontiguousarray((np.degrees(np.arctan2(-gx, gy)) % 360.0) * (np.pi / 180.0), dtype=np.float32)
+    aspect = (np.degrees(np.arctan2(-gx, gy)) % 360.0) * (np.pi / 180.0)
+    aspect = np.ascontiguousarray(np.where(aspect.astype(np.float64) >= 2.0 * np.pi, 0.0, aspect), dtype=np.float32)
 
     landscape = {
         "elevation_m": elevation,
@@ -93,7 +94,9 @@ def generate_fixtures(
     np.savez(wp, **weather)
     written.append(wp)
 
-    # 3. Scenario.json
+    # 3. Scenario.json (ignite off the road row rows//2)
+    ir = max(0, rows // 2 - 1)
+    ic = cols // 3
     scenario = {
         "id": "fixture_scn_001",
         "seed": seed,
@@ -102,13 +105,19 @@ def generate_fixtures(
             "fire": {"base_ros_m_min": 1.2},  # [ASSUMPTION]
             "spotting": {"enabled": False},
             "noise": {"stream": "splitmix64-mock"},
-            "objective": {"w_burned_ha": 1.0, "w_assets_lost": 5.0},  # [ASSUMPTION]
+            "objective": {  # [ASSUMPTION: lower-is-better mock objective]
+                "w_burned_ha": 1.0,
+                "w_assets_lost": 5.0,
+                "w_water": 0.15,
+                "w_line_cells": 0.05,
+                "w_travel_km": 0.25,
+            },
         },
-        "ignitions": [{"row": rows // 2, "col": cols // 3, "t_min": 0.0}],
+        "ignitions": [{"row": ir, "col": ic, "t_min": 0.0}],
         "landscape_path": "Landscape.npz",
         "weather_path": "Weather.npz",
         "units": [
-            {"type": "crew", "count": 2, "start_rc": [rows // 2, 1]},
+            {"type": "crew", "count": 2, "start_rc": [ir, 1]},
             {"type": "air", "count": 1, "start_rc": [1, cols - 2]},
         ],
     }
@@ -116,11 +125,11 @@ def generate_fixtures(
     sp.write_text(json.dumps(scenario, indent=2) + "\n", encoding="utf-8")
     written.append(sp)
 
-    # 4. Actions.json
+    # 4. Actions.json (amount=0.0 for build_line/observe)
     actions = [
-        {"unit_id": 0, "kind": "build_line", "cells": [[rows // 2, cols // 2]], "amount": 1.0},
-        {"unit_id": 1, "kind": "drop", "cells": [[rows // 2, cols // 3]], "amount": 0.5},
-        {"unit_id": 2, "kind": "observe", "cells": [[rows // 2, cols // 3 + 1]], "amount": 0.0},
+        {"unit_id": 0, "kind": "build_line", "cells": [[ir, cols // 2]], "amount": 0.0},
+        {"unit_id": 1, "kind": "drop", "cells": [[ir, ic]], "amount": 0.5},
+        {"unit_id": 2, "kind": "observe", "cells": [[ir, min(cols - 1, ic + 1)]], "amount": 0.0},
     ]
     ap = out_dir / "Actions.json"
     ap.write_text(json.dumps(actions, indent=2) + "\n", encoding="utf-8")
@@ -136,8 +145,8 @@ def generate_fixtures(
         "moist_boost": np.ascontiguousarray(np.zeros((rows, cols), dtype=np.float32)),
         "fuel_remaining": landscape["fuel_load_kgm2"].copy(),
     }
-    sim_state["state"][rows // 2, cols // 3] = 1
-    sim_state["arrival_min"][rows // 2, cols // 3] = 0.0
+    sim_state["state"][ir, ic] = 1
+    sim_state["arrival_min"][ir, ic] = 0.0
     ssp = out_dir / "SimState.npz"
     np.savez(ssp, **sim_state)
     written.append(ssp)
@@ -145,7 +154,6 @@ def generate_fixtures(
     # 6. Trace.npz (+ embedded meta_json & sidecar meta.json)
     state_t = np.zeros((t_steps, rows, cols), dtype=np.int8)
     arrival_min = np.full((rows, cols), np.inf, dtype=np.float32)
-    ir, ic = rows // 2, cols // 3
     for t in range(t_steps):
         if t > 0:
             state_t[t] = state_t[t - 1]
@@ -160,7 +168,9 @@ def generate_fixtures(
     arrival_min = np.ascontiguousarray(arrival_min, dtype=np.float32)
     units = np.ascontiguousarray(np.zeros((t_steps, 3, 5), dtype=np.float32))
     run_hash = compute_run_hash(state_t, arrival_min)
-    cfg_hash = hashlib.sha256(json.dumps(scenario["config"], sort_keys=True).encode("utf-8")).hexdigest()
+    cfg_hash = hashlib.sha256(
+        json.dumps(scenario["config"], sort_keys=True, separators=(",", ":")).encode("utf-8")
+    ).hexdigest()
     trace_meta = {"seed": seed, "config_hash": cfg_hash, "run_hash": run_hash}
     tp = out_dir / "Trace.npz"
     np.savez(tp, state_t=state_t, arrival_min=arrival_min, units=units, meta_json=np.array(json.dumps(trace_meta)))
@@ -170,14 +180,14 @@ def generate_fixtures(
     tmp.write_text(json.dumps(trace_meta, indent=2) + "\n", encoding="utf-8")
     written.append(tmp)
 
-    # 7. Observation.json (explicitly includes unobserved cells mask=0)
+    # 7. Observation.json (explicitly includes unobserved cells mask=0 -> value=null)
     obs = {
         "sensor": "mock_ir_sat",
         "t_min_acquired": float(2 * dt_min),
         "latency_min": 4.0,
         "footprint_m": float(cell_m * 2.0),
         "mask": [[1, 1, 0], [1, 0, 1]],
-        "values": [[0.9, 0.2, 0.0], [0.1, 0.0, 0.0]],
+        "values": [[0.9, 0.2, None], [0.1, None, 0.0]],
         "quality": [[0.95, 0.85, 0.0], [0.8, 0.0, 0.75]],
     }
     op = out_dir / "Observation.json"
@@ -193,17 +203,29 @@ def generate_fixtures(
     np.savez(afp, p20_min=p20, p50_min=p50, p80_min=p80, burn_prob=bp)
     written.append(afp)
 
-    # 9. Metrics.json + metrics.arrow
+    # 9. Metrics.json + metrics.arrow (right-censored t_contain_min=null if burning remains)
     burned_cells = int(np.sum(np.isfinite(arrival_min)))
     burned_ha = float(burned_cells * (cell_m * cell_m) / 10_000.0)
+    water_units = 2.5
+    line_cells = 4
+    travel_km = 1.2
+    assets_lost = 1.4
+    w = scenario["config"]["objective"]
+    t_contain = None if np.any(state_t[-1] == 1) else float((t_steps - 1) * dt_min)
     metrics = {
         "burned_ha": burned_ha,
-        "t_contain_min": float((t_steps - 1) * dt_min),
-        "water_units": 2.5,
-        "line_cells": 4,
-        "travel_km": 1.2,
-        "assets_lost": 1.4,
-        "J": float(burned_ha + 5.0 * 1.4),  # [ASSUMPTION]
+        "t_contain_min": t_contain,
+        "water_units": water_units,
+        "line_cells": line_cells,
+        "travel_km": travel_km,
+        "assets_lost": assets_lost,
+        "J": float(
+            w["w_burned_ha"] * burned_ha
+            + w["w_assets_lost"] * assets_lost
+            + w["w_water"] * water_units
+            + w["w_line_cells"] * line_cells
+            + w["w_travel_km"] * travel_km
+        ),  # [ASSUMPTION]
         "run_hash": run_hash,
     }
     mp = out_dir / "Metrics.json"

@@ -208,13 +208,45 @@ def test_json_contracts_and_observation_mask(tmp_path: Path) -> None:
         "latency_min": 2.0,
         "footprint_m": 250.0,
         "mask": [[1, 0], [1, 1]],
-        "values": [[0.8, 0.0], [0.1, 0.0]],
+        "values": [[0.8, None], [0.1, 0.0]],
         "quality": [[0.9, 0.0], [0.7, 0.8]],
     }
     assert validate_observation(obs_ok) == []
 
+    # Unobserved cell encoded as numeric 0.0 must be rejected (never no-fire)
+    obs_bad_unobs = dict(obs_ok, values=[[0.8, 0.0], [0.1, 0.0]])
+    assert any("mask=0" in e for e in validate_observation(obs_bad_unobs))
+
+    # Observed cell with null or out-of-[0,1] value rejected
+    obs_bad_obs = dict(obs_ok, values=[[None, None], [0.1, 0.0]])
+    assert any("mask=1" in e for e in validate_observation(obs_bad_obs))
+
     obs_bad_mask = dict(obs_ok, mask=[[2, 0], [1, 1]])
     assert any("mask" in e for e in validate_observation(obs_bad_mask))
+
+    # infer_kind must not misclassify weather_meta.json or obstacle_map.json
+    from witness_platform.contracts.validators import infer_kind
+    with pytest.raises(ValueError):
+        infer_kind(Path("weather_meta.json"))
+    with pytest.raises(ValueError):
+        infer_kind(Path("obstacle_map.json"))
+    assert infer_kind(Path("obs_001.json")) == "observation"
+
+    # Landscape/Weather/ArrivalFields NaN/Inf/ordering edge cases
+    from witness_platform.contracts.validators import validate_arrival_fields_npz
+    bad_land = _make_landscape(6, 7)
+    bad_land["elevation_m"][0, 0] = np.nan
+    assert any("elevation_m" in e for e in validate_landscape_npz(bad_land))
+    bad_w = _make_weather(4, 5.0)
+    bad_w["wind_speed_ms"][0] = -1.0
+    assert any("wind_speed_ms" in e for e in validate_weather_npz(bad_w))
+    base_af = {
+        "p20_min": np.full((4, 4), 10.0, dtype=np.float32),
+        "p50_min": np.full((4, 4), 5.0, dtype=np.float32),
+        "p80_min": np.full((4, 4), 20.0, dtype=np.float32),
+        "burn_prob": np.full((4, 4), 0.5, dtype=np.float32),
+    }
+    assert any("p20_min <= p50_min <= p80_min" in e for e in validate_arrival_fields_npz(base_af))
 
     meta_bad = {
         "elevation_m": {
@@ -248,6 +280,26 @@ def test_arrow_metrics_validation(tmp_path: Path) -> None:
         writer.write_table(table)
     assert validate_file(path, kind="metrics_arrow") == []
 
+    # Reject nulls and bad run_hash in arrow metrics
+    bad_table = pa.table(
+        {
+            "burned_ha": pa.array([None], type=pa.float64()),
+            "t_contain_min": pa.array([45.0], type=pa.float64()),
+            "water_units": [3.0],
+            "line_cells": [10],
+            "travel_km": [1.8],
+            "assets_lost": [0.5],
+            "J": [15.2],
+            "run_hash": ["bad"],
+        }
+    )
+    bad_path = tmp_path / "bad_metrics.arrow"
+    with pa_ipc.new_file(bad_path, bad_table.schema) as writer:
+        writer.write_table(bad_table)
+    bad_errs = validate_file(bad_path, kind="metrics_arrow")
+    assert any("null" in e for e in bad_errs)
+    assert any("run_hash" in e for e in bad_errs)
+
 
 def test_codegen_and_cli_roundtrip(tmp_path: Path) -> None:
     generated = generate_all(tmp_path / "gen")
@@ -255,7 +307,7 @@ def test_codegen_and_cli_roundtrip(tmp_path: Path) -> None:
     for lang, out_path in generated.items():
         text = out_path.read_text(encoding="utf-8")
         assert len(text) > 200, f"{lang} output unexpectedly short"
-        assert "Landscape" in text and "SimState" in text and "Metrics" in text
+        assert "Landscape" in text and "SimState" in text and "Metrics" in text and "Observation" in text
 
     # Also verify CLI works on a fixture
     metrics = {

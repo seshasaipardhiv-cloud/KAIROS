@@ -121,7 +121,7 @@
           },
           "count": {
             "type": "integer",
-            "minimum": 0
+            "minimum": 1
           },
           "start_rc": {
             "type": "array",

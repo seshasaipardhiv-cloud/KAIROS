@@ -37,8 +37,8 @@ def test_replay_html_self_contained_zero_external(tmp_path: Path) -> None:
     generate_mock_dataset(
         out_dir=mock_dir,
         n_scenarios=2,
-        seeds=[101],
-        strategies=["B0", "O-full"],
+        seeds=(101,),
+        strategies=("B0", "O-full"),
         grid={"rows": 10, "cols": 12, "cell_m": 45.0, "dt_min": 5.0, "t_steps": 6},
     )
     subprocess.run(["node", str(M4_ROOT / "ui" / "build.mjs")], check=True)
@@ -52,5 +52,9 @@ def test_replay_html_self_contained_zero_external(tmp_path: Path) -> None:
     html = out.read_text(encoding="utf-8")
     assert "__WITNESS_REPLAY__" in html
     assert '<script src="dist/app.js">' not in html
-    # Zero external script/link/img URLs
-    assert not re.search(r'<(?:script|link|img)[^>]+(?:src|href)="https?://', html, re.IGNORECASE)
+    # Zero external URLs or network calls (allow explicit offline-policy error guard)
+    forbidden = re.compile(r"(https?://|wss?://|ftp://|cdn\.|fonts\.googleapis|unpkg\.com|jsdelivr|XMLHttpRequest)", re.IGNORECASE)
+    for lineno, line in enumerate(html.splitlines(), 1):
+        if "Offline policy violation" in line:
+            continue
+        assert not forbidden.search(line), f"External URL found at line {lineno}: {line[:120]}"
