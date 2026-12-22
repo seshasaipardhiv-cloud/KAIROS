@@ -19,11 +19,11 @@ TRACEABILITY_ROWS: list[dict[str, str]] = [
     {"core_dataset": "Fuel & Land Cover", "array_name": "fuel_load_kgm2", "artifact_file": "Landscape.npz", "consuming_module": "m2-physics", "tag": "derived"},
     {"core_dataset": "Fuel & Land Cover", "array_name": "canopy_cover", "artifact_file": "Landscape.npz", "consuming_module": "m2-physics", "tag": "derived"},
     {"core_dataset": "Fuel Moisture", "array_name": "m_dead", "artifact_file": "Landscape.npz", "consuming_module": "m2-physics", "tag": "derived"},
-    {"core_dataset": "Infrastructure & Hydro", "array_name": "road_mask", "artifact_file": "Landscape.npz", "consuming_module": "m3-decision", "tag": "derived"},
-    {"core_dataset": "Infrastructure & Hydro", "array_name": "water_mask", "artifact_file": "Landscape.npz", "consuming_module": "m2-physics", "tag": "derived"},
+    {"core_dataset": "Infrastructure & Hydro", "array_name": "road_mask", "artifact_file": "Landscape.npz", "consuming_module": "m2-physics,m3-decision", "tag": "derived"},
+    {"core_dataset": "Infrastructure & Hydro", "array_name": "water_mask", "artifact_file": "Landscape.npz", "consuming_module": "m2-physics,m3-decision", "tag": "derived"},
     {"core_dataset": "Exposure / WUI", "array_name": "asset_value", "artifact_file": "Landscape.npz", "consuming_module": "m3-decision", "tag": "derived"},
-    {"core_dataset": "Domain Validity", "array_name": "valid_mask", "artifact_file": "Landscape.npz", "consuming_module": "m2-physics", "tag": "derived"},
-    {"core_dataset": "Multi-Source Disagreement", "array_name": "trust", "artifact_file": "Landscape.npz", "consuming_module": "m4-platform", "tag": "derived"},
+    {"core_dataset": "Domain Validity", "array_name": "valid_mask", "artifact_file": "Landscape.npz", "consuming_module": "m2-physics,m3-decision", "tag": "derived"},
+    {"core_dataset": "Multi-Source Disagreement", "array_name": "trust", "artifact_file": "Landscape.npz", "consuming_module": "m2-physics,m3-decision,m4-platform", "tag": "derived"},
     {"core_dataset": "Meteorology Time Series", "array_name": "t_min", "artifact_file": "Weather.npz", "consuming_module": "m2-physics", "tag": "derived"},
     {"core_dataset": "Meteorology Time Series", "array_name": "wind_speed_ms", "artifact_file": "Weather.npz", "consuming_module": "m2-physics", "tag": "derived"},
     {"core_dataset": "Meteorology Time Series", "array_name": "wind_to_deg", "artifact_file": "Weather.npz", "consuming_module": "m2-physics", "tag": "derived"},
@@ -32,10 +32,13 @@ TRACEABILITY_ROWS: list[dict[str, str]] = [
     {"core_dataset": "Meteorology Time Series", "array_name": "precip_mm", "artifact_file": "Weather.npz", "consuming_module": "m2-physics", "tag": "derived"},
     {"core_dataset": "Satellite Fire Products", "array_name": "Observation", "artifact_file": "Observation.json", "consuming_module": "m4-platform", "tag": "simulated"},
     {"core_dataset": "Risk / Static Hazard Model", "array_name": "burn_prob", "artifact_file": "RiskArrivalFields.npz", "consuming_module": "m3-decision", "tag": "derived"},
+    {"core_dataset": "Arrival Quantiles", "array_name": "p20_min,p50_min,p80_min", "artifact_file": "ArrivalFields.npz", "consuming_module": "m3-decision", "tag": "derived"},
 ]
 
 
 def compute_histogram(arr: np.ndarray, bins: int = 12) -> dict[str, Any]:
+    if isinstance(bins, bool) or int(bins) <= 0:
+        raise ValueError(f"bins must be positive int, got {bins!r}")
     a = np.asarray(arr, dtype=np.float64)
     finite = a[np.isfinite(a)]
     if finite.size == 0:
@@ -54,10 +57,14 @@ def compute_dq_score(
     long_gap_steps: int,
 ) -> float:
     """Simple bounded Data Quality score in [0, 1] [ASSUMPTION: illustrative composite weights]."""
-    miss_pen = min(max(float(after_missing_pct), 0.0) / 100.0, 1.0)
-    interp_pen = min(max(float(interpolated_fraction), 0.0), 1.0) * 0.4
-    out_pen = min(max(int(outliers_clipped), 0) * 0.01, 0.2)
-    long_pen = min(max(int(long_gap_steps), 0) * 0.015, 0.2)
+    am = float(after_missing_pct)
+    it = float(interpolated_fraction)
+    if not np.isfinite(am) or not np.isfinite(it):
+        raise ValueError(f"DQ score inputs must be finite, got after_missing_pct={after_missing_pct}, interpolated_fraction={interpolated_fraction}")
+    miss_pen = min(max(am, 0.0) / 100.0, 1.0)
+    interp_pen = min(max(it, 0.0), 1.0) * 0.7
+    out_pen = min(max(int(outliers_clipped), 0) * 0.01, 0.35)
+    long_pen = min(max(int(long_gap_steps), 0) * 0.015, 0.45)
     return round(float(np.clip(1.0 - (miss_pen + interp_pen + out_pen + long_pen), 0.0, 1.0)), 4)
 
 
@@ -110,8 +117,11 @@ def emit_quality_report(out_dir: str | Path, metrics: dict[str, Any]) -> dict[st
     keyed_dups = int(metrics.get("keyed_conflicts_resolved", 0))
     outliers = int(metrics.get("outliers_clipped", 0))
     unit_fixes = list(metrics.get("unit_fixes", []))
+    unit_ambiguities = list(metrics.get("unit_ambiguities", []))
     interp_frac = float(metrics.get("interpolated_fraction", 0.0))
     long_gaps = int(metrics.get("long_gap_steps", 0))
+    precip_long_gaps = int(metrics.get("precip_long_gap_steps", 0))
+    off_grid_dropped = int(metrics.get("off_grid_rows_dropped", 0))
     dq_score = compute_dq_score(after_missing, interp_frac, outliers, long_gaps)
 
     report_payload = {
@@ -122,8 +132,11 @@ def emit_quality_report(out_dir: str | Path, metrics: dict[str, Any]) -> dict[st
         "keyed_conflicts_resolved": keyed_dups,
         "outliers_clipped": outliers,
         "unit_fixes": unit_fixes,
+        "unit_ambiguities": unit_ambiguities,
         "interpolated_fraction": round(interp_frac, 4),
         "long_gap_steps": long_gaps,
+        "precip_long_gap_steps": precip_long_gaps,
+        "off_grid_rows_dropped": off_grid_dropped,
         "dq_score": dq_score,
         "dq_note": "[ASSUMPTION] Composite heuristic in [0, 1]; see src/witness_data/report.py",
         "histograms": histograms,
@@ -132,6 +145,7 @@ def emit_quality_report(out_dir: str | Path, metrics: dict[str, Any]) -> dict[st
 
     hist_html = "\n".join(_render_svg_histogram(k, v) for k, v in histograms.items())
     fixes_html = "".join(f"<li><code>{html.escape(str(fx))}</code></li>" for fx in unit_fixes) or "<li>None</li>"
+    ambig_html = "".join(f"<li><code>{html.escape(str(a))}</code></li>" for a in unit_ambiguities) or "<li>None</li>"
     page = f"""<!DOCTYPE html>
 <html lang="en">
 <head>
@@ -160,10 +174,14 @@ def emit_quality_report(out_dir: str | Path, metrics: dict[str, Any]) -> dict[st
   <tr><td>Outliers clipped</td><td>{outliers}</td></tr>
   <tr><td>Interpolated fraction</td><td>{interp_frac:.4f}</td></tr>
   <tr><td>Long-gap steps (&gt;6h)</td><td>{long_gaps}</td></tr>
+  <tr><td>Precip long-gap steps (&gt;6h)</td><td>{precip_long_gaps}</td></tr>
+  <tr><td>Off-grid rows dropped</td><td>{off_grid_dropped}</td></tr>
   <tr><td>DQ Score</td><td>{dq_score:.4f}</td></tr>
 </table>
 <h2>Unit &amp; Convention Fixes</h2>
 <ul>{fixes_html}</ul>
+<h2>Unit Ambiguities</h2>
+<ul>{ambig_html}</ul>
 <h2>Distributions</h2>
 <div class="grid">{hist_html}</div>
 </body>
@@ -177,12 +195,21 @@ def emit_quality_report(out_dir: str | Path, metrics: dict[str, Any]) -> dict[st
 def emit_dataset_traceability(
     out_dir: str | Path,
     rows: list[dict[str, str]] | None = None,
+    default_tag: str | None = None,
 ) -> Path:
     """Emit dataset_traceability.csv mapping core dataset -> array -> consuming module."""
     out = Path(out_dir)
     out.mkdir(parents=True, exist_ok=True)
     path = out / "dataset_traceability.csv"
-    data = TRACEABILITY_ROWS if rows is None else rows
+    if rows is not None:
+        data = rows
+    elif default_tag is not None:
+        data = [
+            {**r, "tag": default_tag if r["artifact_file"] in ("Landscape.npz", "Weather.npz") else r["tag"]}
+            for r in TRACEABILITY_ROWS
+        ]
+    else:
+        data = TRACEABILITY_ROWS
     cols = ["core_dataset", "array_name", "artifact_file", "consuming_module", "tag"]
     with path.open("w", encoding="utf-8", newline="") as f:
         writer = csv.DictWriter(f, fieldnames=cols)

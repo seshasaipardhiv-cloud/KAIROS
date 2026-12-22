@@ -170,36 +170,113 @@ def read_geotiff(path: str | Path) -> dict[str, Any]:
     else:
         raise ValueError(f"Invalid TIFF magic bytes in {path}: {bo_magic!r}")
 
-    magic_num, ifd_offset = struct.unpack(f"{endian}HI", raw[2:8])
-    if magic_num != 42:
+    magic_num = struct.unpack(f"{endian}H", raw[2:4])[0]
+    tags: dict[int, Any] = {}
+    if magic_num == 42:
+        ifd_offset = struct.unpack(f"{endian}I", raw[4:8])[0]
+        if ifd_offset < 8 or ifd_offset + 2 > len(raw):
+            raise ValueError(f"Invalid or truncated TIFF IFD offset {ifd_offset} in {path}")
+        n_entries = struct.unpack(f"{endian}H", raw[ifd_offset : ifd_offset + 2])[0]
+        if ifd_offset + 2 + n_entries * 12 > len(raw):
+            raise ValueError(f"Truncated TIFF IFD entries in {path}")
+        for i in range(n_entries):
+            base = ifd_offset + 2 + i * 12
+            tag, ttype, count = struct.unpack(f"{endian}HHI", raw[base : base + 8])
+            val_field = raw[base + 8 : base + 12]
+            if ttype not in _TIFF_TYPES:
+                continue
+            code, unit_sz = _TIFF_TYPES[ttype]
+            total_sz = count * unit_sz
+            if count == 0:
+                tags[tag] = "" if ttype == 2 else []
+                continue
+            if total_sz <= 4:
+                blob = val_field[:total_sz]
+            else:
+                off = struct.unpack(f"{endian}I", val_field)[0]
+                if off + total_sz > len(raw):
+                    raise ValueError(f"Truncated TIFF tag {tag} payload in {path}")
+                blob = raw[off : off + total_sz]
+            if ttype == 2:
+                tags[tag] = blob.rstrip(b"\x00").decode("ascii", errors="replace")
+            elif ttype == 5:
+                nums = struct.unpack(f"{endian}{count * 2}I", blob)
+                vals_r = []
+                for j in range(count):
+                    denom = nums[2 * j + 1]
+                    if denom == 0:
+                        raise ValueError(f"Zero denominator in TIFF RATIONAL tag {tag} of {path}")
+                    vals_r.append(nums[2 * j] / denom)
+                tags[tag] = vals_r
+            else:
+                vals = struct.unpack(f"{endian}{count}{code}", blob)
+                tags[tag] = vals[0] if count == 1 else list(vals)
+    elif magic_num == 43:
+        # BigTIFF classic uncompressed reader (64-bit offsets, 20-byte IFD entries)
+        if len(raw) < 16:
+            raise ValueError(f"Truncated BigTIFF header in {path}")
+        off_bytes, reserved, ifd_offset = struct.unpack(f"{endian}HHQ", raw[4:16])
+        if off_bytes != 8 or reserved != 0:
+            raise ValueError(f"Unsupported BigTIFF header parameters in {path}")
+        if ifd_offset < 16 or ifd_offset + 8 > len(raw):
+            raise ValueError(f"Invalid or truncated BigTIFF IFD offset {ifd_offset} in {path}")
+        n_entries = struct.unpack(f"{endian}Q", raw[ifd_offset : ifd_offset + 8])[0]
+        if ifd_offset + 8 + n_entries * 20 > len(raw):
+            raise ValueError(f"Truncated BigTIFF IFD entries in {path}")
+        big_types = dict(_TIFF_TYPES)
+        big_types[16] = ("Q", 8)  # LONG8
+        for i in range(n_entries):
+            base = ifd_offset + 8 + i * 20
+            tag, ttype, count = struct.unpack(f"{endian}HHQ", raw[base : base + 12])
+            val_field = raw[base + 12 : base + 20]
+            if ttype not in big_types:
+                continue
+            code, unit_sz = big_types[ttype]
+            total_sz = count * unit_sz
+            if count == 0:
+                tags[tag] = "" if ttype == 2 else []
+                continue
+            if total_sz <= 8:
+                blob = val_field[:total_sz]
+            else:
+                off = struct.unpack(f"{endian}Q", val_field)[0]
+                if off + total_sz > len(raw):
+                    raise ValueError(f"Truncated BigTIFF tag {tag} payload in {path}")
+                blob = raw[off : off + total_sz]
+            if ttype == 2:
+                tags[tag] = blob.rstrip(b"\x00").decode("ascii", errors="replace")
+            elif ttype == 5:
+                nums = struct.unpack(f"{endian}{count * 2}I", blob)
+                vals_r = []
+                for j in range(count):
+                    denom = nums[2 * j + 1]
+                    if denom == 0:
+                        raise ValueError(f"Zero denominator in BigTIFF RATIONAL tag {tag} of {path}")
+                    vals_r.append(nums[2 * j] / denom)
+                tags[tag] = vals_r
+            else:
+                vals = struct.unpack(f"{endian}{count}{code}", blob)
+                tags[tag] = vals[0] if count == 1 else list(vals)
+    else:
         raise ValueError(f"Unsupported TIFF version magic {magic_num} in {path}")
 
-    n_entries = struct.unpack(f"{endian}H", raw[ifd_offset : ifd_offset + 2])[0]
-    tags: dict[int, Any] = {}
-    for i in range(n_entries):
-        base = ifd_offset + 2 + i * 12
-        tag, ttype, count = struct.unpack(f"{endian}HHI", raw[base : base + 8])
-        val_field = raw[base + 8 : base + 12]
-        if ttype not in _TIFF_TYPES:
-            continue
-        code, unit_sz = _TIFF_TYPES[ttype]
-        total_sz = count * unit_sz
-        if total_sz <= 4:
-            blob = val_field[:total_sz]
-        else:
-            off = struct.unpack(f"{endian}I", val_field)[0]
-            blob = raw[off : off + total_sz]
-        if ttype == 2:
-            tags[tag] = blob.rstrip(b"\x00").decode("ascii", errors="replace")
-        elif ttype == 5:
-            nums = struct.unpack(f"{endian}{count * 2}I", blob)
-            tags[tag] = [nums[2 * j] / max(nums[2 * j + 1], 1) for j in range(count)]
-        else:
-            vals = struct.unpack(f"{endian}{count}{code}", blob)
-            tags[tag] = vals[0] if count == 1 else list(vals)
+    for req_tag in (256, 257, 273, 279):
+        if req_tag not in tags:
+            raise ValueError(f"Missing required TIFF tag {req_tag} in {path}")
+    if any(t in tags for t in (322, 323, 324, 325)):
+        raise ValueError(f"Tiled TIFF not supported without rasterio/tifffile: {path}")
+    if int(tags.get(284, 1)) != 1:
+        raise ValueError(f"PlanarConfiguration={tags[284]} not supported in {path}")
+    if int(tags.get(317, 1)) != 1:
+        raise ValueError(f"TIFF Predictor={tags[317]} not supported in {path}")
 
+    samples_per_pixel = int(tags.get(277, 1))
+    if samples_per_pixel != 1:
+        raise ValueError(f"Multi-band TIFF (SamplesPerPixel={samples_per_pixel}) not supported without rasterio/tifffile")
     cols = int(tags[256])
     rows = int(tags[257])
+    if rows <= 0 or cols <= 0:
+        raise ValueError(f"Invalid TIFF dimensions ({rows}, {cols}) in {path}")
     bits = int(tags.get(258, 32))
     compression = int(tags.get(259, 1))
     if compression != 1:
@@ -213,8 +290,20 @@ def read_geotiff(path: str | Path) -> dict[str, Any]:
     strip_counts = tags[279]
     if isinstance(strip_offsets, int):
         strip_offsets = [strip_offsets]
+    if isinstance(strip_counts, int):
         strip_counts = [strip_counts]
-    buf = b"".join(raw[int(o) : int(o) + int(c)] for o, c in zip(strip_offsets, strip_counts))
+    if len(strip_offsets) != len(strip_counts):
+        raise ValueError(f"Mismatched StripOffsets ({len(strip_offsets)}) vs StripByteCounts ({len(strip_counts)}) in {path}")
+    chunks: list[bytes] = []
+    for o, c in zip(strip_offsets, strip_counts):
+        oi, ci = int(o), int(c)
+        if oi < 0 or ci < 0 or oi + ci > len(raw):
+            raise ValueError(f"Out-of-bounds TIFF strip (offset={oi}, count={ci}, len={len(raw)}) in {path}")
+        chunks.append(raw[oi : oi + ci])
+    buf = b"".join(chunks)
+    expected_bytes = rows * cols * np_dt.itemsize
+    if len(buf) != expected_bytes:
+        raise ValueError(f"TIFF pixel payload size {len(buf)} != expected {expected_bytes} ({rows}x{cols}x{np_dt.itemsize}) in {path}")
     arr = np.frombuffer(buf, dtype=np_dt.newbyteorder(endian)).reshape((rows, cols))
     arr = np.ascontiguousarray(arr.astype(np_dt, copy=True))
 

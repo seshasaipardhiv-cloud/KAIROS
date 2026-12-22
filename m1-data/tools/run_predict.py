@@ -45,6 +45,8 @@ def main(argv: list[str] | None = None) -> int:
 
     if args.n_events < 3:
         raise ValueError("--n-events must be >= 3 (at least 2 dev/cal events + 1 strictly held-out test event)")
+    if not (0.0 < float(args.alpha) < 1.0):
+        raise ValueError(f"--alpha must be in (0, 1), got {args.alpha}")
 
     cfg = load_pipeline_config(args.config)
     grid = cfg.grid

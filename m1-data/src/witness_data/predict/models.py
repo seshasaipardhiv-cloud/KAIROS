@@ -28,12 +28,16 @@ def physics_hazard_index(
     [ASSUMPTION] Multiplicative combination of fuel load, dryness, wind-slope alignment, and VPD.
     Not a calibrated burn probability.
     """
+    if isinstance(weather_step, bool) or weather_step < 0 or weather_step >= int(weather["t_min"].size):
+        raise IndexError(f"weather_step={weather_step!r} out of range [0, {int(weather['t_min'].size) - 1}]")
     fuel = np.clip(np.asarray(landscape["fuel_load_kgm2"], dtype=np.float64) / 4.0, 0.0, 1.5)
     dryness = np.clip(1.0 - np.asarray(landscape["m_dead"], dtype=np.float64), 0.0, 1.0)
     slope = np.asarray(landscape["slope_rad"], dtype=np.float64)
     aspect = np.asarray(landscape["aspect_rad"], dtype=np.float64)
     road = np.asarray(landscape["road_mask"], dtype=np.uint8)
     water = np.asarray(landscape["water_mask"], dtype=np.uint8)
+    if not (np.all(np.isfinite(fuel)) and np.all(np.isfinite(dryness)) and np.all(np.isfinite(slope)) and np.all(np.isfinite(aspect))):
+        raise ValueError("physics_hazard_index requires finite landscape inputs")
 
     wind_to_rad = float(np.deg2rad(float(weather["wind_to_deg"][weather_step])))
     wind_spd = float(np.clip(weather["wind_speed_ms"][weather_step], 0.0, 50.0))
@@ -59,7 +63,10 @@ def physics_hazard_index(
 
 def _safe_binary_metrics(y_true: np.ndarray, y_prob: np.ndarray) -> dict[str, float]:
     yt = np.asarray(y_true, dtype=np.int32)
-    yp = np.clip(np.asarray(y_prob, dtype=np.float64), 0.0, 1.0)
+    yp_raw = np.asarray(y_prob, dtype=np.float64)
+    if not np.all(np.isfinite(yp_raw)):
+        raise ValueError("Predicted probabilities contain NaN/Inf")
+    yp = np.clip(yp_raw, 0.0, 1.0)
     brier = float(brier_score_loss(yt, yp))
     if np.unique(yt).size < 2:
         return {"pr_auc": float("nan"), "roc_auc": float("nan"), "brier": round(brier, 6)}
@@ -75,7 +82,7 @@ def make_model_pipeline(model_key: str, seed: int) -> Pipeline:
     if model_key == "logistic_baseline":
         return Pipeline(
             steps=[
-                ("imputer", SimpleImputer(strategy="median")),
+                ("imputer", SimpleImputer(strategy="median", keep_empty_features=True)),
                 ("scaler", StandardScaler()),
                 ("clf", LogisticRegression(max_iter=500, random_state=int(seed))),
             ]
@@ -83,7 +90,7 @@ def make_model_pipeline(model_key: str, seed: int) -> Pipeline:
     if model_key == "gradient_boosting":
         return Pipeline(
             steps=[
-                ("imputer", SimpleImputer(strategy="median")),
+                ("imputer", SimpleImputer(strategy="median", keep_empty_features=True)),
                 (
                     "clf",
                     HistGradientBoostingClassifier(
@@ -124,6 +131,8 @@ def train_and_evaluate_cv(
         for f_idx, (tr_idx, va_idx) in enumerate(folds):
             tr_idx = np.asarray(tr_idx, dtype=np.int64)
             va_idx = np.asarray(va_idx, dtype=np.int64)
+            if np.any(tr_idx < 0) or np.any(tr_idx >= n) or np.any(va_idx < 0) or np.any(va_idx >= n):
+                raise IndexError(f"Fold {f_idx} contains out-of-bounds indices for n={n}")
             if np.intersect1d(tr_idx, va_idx).size > 0:
                 raise ValueError(f"Fold {f_idx} has train/val index overlap")
             y_tr = y_arr[tr_idx]

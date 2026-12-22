@@ -107,12 +107,14 @@ ORDER BY l.layer_name;
 class ProvenanceStore:
     """Offline DuckDB provenance database tracking layers, transforms, and cell lineage."""
 
-    def __init__(self, db_path: str | Path = ":memory:") -> None:
+    def __init__(self, db_path: str | Path = ":memory:", read_only: bool = False) -> None:
         self.db_path = str(db_path)
-        if self.db_path != ":memory:":
+        self.read_only = bool(read_only)
+        if self.db_path != ":memory:" and not self.read_only:
             Path(self.db_path).parent.mkdir(parents=True, exist_ok=True)
-        self.conn = duckdb.connect(self.db_path)
-        self.conn.execute(SCHEMA_SQL)
+        self.conn = duckdb.connect(self.db_path, read_only=self.read_only)
+        if not self.read_only:
+            self.conn.execute(SCHEMA_SQL)
 
     def __enter__(self) -> "ProvenanceStore":
         return self
@@ -194,6 +196,8 @@ class ProvenanceStore:
         qflags = np.full(rows * cols, quality_flag, dtype=object)
         if overrides:
             for (r, c), (ov_method, ov_flag) in overrides.items():
+                if isinstance(r, bool) or isinstance(c, bool):
+                    raise TypeError(f"Override coordinate ({r!r}, {c!r}) cannot be bool")
                 ri, ci = int(r), int(c)
                 if not (0 <= ri < rows and 0 <= ci < cols):
                     raise IndexError(f"Override coordinate ({ri}, {ci}) out of bounds for shape ({rows}, {cols})")

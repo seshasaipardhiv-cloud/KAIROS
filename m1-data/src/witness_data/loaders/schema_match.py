@@ -40,11 +40,11 @@ def _infer_unit_hint(raw_norm: str, canonical: str, unit_rules: dict[str, Any]) 
             return "to_deg"
         return None
     if canonical == "temp_c":
-        if re.search(r"(^|_)f($|_)|(^|_)fahrenheit($|_)", raw_norm):
+        if re.search(r"(^|_)f($|_)|(^|_)degf($|_)|(^|_)fahrenheit($|_)", raw_norm):
             return "F"
-        if re.search(r"(^|_)k($|_)|(^|_)kelvin($|_)", raw_norm):
+        if re.search(r"(^|_)k($|_)|(^|_)degk($|_)|(^|_)kelvin($|_)", raw_norm):
             return "K"
-        if re.search(r"(^|_)c($|_)|(^|_)celsius($|_)", raw_norm):
+        if re.search(r"(^|_)c($|_)|(^|_)degc($|_)|(^|_)celsius($|_)", raw_norm):
             return "C"
     if canonical == "rh_pct":
         if re.search(r"(^|_)frac(tion)?($|_)|(^|_)ratio($|_)", raw_norm):
@@ -59,9 +59,20 @@ def _infer_unit_hint(raw_norm: str, canonical: str, unit_rules: dict[str, Any]) 
         if re.search(r"(^|_)rad(ians)?($|_)", raw_norm):
             return "rad"
     if canonical == "wind_speed_ms":
+        if re.search(r"(^|_)m_s(ec)?($|_)", raw_norm):
+            return "ms"
+        if re.search(r"(^|_)km_h($|_)", raw_norm):
+            return "kmh"
+        if re.search(r"(^|_)knots?($|_)", raw_norm):
+            return "kt"
         for tok in ("kmh", "kph", "mph", "kt", "ms"):
             if re.search(rf"(^|_){tok}($|_)", raw_norm):
                 return tok
+    if canonical == "fuel_load_kgm2":
+        if re.search(r"(^|_)t_?ha($|_)", raw_norm):
+            return "t_ha"
+        if re.search(r"(^|_)kg_?m2($|_)", raw_norm):
+            return "kg_m2"
     if canonical == "precip_mm":
         if re.search(r"(^|_)in(ch|ches)?($|_)", raw_norm):
             return "in"
@@ -87,7 +98,7 @@ def _infer_unit_hint(raw_norm: str, canonical: str, unit_rules: dict[str, Any]) 
 
 
 class SchemaMatcher:
-    def __init__(self, fields: dict[str, dict[str, Any]], min_confidence: float = 0.72) -> None:
+    def __init__(self, fields: dict[str, dict[str, Any]], min_confidence: float = 0.82) -> None:
         self.fields = fields
         self.min_confidence = float(min_confidence)
 
@@ -97,7 +108,7 @@ class SchemaMatcher:
         raw = load_yaml(cfg_path)
         return cls(
             fields=dict(raw.get("fields", {})),
-            min_confidence=float(raw.get("min_confidence", 0.72)),
+            min_confidence=float(raw.get("min_confidence", 0.82)),
         )
 
     def score_name(self, raw_name: str) -> MatchResult:
@@ -126,12 +137,13 @@ class SchemaMatcher:
                     score = 0.98
                     if score > best_score:
                         best_score, best_canon, best_method = score, canon, "candidate_exact"
-                ratio = difflib.SequenceMatcher(None, raw_norm, cand_norm).ratio()
-                if ratio > best_score:
-                    best_score, best_canon, best_method = ratio, canon, f"fuzzy:{cand}"
+                elif len(raw_norm) > 2 and len(cand_norm) > 2:
+                    ratio = difflib.SequenceMatcher(None, raw_norm, cand_norm).ratio()
+                    if ratio > best_score:
+                        best_score, best_canon, best_method = ratio, canon, f"fuzzy:{cand}"
 
             for rx in regexes:
-                if re.match(rx, raw_norm):
+                if re.fullmatch(rx, raw_norm):
                     score = 0.94
                     if score > best_score:
                         best_score, best_canon, best_method = score, canon, f"regex:{rx}"

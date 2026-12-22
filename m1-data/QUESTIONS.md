@@ -24,7 +24,7 @@ Per workflow rules, ambiguities in `contracts/CONTRACT_v0.1.md` or downstream ex
 
 ## Q5. `ArrivalFields.npz` quantile arrays when produced by M1 static risk model
 - **Context:** S10 requests "ArrivalFields-compatible risk maps (`burn_prob`) as Landscape-aligned `.npz`", while `CONTRACT_v0.1.md` §10 lists `p20_min`, `p50_min`, `p80_min`, and `burn_prob` as required keys (all `(rows, cols)` `f32`). M1 does not run a fire-spread engine, so arrival times are unavailable.
-- **Temporary standalone approach:** Fill `p20_min`, `p50_min`, `p80_min` with `float32(inf)` (matching the contract's `inf if unburned` sentinel) and populate `burn_prob` with calibrated risk probability in `[0, 1]`. Document this explicitly in `risk_meta.json` (`tag: "derived"`).
+- **Temporary standalone approach:** Fill `p20_min`, `p50_min`, `p80_min` with `float32(inf)` (matching the contract's `inf if unburned` sentinel) and populate `burn_prob` with calibrated risk probability in `[0, 1]`. Document this explicitly in `risk_meta.json` (`tag: "simulated"` when trained on synthetic stand-ins, otherwise `"derived"`).
 - **Question for team:** Confirm whether `inf` or `NaN` is preferred by `m3-decision` / `m4-platform` for non-engine arrival quantiles.
 
 ## Q6. CI environment dependencies
@@ -40,3 +40,11 @@ Per workflow rules, ambiguities in `contracts/CONTRACT_v0.1.md` or downstream ex
 ## Q8. `trust` map formula weights
 - **Context:** S6 requires per-cell disagreement across independent estimates with a documented formula in `docs/`, without fixing exact weights or scale factors.
 - **Temporary standalone approach:** Exponential decay on normalized mean absolute disagreement across independent estimates (documented and tagged `[ASSUMPTION]` in `docs/TRUST_FORMULA.md`).
+
+## Q9. `Observation.json` `null` vs `m4-platform` `observation.schema.json`
+- **Context:** `CONTRACT_v0.1.md` §9 mandates that an unobserved or cloud-masked cell (`mask == 0`) is NEVER coded as a no-fire label. `m1-data` keeps `NaN` in NumPy and serializes `null` in `Observation.json`. `origin/m4/platform-foundation` `observation.schema.json` currently requires `"values"` items to be `{"type": "number"}` (rejecting `null`).
+- **Question for team:** Please update `m4-platform`'s `observation.schema.json` to `{"type": ["number", "null"]}` (or switch to companion `.npz` encoding per Q4) so masked cells never have to be misrepresented as `0`.
+
+## Q10. `run_predict.py` synthetic target label
+- **Context:** Without staged real wildfire perimeter histories (`Q7`) or `m2-physics` traces, `tools/run_predict.py` generates demo labels from `physics_hazard_index + N(0, 0.03)` (`tag=simulated`). That demo confirms pipeline wiring and calibration/conformal logic, NOT real-world predictive skill.
+- **Action needed:** Replace demo labels with `m2-physics` trace outcomes or real-event masks once staged.

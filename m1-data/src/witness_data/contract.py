@@ -132,9 +132,9 @@ def _check_finite_range(
         errs.append(f"{name}: contains Inf values ({int(np.isinf(arr).sum())})")
     finite = arr[np.isfinite(arr)]
     if finite.size > 0:
-        if low is not None and float(finite.min()) < low - 1e-6:
+        if low is not None and float(finite.min()) < low:
             errs.append(f"{name}: min {float(finite.min())} < {low}")
-        if high is not None and float(finite.max()) > high + 1e-6:
+        if high is not None and float(finite.max()) > high:
             errs.append(f"{name}: max {float(finite.max())} > {high}")
     return errs
 
@@ -171,6 +171,9 @@ def validate_landscape(
         if key in ("road_mask", "water_mask", "valid_mask"):
             if not np.all((arr == 0) | (arr == 1)):
                 errs.append(f"Landscape.{key}: mask values must be binary {{0, 1}}")
+        elif key == "fuel_id":
+            if np.any(arr < 0):
+                errs.append(f"Landscape.fuel_id: negative fuel class IDs found ({int(arr.min())})")
         if np.issubdtype(arr.dtype, np.floating):
             if key == "canopy_cover":
                 errs.extend(_check_finite_range(f"Landscape.{key}", arr, 0.0, 1.0, allow_nan=allow_nan))
@@ -183,10 +186,18 @@ def validate_landscape(
             elif key == "fuel_load_kgm2":
                 errs.extend(_check_finite_range(f"Landscape.{key}", arr, 0.0, None, allow_nan=allow_nan))
             elif key == "m_dead":
-                errs.extend(_check_finite_range(f"Landscape.{key}", arr, 0.0, None, allow_nan=allow_nan))
+                errs.extend(_check_finite_range(f"Landscape.{key}", arr, 0.0, 5.0, allow_nan=allow_nan))
             else:
                 errs.extend(_check_finite_range(f"Landscape.{key}", arr, None, None, allow_nan=allow_nan))
     return errs
+
+
+def _is_strict_int(v: Any) -> bool:
+    return isinstance(v, int) and not isinstance(v, bool)
+
+
+def _is_strict_num(v: Any) -> bool:
+    return isinstance(v, (int, float)) and not isinstance(v, bool)
 
 
 def validate_meta(meta: dict[str, Any], required_layers: list[str] | tuple[str, ...]) -> list[str]:
@@ -202,10 +213,15 @@ def validate_meta(meta: dict[str, Any], required_layers: list[str] | tuple[str, 
         for req_k in META_REQUIRED_KEYS:
             if req_k not in entry:
                 errs.append(f"meta['{layer}'] missing '{req_k}'")
+        for sk in ("source", "timestamp", "quality"):
+            if sk in entry and (not isinstance(entry[sk], str) or not entry[sk].strip()):
+                errs.append(f"meta['{layer}'].{sk} must be a non-empty string")
         if "tag" in entry and entry["tag"] not in VALID_TAGS:
             errs.append(f"meta['{layer}'].tag '{entry['tag']}' not in {VALID_TAGS}")
-        if "native_res_m" in entry and not isinstance(entry["native_res_m"], (int, float)):
-            errs.append(f"meta['{layer}'].native_res_m must be numeric")
+        if "native_res_m" in entry:
+            nr = entry["native_res_m"]
+            if not _is_strict_num(nr) or not np.isfinite(float(nr)) or float(nr) <= 0.0:
+                errs.append(f"meta['{layer}'].native_res_m must be finite positive number, got {nr!r}")
     return errs
 
 
@@ -252,10 +268,13 @@ def validate_weather(
         else:
             errs.extend(_check_finite_range(f"Weather.{key}", arr, None, None, allow_nan=allow_nan))
 
-    if "t_min" in arrays and arrays["t_min"].size >= 2 and expected_dt_min is not None:
-        diffs = np.diff(arrays["t_min"])
-        if not np.allclose(diffs, expected_dt_min, rtol=0.0, atol=1e-4):
-            errs.append(f"Weather.t_min step mismatch: expected {expected_dt_min}, got diffs min={diffs.min()} max={diffs.max()}")
+    if "t_min" in arrays:
+        if arrays["t_min"].size == 0:
+            errs.append("Weather.t_min must be non-empty")
+        elif arrays["t_min"].size >= 2 and expected_dt_min is not None:
+            diffs = np.diff(arrays["t_min"])
+            if not np.allclose(diffs, expected_dt_min, rtol=0.0, atol=1e-4):
+                errs.append(f"Weather.t_min step mismatch: expected {expected_dt_min}, got diffs min={diffs.min()} max={diffs.max()}")
     return errs
 
 
@@ -264,9 +283,13 @@ def validate_scenario(scenario: dict[str, Any]) -> list[str]:
     for key in ("id", "seed", "config", "ignitions", "landscape_path", "weather_path", "units"):
         if key not in scenario:
             errs.append(f"Scenario missing '{key}'")
+    for sk in ("id", "landscape_path", "weather_path"):
+        if sk in scenario and (not isinstance(scenario[sk], str) or not scenario[sk].strip()):
+            errs.append(f"Scenario.{sk} must be non-empty string")
     seed = scenario.get("seed")
-    if not isinstance(seed, int) or isinstance(seed, bool) or seed < 0 or seed >= (1 << 64):
+    if not _is_strict_int(seed) or seed < 0 or seed >= (1 << 64):
         errs.append(f"Scenario.seed must be uint64 integer, got {seed!r}")
+    rows, cols = 0, 0
     cfg = scenario.get("config")
     if not isinstance(cfg, dict):
         errs.append("Scenario.config must be a dict")
@@ -274,20 +297,55 @@ def validate_scenario(scenario: dict[str, Any]) -> list[str]:
         for sec in SCENARIO_CONFIG_SECTIONS:
             if sec not in cfg or not isinstance(cfg[sec], dict):
                 errs.append(f"Scenario.config.{sec} must be a dict")
+        g = cfg.get("grid")
+        if isinstance(g, dict):
+            rr, cc = g.get("rows"), g.get("cols")
+            cm, dt = g.get("cell_m"), g.get("dt_min")
+            rows = rr if _is_strict_int(rr) else 0
+            cols = cc if _is_strict_int(cc) else 0
+            if rows <= 0 or cols <= 0:
+                errs.append(f"Scenario.config.grid rows/cols must be positive ints, got ({rr!r}, {cc!r})")
+            if not _is_strict_num(cm) or not np.isfinite(float(cm)) or float(cm) <= 0.0:
+                errs.append(f"Scenario.config.grid.cell_m must be finite > 0, got {cm!r}")
+            if not _is_strict_num(dt) or not np.isfinite(float(dt)) or float(dt) <= 0.0:
+                errs.append(f"Scenario.config.grid.dt_min must be finite > 0, got {dt!r}")
+            for ok in ("origin_x", "origin_y"):
+                if ok in g and (not _is_strict_num(g[ok]) or not np.isfinite(float(g[ok]))):
+                    errs.append(f"Scenario.config.grid.{ok} must be finite number, got {g[ok]!r}")
+            if "crs" in g and (not isinstance(g["crs"], str) or not g["crs"].strip()):
+                errs.append(f"Scenario.config.grid.crs must be non-empty string, got {g['crs']!r}")
     ignitions = scenario.get("ignitions")
-    if not isinstance(ignitions, list):
-        errs.append("Scenario.ignitions must be a list")
+    if not isinstance(ignitions, list) or not ignitions:
+        errs.append("Scenario.ignitions must be a non-empty list")
     else:
         for idx, ig in enumerate(ignitions):
             if not isinstance(ig, dict) or not {"row", "col", "t_min"}.issubset(ig):
                 errs.append(f"Scenario.ignitions[{idx}] missing row/col/t_min")
+                continue
+            r, c, tm = ig["row"], ig["col"], ig["t_min"]
+            if not _is_strict_int(r) or not _is_strict_int(c):
+                errs.append(f"Scenario.ignitions[{idx}] row/col must be ints")
+            elif rows > 0 and cols > 0 and not (0 <= r < rows and 0 <= c < cols):
+                errs.append(f"Scenario.ignitions[{idx}] ({r},{c}) out of bounds ({rows},{cols})")
+            if not _is_strict_num(tm) or not np.isfinite(float(tm)) or float(tm) < 0.0:
+                errs.append(f"Scenario.ignitions[{idx}] t_min must be finite >= 0")
     units = scenario.get("units")
-    if not isinstance(units, list):
-        errs.append("Scenario.units must be a list")
+    if not isinstance(units, list) or not units:
+        errs.append("Scenario.units must be a non-empty list")
     else:
         for idx, u in enumerate(units):
             if not isinstance(u, dict) or not {"type", "count", "start_rc"}.issubset(u):
                 errs.append(f"Scenario.units[{idx}] missing type/count/start_rc")
+                continue
+            if not isinstance(u["type"], str) or not u["type"].strip():
+                errs.append(f"Scenario.units[{idx}].type must be non-empty string")
+            if not _is_strict_int(u["count"]) or u["count"] <= 0:
+                errs.append(f"Scenario.units[{idx}].count must be positive int")
+            src = u["start_rc"]
+            if not isinstance(src, (list, tuple)) or len(src) != 2 or not _is_strict_int(src[0]) or not _is_strict_int(src[1]):
+                errs.append(f"Scenario.units[{idx}].start_rc must be [row, col] ints")
+            elif rows > 0 and cols > 0 and not (0 <= src[0] < rows and 0 <= src[1] < cols):
+                errs.append(f"Scenario.units[{idx}].start_rc out of bounds ({rows},{cols})")
     return errs
 
 
@@ -323,8 +381,11 @@ def validate_observation(obs: Observation) -> list[str]:
             if not np.all(np.isnan(obs.values[unobserved])):
                 errs.append("Observation.values must be NaN wherever mask == 0 (never emit no-fire for unobserved)")
         if np.any(observed):
-            if not np.all(np.isfinite(obs.values[observed])):
+            ov = obs.values[observed]
+            if not np.all(np.isfinite(ov)):
                 errs.append("Observation.values must be finite wherever mask == 1")
+            elif float(ov.min()) < 0.0 or float(ov.max()) > 1.0:
+                errs.append("Observation.values must be in [0, 1] wherever mask == 1")
     if obs.tag not in VALID_TAGS:
         errs.append(f"Observation.tag '{obs.tag}' not in {VALID_TAGS}")
     if errs:
@@ -362,6 +423,14 @@ def validate_arrival_fields(
             errs.append(f"ArrivalFields.{key}: array is not C-contiguous")
         if key == "burn_prob":
             errs.extend(_check_finite_range("ArrivalFields.burn_prob", arr, 0.0, 1.0, allow_nan=False))
+        elif key in ("p20_min", "p50_min", "p80_min"):
+            if np.any(np.isnan(arr)) or np.any(np.isneginf(arr)) or np.any(arr < -1e-6):
+                errs.append(f"ArrivalFields.{key}: must have no NaN/-inf/negative values")
+    if all(k in arrays for k in ("p20_min", "p50_min", "p80_min")):
+        p20, p50, p80 = arrays["p20_min"], arrays["p50_min"], arrays["p80_min"]
+        if p20.shape == p50.shape == p80.shape:
+            if np.any(p20 > p50 + 1e-5) or np.any(p50 > p80 + 1e-5):
+                errs.append("ArrivalFields quantiles must satisfy p20_min <= p50_min <= p80_min")
     return errs
 
 

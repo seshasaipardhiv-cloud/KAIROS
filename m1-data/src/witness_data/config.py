@@ -6,6 +6,7 @@ and are never hardcoded inside pipeline logic.
 
 from __future__ import annotations
 
+import math
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
@@ -14,6 +15,14 @@ import yaml
 
 PACKAGE_ROOT = Path(__file__).resolve().parents[2]
 DEFAULT_CONFIG_DIR = PACKAGE_ROOT / "configs"
+
+
+def _is_int(v: Any) -> bool:
+    return isinstance(v, int) and not isinstance(v, bool)
+
+
+def _is_fin(v: Any) -> bool:
+    return isinstance(v, (int, float)) and not isinstance(v, bool) and math.isfinite(float(v))
 
 
 @dataclass(frozen=True)
@@ -27,12 +36,14 @@ class GridConfig:
     origin_y: float = 0.0
 
     def __post_init__(self) -> None:
-        if self.rows <= 0 or self.cols <= 0:
-            raise ValueError(f"Grid rows/cols must be positive, got ({self.rows}, {self.cols})")
-        if self.cell_m <= 0.0:
-            raise ValueError(f"cell_m must be positive, got {self.cell_m}")
-        if self.dt_min <= 0.0:
-            raise ValueError(f"dt_min must be positive, got {self.dt_min}")
+        if not _is_int(self.rows) or not _is_int(self.cols) or self.rows <= 0 or self.cols <= 0:
+            raise ValueError(f"Grid rows/cols must be positive ints, got ({self.rows!r}, {self.cols!r})")
+        if not _is_fin(self.cell_m) or float(self.cell_m) <= 0.0:
+            raise ValueError(f"cell_m must be finite positive, got {self.cell_m!r}")
+        if not _is_fin(self.dt_min) or float(self.dt_min) <= 0.0:
+            raise ValueError(f"dt_min must be finite positive, got {self.dt_min!r}")
+        if not _is_fin(self.origin_x) or not _is_fin(self.origin_y):
+            raise ValueError(f"origin_x/origin_y must be finite, got ({self.origin_x!r}, {self.origin_y!r})")
 
     @property
     def shape(self) -> tuple[int, int]:
@@ -72,8 +83,14 @@ class WeatherGenConfig:
     wind_from_deg_after: float = 315.0
 
     def __post_init__(self) -> None:
-        if self.duration_steps <= 0:
-            raise ValueError(f"duration_steps must be positive, got {self.duration_steps}")
+        if not _is_int(self.duration_steps) or self.duration_steps <= 0:
+            raise ValueError(f"duration_steps must be positive int, got {self.duration_steps!r}")
+        if not _is_int(self.wind_shift_step) or self.wind_shift_step < 0:
+            raise ValueError(f"wind_shift_step must be non-negative int, got {self.wind_shift_step!r}")
+        if not _is_fin(self.base_rh_pct) or not (0.0 <= float(self.base_rh_pct) <= 100.0):
+            raise ValueError(f"base_rh_pct must be in [0, 100], got {self.base_rh_pct!r}")
+        if not _is_fin(self.base_wind_ms) or float(self.base_wind_ms) < 0.0:
+            raise ValueError(f"base_wind_ms must be finite >= 0, got {self.base_wind_ms!r}")
 
 
 @dataclass(frozen=True)
@@ -82,8 +99,8 @@ class SpatialCVConfig:
     block_cols: int = 16
 
     def __post_init__(self) -> None:
-        if self.block_rows <= 0 or self.block_cols <= 0:
-            raise ValueError("Spatial CV block dimensions must be positive")
+        if not _is_int(self.block_rows) or not _is_int(self.block_cols) or self.block_rows <= 0 or self.block_cols <= 0:
+            raise ValueError("Spatial CV block dimensions must be positive ints")
 
 
 @dataclass(frozen=True)
@@ -97,8 +114,8 @@ class PipelineConfig:
     spatial_cv: SpatialCVConfig = field(default_factory=SpatialCVConfig)
 
     def __post_init__(self) -> None:
-        if self.seed < 0 or self.seed >= (1 << 64):
-            raise ValueError(f"seed must fit in uint64, got {self.seed}")
+        if not _is_int(self.seed) or self.seed < 0 or self.seed >= (1 << 64):
+            raise ValueError(f"seed must be uint64 int, got {self.seed!r}")
 
 
 def load_yaml(path: str | Path) -> dict[str, Any]:

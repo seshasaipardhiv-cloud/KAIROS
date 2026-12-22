@@ -17,10 +17,15 @@ def compute_calibration(
     n_bins: int = 10,
 ) -> tuple[float, list[dict[str, float]]]:
     """Compute Expected Calibration Error (ECE) and reliability bins."""
+    if isinstance(n_bins, bool) or int(n_bins) < 1:
+        raise ValueError(f"n_bins must be >= 1, got {n_bins!r}")
     yt = np.asarray(y_true, dtype=np.float64)
-    yp = np.clip(np.asarray(y_prob, dtype=np.float64), 0.0, 1.0)
-    if yt.size == 0:
-        return 0.0, []
+    yp_raw = np.asarray(y_prob, dtype=np.float64)
+    if yt.size == 0 or yp_raw.size == 0:
+        return float("nan"), []
+    if not (np.all(np.isfinite(yt)) and np.all(np.isfinite(yp_raw))):
+        raise ValueError("compute_calibration requires finite y_true and y_prob")
+    yp = np.clip(yp_raw, 0.0, 1.0)
     edges = np.linspace(0.0, 1.0, int(n_bins) + 1)
     ece = 0.0
     bins: list[dict[str, float]] = []
@@ -58,6 +63,10 @@ def score_event_track_a(
         raise ValueError(
             f"Rejected upsampled label for event '{event.event_id}': "
             f"label_res_m={event.label_res_m} < native_res_m={event.native_res_m}"
+        )
+    if float(fine_cell_m) > float(event.native_res_m) + 1e-6:
+        raise ValueError(
+            f"fine_cell_m={fine_cell_m} must not be coarser than event native_res_m={event.native_res_m}"
         )
 
     # Cross-check event label grid shape against expected coarse shape implied by native_res_m
@@ -121,9 +130,9 @@ def score_event_track_a(
 
     inter = int(np.sum((y_true == 1) & (y_pred == 1)))
     union = int(np.sum((y_true == 1) | (y_pred == 1)))
-    iou = float(inter / union) if union > 0 else 1.0
+    iou = float(inter / union) if union > 0 else float("nan")
     denom = int(np.sum(y_true) + np.sum(y_pred))
-    dice = float(2.0 * inter / denom) if denom > 0 else 1.0
+    dice = float(2.0 * inter / denom) if denom > 0 else float("nan")
     brier = float(np.mean((pred_prob - y_true) ** 2))
     ece, cal_bins = compute_calibration(y_true, pred_prob, n_bins=10)
 
@@ -136,8 +145,8 @@ def score_event_track_a(
         "n_observed_cells": n_obs,
         "n_masked_excluded": n_masked,
         "pr_auc": round(pr_auc, 6) if np.isfinite(pr_auc) else float("nan"),
-        "iou": round(iou, 6),
-        "dice": round(dice, 6),
+        "iou": round(iou, 6) if np.isfinite(iou) else float("nan"),
+        "dice": round(dice, 6) if np.isfinite(dice) else float("nan"),
         "brier": round(brier, 6),
         "ece": round(ece, 6),
         "calibration_bins": cal_bins,
@@ -150,13 +159,16 @@ def split_events_disjoint(
     seed: int = 0,
 ) -> tuple[list[EventRecord], list[EventRecord]]:
     """Deterministic event-ID disjoint split."""
+    if not (0.0 < float(test_fraction) < 1.0):
+        raise ValueError(f"test_fraction must be in (0, 1), got {test_fraction}")
     if not events:
         return [], []
     event_ids = sorted({e.event_id for e in events})
+    if len(event_ids) < 2:
+        raise ValueError(f"split_events_disjoint requires at least 2 distinct events, got {len(event_ids)}")
     rng = np.random.Generator(np.random.PCG64(int(seed)))
     perm = list(rng.permutation(len(event_ids)))
-    n_test = max(1, int(round(len(event_ids) * float(test_fraction))))
-    n_test = min(n_test, len(event_ids) - 1) if len(event_ids) > 1 else 1
+    n_test = max(1, min(len(event_ids) - 1, int(round(len(event_ids) * float(test_fraction)))))
     test_ids = {event_ids[i] for i in perm[:n_test]}
     train = [e for e in events if e.event_id not in test_ids]
     test = [e for e in events if e.event_id in test_ids]
@@ -168,6 +180,8 @@ def split_events_forward_in_time(
     test_fraction: float = 0.25,
 ) -> tuple[list[EventRecord], list[EventRecord]]:
     """Strict chronological forward-in-time split on distinct timestamps (max train < min test)."""
+    if not (0.0 < float(test_fraction) < 1.0):
+        raise ValueError(f"test_fraction must be in (0, 1), got {test_fraction}")
     if not events:
         return [], []
     unique_t = sorted({float(e.t_min) for e in events})

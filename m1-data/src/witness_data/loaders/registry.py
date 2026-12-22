@@ -16,6 +16,8 @@ LoaderFn = Callable[[Path], dict[str, Any]]
 MAGIC_SIGNATURES: list[tuple[bytes, str]] = [
     (b"II*\x00", "geotiff"),
     (b"MM\x00*", "geotiff"),
+    (b"II+\x00", "geotiff"),
+    (b"MM\x00+", "geotiff"),
     (b"\x89HDF\r\n\x1a\n", "netcdf"),
     (b"CDF\x01", "netcdf"),
     (b"CDF\x02", "netcdf"),
@@ -59,8 +61,16 @@ def sniff_format(path: str | Path) -> str:
     for sig, fmt in MAGIC_SIGNATURES:
         if header.startswith(sig):
             return fmt
-    if header.startswith(b"PK\x03\x04") and fp.suffix.lower() == ".npz":
-        return "npz"
+    if header.startswith(b"PK\x03\x04"):
+        if fp.suffix.lower() == ".npz":
+            return "npz"
+        import zipfile
+        try:
+            with zipfile.ZipFile(fp, "r") as zf:
+                if any(name.endswith(".npy") for name in zf.namelist()):
+                    return "npz"
+        except (zipfile.BadZipFile, OSError):
+            pass
     ext = fp.suffix.lower()
     if ext in EXT_MAP:
         return EXT_MAP[ext]

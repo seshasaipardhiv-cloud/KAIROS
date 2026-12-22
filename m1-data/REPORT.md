@@ -25,7 +25,18 @@ From `docs/model_cards/` (3 synthetic dev events in whole-event CV with isotonic
 ## Known Gaps / Open Questions
 
 - Real external wildfire datasets (PyroStack, GOFER, Global Fire Atlas, VIIRS) are not bundled offline; synthetic stand-ins explicitly tagged `tag=simulated` are shipped until real subsets & license reviews are staged (`QUESTIONS.md` Q7).
+- `tools/run_predict.py` uses synthetic demo labels (`physics_hazard_index + N(0, 0.03)`, `tag=simulated`) to validate pipeline/calibration/conformal wiring until real-event masks or `m2-physics` traces are staged (`QUESTIONS.md` Q10).
+- `Observation.json` encodes masked cells (`mask == 0`) as `null` (`NaN` in NumPy) per `CONTRACT_v0.1.md` §9; `m4-platform`'s `observation.schema.json` currently rejects `null` (`QUESTIONS.md` Q9).
 - `.github/workflows/ci.yml` does not yet install `m1-data/requirements.txt` (cannot be edited by M1; tracked in `QUESTIONS.md` Q6).
 - `weather_meta.json`, `Scenario.json` sub-keys, `fuel_id` taxonomy, `Observation.json` array encoding, `ArrivalFields.npz` non-engine quantiles, and trust-map formula weights are documented with temporary standalone defaults in `QUESTIONS.md` (Q1–Q5, Q8).
 - NetCDF-4/HDF5 writing requires `h5py` or `netCDF4` (not installed locally); NetCDF-3 classic (`CDF\x01`) is active via `scipy.io.netcdf_file`.
 - Windows host has no `make` binary installed; Linux/CI `Makefile` targets mirror the exact PowerShell `python -m unittest` commands verified locally.
+
+## Deep Audit Hardening
+
+Additional edge-case fixes applied and covered by regression tests (`tests/test_regressions.py`):
+- **Schema & units:** tightened `configs/schema_map.yaml` (`min_confidence: 0.82`, narrower `fuel_load`/`exposure` regexes), added `degf`/`degk`/`degc`, `m_s`, `t_ha`/`kg_m2` hints, `fuel_load_kgm2`/`canopy_cover`/`m_dead` conversions, and `unit_ambiguities` logging.
+- **Contract & provenance:** strict non-bool validators for `validate_meta`, `validate_weather` (non-empty `t_min`), `validate_scenario` (bounds, non-empty `ignitions`/`units`), and `validate_arrival_fields` (no `NaN`/`-inf`/negative, `p20 <= p50 <= p80`); `get_code_version()` marks dirty trees `-dirty`; `run_pipeline.py` preserves `tag="simulated"` whenever any input metadata layer is simulated and applies sentinel-imputation penalty to `trust`.
+- **Cleaning & regridding:** `t_min` span OOM guard (`<= 1_000_000` steps), invalid `wind_to_deg` wrap counting, `precip_spread_long` flagging, union of all CSV row keys, origin-aware `regrid_area_weighted`, NaN/sentinel sanitization on `fuel_id` and masks, bridge priority (`road_mask` clears `water_mask`).
+- **Audit & loaders:** broader `UNIT_NAME_HINTS` and time column detection, sentinel `t_min` excluded from keyed duplicates, GeoTIFF `nodata` accounting and IFD/payload/single-band validation, BigTIFF magic signatures, safe `.npz` context cleanup on corrupt files, JSON `bool` exclusion, NetCDF-3 `bool_`/`uint16` mapping, `int64`/`uint32`/`uint64` rejection, and CF `_FillValue`/`scale_factor`/`add_offset` unpacking.
+- **Obs, events, predict & gates:** validated `observe()` config bounds and caller `cell_m` precedence; `obs_values` `[0, 1]` validation on load; `score_event_track_a` rejects `fine_cell_m > native_res_m`; synthetic stand-ins honestly clamp effective resolution to `max(nominal_native_res_m, cell_m)`; `split_events_disjoint` requires `>= 2` distinct events; expanded forbidden coordinate regexes; `spatial_block_splits` positive block validation; non-overlapping `forward_chaining_splits` windows; finite checks in `split_conformal_risk_control`; hardened `check_model_cards.py` and `verify_no_network.py` scanners (including dynamic imports and shell network commands).
