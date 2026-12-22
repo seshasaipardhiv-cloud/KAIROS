@@ -42,6 +42,8 @@
     currentSynth: null,
     lastForecast: null,
     lastPlan: null,
+    planSource: "auto",
+    fcParams: { model_id: null, n_steps: 6, n_members: 24, seed: 42 },
     scenBaseline: null,
     scenModified: null,
     evFilter: { q: "", region: "all", split: "all", evalOnly: false },
@@ -347,17 +349,18 @@
 
     async runPlanner() {
       let rows = 24, cols = 24, cellM = 100, burnCells = [], assets = [], arrP20 = null, maxByram = 620, lon0 = null, lat0 = null;
-      if (this.lastForecast && this.lastForecast.burn_prob) {
+      const useScenario = (this.planSource === "scenario" && this.scenModified) || (this.planSource !== "forecast" && !this.lastForecast && this.scenModified);
+      if (!useScenario && this.lastForecast && this.lastForecast.burn_prob) {
         rows = this.lastForecast.rows; cols = this.lastForecast.cols; cellM = this.lastForecast.cell_m;
         lon0 = this.lastForecast.lon0; lat0 = this.lastForecast.lat0;
         arrP20 = this.lastForecast.arr_p20 || null;
-        maxByram = this.lastForecast.max_byram_kw_m || 620;
+        maxByram = this.lastForecast.max_byram_kw_m ?? 620;
         for (let r = 0; r < rows; r++) for (let c = 0; c < cols; c++) if (this.lastForecast.burn_prob[r * cols + c] >= 0.5) burnCells.push([r, c]);
         assets = [[Math.max(1, Math.floor(rows * 0.2)), Math.min(cols - 2, Math.floor(cols * 0.8))], [Math.min(rows - 2, Math.floor(rows * 0.8)), Math.min(cols - 2, Math.floor(cols * 0.82))]];
       } else if (this.scenModified) {
         rows = this.scenModified.rows; cols = this.scenModified.cols; cellM = this.scenModified.cell_m;
         arrP20 = this.scenModified.arr_p20 || null;
-        maxByram = this.scenModified.max_byram_kw_m || 620;
+        maxByram = this.scenModified.max_byram_kw_m ?? 620;
         for (let r = 0; r < rows; r++) for (let c = 0; c < cols; c++) if (this.scenModified.burn_prob[r * cols + c] >= 0.5) burnCells.push([r, c]);
         assets = [[Math.floor(rows * 0.25), cols - 3], [Math.floor(rows * 0.7), cols - 3]];
       } else {
@@ -413,7 +416,7 @@
       }
       if (route === "replay") {
         const f = document.getElementById("frame-replay");
-        if (!f.src) f.src = "kairos_master.html";
+        if (!f.src) f.src = "replay.html";
       }
     },
 
@@ -451,8 +454,10 @@
       document.getElementById("dash-region-filter").addEventListener("change", (e) => { this.populateDashSelector(e.target.value); });
       document.getElementById("dash-event-select").addEventListener("change", (e) => { this.selectEvent(e.target.value, false); });
       document.getElementById("btn-quick-forecast").addEventListener("click", async () => {
-        document.getElementById("dash-fcst-status").textContent = "Running Rothermel Ens24…";
-        await this.runForecast({ model_id: "rothermel_ens24_pt_cal_k040", n_steps: 6, n_members: 24, seed: 42 });
+        const meta = this.getSelectedMeta();
+        const modelId = meta && meta.dataset_id === "nwe_fire_perimeters" ? "rothermel_ens24_raw" : "rothermel_ens24_pt_cal_k040";
+        document.getElementById("dash-fcst-status").textContent = `Running ${modelId}…`;
+        await this.runForecast({ model_id: modelId, n_steps: 6, n_members: 24, seed: 42 });
       });
 
       // Global search dropdown

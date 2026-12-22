@@ -105,7 +105,7 @@
       <span class="badge sim">Simulated Benchmark Data</span>
       <span class="badge ok" id="badge-leak">Leakage Audit: Loading…</span>
       <span class="badge blind" id="badge-blind">Inference Mode</span>
-      <a class="badge" href="replay.html" style="text-decoration:none; color:var(--text);">← Main Replay UI</a>
+      <a class="badge" href="replay.html" target="_top" style="text-decoration:none; color:var(--text);">← Main Replay UI</a>
     </div>
   </header>
 
@@ -476,8 +476,12 @@
       }
 
       if (state.ovWind) {
-        const wu = ck.wind_to_u_mean, wv = ck.wind_to_v_mean;
-        const mag = Math.hypot(wu, wv);
+        // Compute wind arrow from the exact same as-of wind vector shown in the header!
+        const wa = ck.audit && ck.audit.weather_audit;
+        const wtoDeg = wa ? wa.domain_persist_wind_to_deg : null;
+        const mag = wa ? wa.domain_persist_wind_speed_ms : Math.hypot(ck.wind_to_u_mean, ck.wind_to_v_mean);
+        const wu = wtoDeg != null ? mag * Math.sin((wtoDeg * Math.PI) / 180) : ck.wind_to_u_mean;
+        const wv = wtoDeg != null ? mag * Math.cos((wtoDeg * Math.PI) / 180) : ck.wind_to_v_mean;
         if (mag > 0.1) {
           const cx = w - 62, cy = 78;
           const len = Math.min(34, 14 + mag * 1.4);
@@ -763,20 +767,21 @@
       document.getElementById("k-rel").textContent = aud.mean_reliability.toFixed(2);
       document.getElementById("cap-readout").textContent = `${dec.capacity_cells_allocated}/${dec.capacity_cells_available} cells • ${dec.n_feasible_60m}/6 ≤60m`;
 
-      // Units
+      // Units (HTML-escaped to prevent XSS)
+      const escHtml = (s) => String(s ?? "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
       const ul = document.getElementById("unit-list");
       ul.innerHTML = dec.units.map((u) => {
-        const tag = u.action === "hold" ? "HOLD" : u.action.toUpperCase();
+        const tag = u.action === "hold" ? "HOLD" : String(u.action).toUpperCase();
         const col = u.action === "direct_attack" ? "var(--accent)" : (u.action === "build_line" ? "var(--teal)" : "var(--muted)");
         return `<div class="unit-item">
-          <div class="u-top"><span>${u.unit_id} (${u.start_cell}) → ${u.target_cell}</span><span style="color:${col};">${tag}</span></div>
-          <div class="u-meta">Travel: ${u.travel_time_min.toFixed(1)} min (${u.feasible_within_30m ? "≤30m ✓" : (u.feasible_within_60m ? "≤60m ✓" : ">60m")}) • Cap: ${(u.allocated_cells || []).length}/${u.capacity_cells} • Cooldown: ${u.cooldown_min}m</div>
-          <div class="u-meta" style="margin-top:2px;">${u.rationale}</div>
+          <div class="u-top"><span>${escHtml(u.unit_id)} (${escHtml(u.start_cell)}) → ${escHtml(u.target_cell)}</span><span style="color:${col};">${escHtml(tag)}</span></div>
+          <div class="u-meta">Travel: ${Number(u.travel_time_min).toFixed(1)} min (${u.feasible_within_30m ? "≤30m ✓" : (u.feasible_within_60m ? "≤60m ✓" : ">60m")}) • Cap: ${(u.allocated_cells || []).length}/${escHtml(u.capacity_cells)} • Cooldown: ${escHtml(u.cooldown_min)}m</div>
+          <div class="u-meta" style="margin-top:2px;">${escHtml(u.rationale)}</div>
         </div>`;
       }).join("");
 
       legendGradient(state.layer);
-      renderGridToCanvas(document.getElementById("offline-canvas"), 640, 640, 1.0, true);
+      renderGridToCanvas(document.getElementById("offline-canvas"), 640, 640, state.opacity, true);
       renderTimelines();
 
       const offC = document.getElementById("offline-canvas");
@@ -815,8 +820,9 @@
         ["M2 Burning (Hybrid)", "4F Spatial", es.spatial_block_cv.burning_now.hybrid.pr_auc, es.spatial_block_cv.burning_now.hybrid.roc_auc, es.spatial_block_cv.burning_now.hybrid.brier],
         ["M3 +60m (Hybrid)", "4F Spatial", es.spatial_block_cv.new_affected_6.hybrid.pr_auc, es.spatial_block_cv.new_affected_6.hybrid.roc_auc, es.spatial_block_cv.new_affected_6.hybrid.brier],
       ];
+      const escCell = (s) => String(s ?? "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
       document.querySelector("#eval-table tbody").innerHTML = rows.map((r) =>
-        `<tr><td>${r[0]}</td><td>${r[1]}</td><td>${r[2] ?? "—"}</td><td>${r[3] ?? "—"}</td><td>${r[4] ?? "—"}</td></tr>`
+        `<tr><td>${escCell(r[0])}</td><td>${escCell(r[1])}</td><td>${escCell(r[2] ?? "—")}</td><td>${escCell(r[3] ?? "—")}</td><td>${escCell(r[4] ?? "—")}</td></tr>`
       ).join("");
       document.getElementById("eval-foot").textContent = `Trained on ${es.device} (torch ${es.torch_version}). Single labelled scenario (CAL01); t=66 is a development diagnostic checkpoint (inspected during Run 1→Run 2 SMC bug fix, not an untouched blind test). Synthetic benchmark only.`;
     }
@@ -851,6 +857,7 @@
         state.opacity = parseFloat(e.target.value);
         document.getElementById("op-val").textContent = `${Math.round(state.opacity * 100)}%`;
         if (state.mapMode === "gmaps" && gmapOverlay) gmapOverlay.draw();
+        else renderGridToCanvas(document.getElementById("offline-canvas"), 640, 640, state.opacity, true);
       });
 
       document.getElementById("mode-offline").addEventListener("click", () => {
@@ -868,12 +875,18 @@
       document.getElementById("gmaps-load-btn").addEventListener("click", initOrRefreshGoogleMap);
       document.getElementById("gmaps-type").addEventListener("change", () => { if (gmap) initOrRefreshGoogleMap(); });
 
-      // Cell hover tooltip on offline canvas
+      // Cell hover tooltip on offline canvas (accounts for object-fit: contain letterboxing!)
       document.getElementById("offline-canvas").addEventListener("mousemove", (e) => {
         if (!DATA) return;
         const rect = e.target.getBoundingClientRect();
-        const c = Math.max(0, Math.min(GRID - 1, Math.floor(((e.clientX - rect.left) / rect.width) * GRID)));
-        const dispR = Math.max(0, Math.min(GRID - 1, Math.floor(((e.clientY - rect.top) / rect.height) * GRID)));
+        const side = Math.min(rect.width, rect.height);
+        const offX = (rect.width - side) * 0.5;
+        const offY = (rect.height - side) * 0.5;
+        const fx = (e.clientX - rect.left - offX) / Math.max(1, side);
+        const fy = (e.clientY - rect.top - offY) / Math.max(1, side);
+        if (fx < 0 || fx > 1 || fy < 0 || fy > 1) return;
+        const c = Math.max(0, Math.min(GRID - 1, Math.floor(fx * GRID)));
+        const dispR = Math.max(0, Math.min(GRID - 1, Math.floor(fy * GRID)));
         const dataR = GRID - 1 - dispR;
         const idx = dispR * GRID + c;
         const cellId = `C${String(dataR * GRID + c).padStart(4, "0")}`;
@@ -890,11 +903,7 @@
 
     async function boot() {
       wireEvents();
-      // Optional query param ?gmapsKey=... (user-supplied runtime key, never hardcoded)
-      const qp = new URLSearchParams(window.location.search);
-      const urlKey = qp.get("gmapsKey");
-      if (urlKey) document.getElementById("gmaps-key-input").value = urlKey;
-
+      // Do not read Google Maps API keys from URL query strings (?gmapsKey= leaks in logs/history).
       const resp = await fetch("blackout_data.json", { cache: "no-store" });
       if (!resp.ok) throw new Error(`HTTP ${resp.status} loading blackout_data.json`);
       DATA = await resp.json();

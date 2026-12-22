@@ -208,7 +208,13 @@
         </div>
       </div>
     </div>`;
-    el.querySelector("#ex-q").addEventListener("input", (e) => { app.evFilter.q = e.target.value; renderEvents(el, app); });
+    el.querySelector("#ex-q").addEventListener("input", (e) => {
+      app.evFilter.q = e.target.value;
+      const pos = e.target.selectionStart;
+      renderEvents(el, app);
+      const qEl = el.querySelector("#ex-q");
+      if (qEl) { qEl.focus(); qEl.setSelectionRange(pos, pos); }
+    });
     el.querySelector("#ex-reg").addEventListener("change", (e) => { app.evFilter.region = e.target.value; renderEvents(el, app); });
     el.querySelector("#ex-split").addEventListener("change", (e) => { app.evFilter.split = e.target.value; renderEvents(el, app); });
     el.querySelector("#ex-eval").addEventListener("change", (e) => { app.evFilter.evalOnly = e.target.checked; renderEvents(el, app); });
@@ -418,16 +424,24 @@
     mEl.addEventListener("input", () => { el.querySelector("#fc-mem-v").textContent = mEl.value; });
     el.querySelector("#fc-view-3d").addEventListener("click", () => app.navigate("dashboard"));
     const sp = el.querySelector("#fc-send-plan");
-    if (sp) sp.addEventListener("click", () => app.navigate("planner"));
+    if (sp) sp.addEventListener("click", () => { app.planSource = "forecast"; app.navigate("planner"); });
+    // Restore saved forecast parameters so running doesn't reset the form.
+    if (app.fcParams) {
+      if (app.fcParams.model_id && el.querySelector("#fc-model")) el.querySelector("#fc-model").value = app.fcParams.model_id;
+      if (app.fcParams.n_steps != null) { stEl.value = app.fcParams.n_steps; el.querySelector("#fc-steps-v").textContent = `${stEl.value} steps (${(stEl.value * 20 / 60).toFixed(1)} h)`; }
+      if (app.fcParams.n_members != null) { mEl.value = app.fcParams.n_members; el.querySelector("#fc-mem-v").textContent = mEl.value; }
+      if (app.fcParams.seed != null && el.querySelector("#fc-seed")) el.querySelector("#fc-seed").value = app.fcParams.seed;
+    }
     el.querySelector("#fc-run").addEventListener("click", async () => {
       const msg = el.querySelector("#fc-msg");
       msg.textContent = "Executing spread ensemble…";
-      await app.runForecast({
+      app.fcParams = {
         model_id: el.querySelector("#fc-model").value,
         n_steps: Number(stEl.value),
         n_members: Number(mEl.value),
         seed: Number(el.querySelector("#fc-seed").value || 42),
-      });
+      };
+      await app.runForecast(app.fcParams);
       renderForecast(el, app);
     });
     const cp = el.querySelector("#c-fc-prob");
@@ -509,7 +523,7 @@
       renderScenario(el, app);
     });
     el.querySelector("#sc-set-base").addEventListener("click", () => { if (app.scenModified) { app.scenBaseline = app.scenModified; renderScenario(el, app); } });
-    el.querySelector("#sc-to-plan").addEventListener("click", () => app.navigate("planner"));
+    el.querySelector("#sc-to-plan").addEventListener("click", () => { app.planSource = "scenario"; app.navigate("planner"); });
 
     if (baseR) drawSimCanvas(el.querySelector("#c-sc-base"), baseR.rows, baseR.cols, baseR.burn_prob, "prob", { ign: [p.ign_r, p.ign_c] });
     if (modR) drawSimCanvas(el.querySelector("#c-sc-mod"), modR.rows, modR.cols, modR.burn_prob, "prob", { ign: [p.ign_r, p.ign_c] });
@@ -608,7 +622,7 @@
         <button class="teal-btn" id="mp-open-reports">Open Full Reports →</button>
       </div>
       <div class="grid-4" style="grid-template-columns:repeat(auto-fit,minmax(170px,1fr));">
-        ${Object.entries(p6.gates).map(([k, v]) => `<div class="kpi"><div class="k">${esc(k.replace(/_/g, " "))}</div><div class="v"><span class="badge ${v.verdict === "PASS" ? "ok" : "sim"}">${esc(v.verdict)}</span></div></div>`).join("")}
+        ${Object.entries(p6.gates).map(([k, v]) => `<div class="kpi"><div class="k">${esc(k.replace(/_/g, " "))}</div><div class="v"><span class="badge ${v.verdict === "PASS" ? "ok" : "warn"}">${esc(v.verdict)}</span></div></div>`).join("")}
       </div>
       <div class="note-box warn"><b>Negative Findings Preserved:</b> (1) NW Europe <code>B0 Persistence (0.5004)</code> beats every model overall. (2) Zero-shot cross-region transfer fails both ways (<code>PT→NWE R²=-2.49</code>, <code>NWE→PT R²=-1.20</code>). (3) PT eval <code>Δ Soft IoU=+0.0106</code> CI95 crosses 0. (4) <code>gpu_training_verified=false</code> (${esc(g6.execution_mode_label)}).</div>
       <div class="grid-2">
@@ -693,6 +707,7 @@
   // -------------------- 8. Research & Validation -------------------- //
   async function renderResearch(el, app) {
     if (!app.reportsCatalog) { el.innerHTML = `<div class="page-wrap"><div class="empty-state">Reports catalog missing.</div></div>`; return; }
+    const reqSeq = (app._repSeq = (app._repSeq || 0) + 1);
     const cats = ["All", ...new Set(app.reportsCatalog.map((r) => r.category))];
     const curCat = app.repCat || "All";
     const list = curCat === "All" ? app.reportsCatalog : app.reportsCatalog.filter((r) => r.category === curCat);
@@ -709,6 +724,7 @@
         bodyMd = (app.reportsBody && app.reportsBody[curDoc]) || "";
       }
     }
+    if (app._repSeq !== reqSeq) return; // Discard stale async response
     el.innerHTML = `<div class="page-wrap">
       <div class="page-head">
         <div><h2>Research &amp; Validation Library</h2><div class="sub">${app.reportsCatalog.length} preserved Markdown research reports across 10 scientific categories (read-only)</div></div>
@@ -778,10 +794,19 @@
           <td style="font-size:10.5px;color:var(--muted);">${esc(m.note)}</td>
         </tr>`).join("")}</tbody>
       </table></div></div>
-      <div class="card"><div class="card-head"><h3>Preserved Unified Registry v2 Entries (${mc.registry_summary.preserved_v1_count} v1 + ${mc.registry_summary.phase5_count} P5 + ${mc.registry_summary.phase5_1_count} P5.1)</h3></div><div class="card-body" style="max-height:380px;overflow-y:auto;"><table>
+      ${(() => {
+        const fr = mc.full_registry || {};
+        const allModels = [
+          ...(fr.preserved_v1_models || []).map((m) => ({ id: m.id, subsystem: m.subsystem, type: m.component_type, verdict: m.verdict, prov: m.provenance, wp: m.weights_present ? "Local/tracked" : "No" })),
+          ...(fr.phase5_models || []).map((m) => ({ id: m.id || m.name, subsystem: "kairos_phase5", type: m.type || "temporal", verdict: m.verdict || "PRESERVED", prov: m.provenance || "simulated-trained", wp: m.weights_present ? "Local/tracked" : "No" })),
+          ...(fr.phase5_1_components || []).map((m) => ({ id: m.id || m.name, subsystem: "kairos_phase5_1", type: m.type || "component", verdict: m.verdict || "PRESERVED", prov: m.provenance || "simulated", wp: m.weights_present ? "Local/tracked" : "No" })),
+          ...((fr.phase6_scientific_recovery && fr.phase6_scientific_recovery.components) || []).map((m) => ({ id: m.id, subsystem: m.subsystem || "kairos_phase6", type: m.component_type || "calibrated", verdict: m.verdict || "PRESERVED", prov: m.provenance || "real_data", wp: "Formula/Config" })),
+        ];
+        return `<div class="card"><div class="card-head"><h3>Preserved Unified Registry v2 Entries (${allModels.length} total: ${mc.registry_summary.preserved_v1_count} v1 + ${mc.registry_summary.phase5_count} P5 + ${mc.registry_summary.phase5_1_count} P5.1 + P6)</h3></div><div class="card-body" style="max-height:380px;overflow-y:auto;"><table>
         <thead><tr><th>ID</th><th>Subsystem</th><th>Type</th><th>Verdict</th><th>Provenance</th><th>Weights Present</th></tr></thead>
-        <tbody>${(mc.full_registry.preserved_v1_models || []).map((m) => `<tr><td><code>${esc(m.id)}</code></td><td>${esc(m.subsystem)}</td><td>${esc(m.component_type)}</td><td><span class="badge ${String(m.verdict).includes("KEEP") || String(m.verdict).includes("KEPT") || String(m.verdict).includes("VALID") || String(m.verdict).includes("SURVIVE") ? "ok" : "sim"}">${esc(m.verdict)}</span></td><td>${esc(m.provenance)}</td><td>${m.weights_present ? "Local/tracked" : "No"}</td></tr>`).join("")}</tbody>
-      </table></div></div>
+        <tbody>${allModels.map((m) => `<tr><td><code>${esc(m.id)}</code></td><td>${esc(m.subsystem)}</td><td>${esc(m.type)}</td><td><span class="badge ${String(m.verdict).includes("KEEP") || String(m.verdict).includes("KEPT") || String(m.verdict).includes("VALID") || String(m.verdict).includes("SURVIVE") || String(m.verdict).includes("PASS") ? "ok" : "warn"}">${esc(m.verdict)}</span></td><td>${esc(m.prov)}</td><td>${esc(m.wp)}</td></tr>`).join("")}</tbody>
+      </table></div></div>`;
+      })()}
     </div>`;
   }
 

@@ -199,12 +199,12 @@
     }
 
     sampleElevationM(lon, lat, fetchIfMissing = false) {
-      if (!TILE_SOURCES[this.basemap] || !TILE_SOURCES[this.basemap].useDem || this.pitchDeg < 4) return 0;
+      if (!TILE_SOURCES[this.basemap] || !TILE_SOURCES[this.basemap].useDem || this.pitchDeg < 4) return null;
       const z = this.demZoom;
       const [fx, fy] = lonLatToWorldTile(lon, lat, z);
       const tx = Math.floor(fx), ty = Math.floor(fy);
       const rec = fetchIfMissing ? this._getDemTile(z, tx, ty) : this.demCache.get(`${z}/${tx}/${ty}`);
-      if (!rec || rec.status !== "ok" || !rec.data) return 0;
+      if (!rec || rec.status !== "ok" || !rec.data) return null;
       const ux = Math.min(255, Math.max(0, (fx - tx) * 255));
       const uy = Math.min(255, Math.max(0, (fy - ty) * 255));
       const ix = Math.floor(ux), iy = Math.floor(uy);
@@ -222,7 +222,7 @@
     elevZ(lon, lat) {
       if (!TILE_SOURCES[this.basemap] || !TILE_SOURCES[this.basemap].useDem || this.pitchDeg < 4) return 0;
       const h = this.sampleElevationM(lon, lat, false);
-      if (h === 0 && this.demMinElevM === null) return 0;
+      if (h === null) return 0;
       return (h - this.demBaseElevM) * this.terrainExag;
     }
 
@@ -383,7 +383,8 @@
         const loc = this.screenToLocal(sx, sy);
         if (loc && this.eventMeta && this.eventMeta.lon != null) {
           const [lo, la] = this.toLonLat(loc[0], loc[1]);
-          const elev = this.demMinElevM !== null ? Math.round(this.sampleElevationM(lo, la, false)) : null;
+          const elevRaw = this.demMinElevM !== null ? this.sampleElevationM(lo, la, false) : null;
+          const elev = elevRaw !== null ? Math.round(elevRaw) : null;
           this.onHover({ sx, sy, lon: lo, lat: la, elevM: elev, step: this._hitTestStep(lo, la) });
         } else {
           this.onHover(null);
@@ -640,7 +641,9 @@
           const [lo0, la0] = this.toLonLat(x0, y0);
           const [lo1, la1] = this.toLonLat(x1, y1);
           const a = Math.min(0.92, (0.28 + pVal * 0.65) * this.opacity);
-          if (this.layers.model_forecast) {
+          const drawFcst = this.layers.model_forecast;
+          const drawUnc = this.layers.uncertainty_env && pVal >= 0.08 && pVal <= 0.68;
+          if (drawFcst || drawUnc) {
             const p00 = this.project(x0, y0, this.elevZ(lo0, la0) + 18);
             const p10 = this.project(x1, y0, this.elevZ(lo1, la0) + 18);
             const p11 = this.project(x1, y1, this.elevZ(lo1, la1) + 18);
@@ -649,13 +652,15 @@
             ctx.beginPath();
             ctx.moveTo(p00[0], p00[1]); ctx.lineTo(p10[0], p10[1]);
             ctx.lineTo(p11[0], p11[1]); ctx.lineTo(p01[0], p01[1]); ctx.closePath();
-            let col;
-            if (pVal > 0.72) col = `rgba(255, 118, 46, ${a})`;
-            else if (pVal > 0.35) col = `rgba(232, 78, 56, ${a * 0.92})`;
-            else col = `rgba(116, 178, 245, ${a * 0.85})`;
-            ctx.fillStyle = col;
-            ctx.fill();
-            if (this.layers.uncertainty_env && pVal >= 0.08 && pVal <= 0.68) {
+            if (drawFcst) {
+              let col;
+              if (pVal > 0.72) col = `rgba(255, 118, 46, ${a})`;
+              else if (pVal > 0.35) col = `rgba(232, 78, 56, ${a * 0.92})`;
+              else col = `rgba(116, 178, 245, ${a * 0.85})`;
+              ctx.fillStyle = col;
+              ctx.fill();
+            }
+            if (drawUnc) {
               ctx.strokeStyle = `rgba(220, 198, 255, ${0.58 * this.opacity})`;
               ctx.lineWidth = 1.0;
               ctx.stroke();
@@ -686,21 +691,32 @@
       ctx.restore();
     }
 
-    _drawSyntheticEvent(ctx) {
-      const ev = this.synthEvent;
-      if (!ev || !ev.layers_u8_b64) return;
-      const N = 32, cm = 100;
+    _getSynthDecoded(ev) {
+      if (!this._synthCache) this._synthCache = new WeakMap();
+      let cached = this._synthCache.get(ev);
+      if (cached) return cached;
       const decode = (b64) => {
         const bin = atob(b64);
         const a = new Uint8Array(bin.length);
         for (let i = 0; i < bin.length; i++) a[i] = bin.charCodeAt(i);
         return a;
       };
-      const burn = decode(ev.layers_u8_b64.burning_hyb);
-      const fcst = decode(ev.layers_u8_b64.new_60m_hyb);
-      const unc = decode(ev.layers_u8_b64.uncertainty);
-      const nb = decode(ev.layers_u8_b64.non_burnable);
-      const assets = decode(ev.layers_u8_b64.assets);
+      cached = {
+        burn: decode(ev.layers_u8_b64.burning_hyb),
+        fcst: decode(ev.layers_u8_b64.new_60m_hyb),
+        unc: decode(ev.layers_u8_b64.uncertainty),
+        nb: decode(ev.layers_u8_b64.non_burnable),
+        assets: decode(ev.layers_u8_b64.assets),
+      };
+      this._synthCache.set(ev, cached);
+      return cached;
+    }
+
+    _drawSyntheticEvent(ctx) {
+      const ev = this.synthEvent;
+      if (!ev || !ev.layers_u8_b64) return;
+      const N = 32, cm = 100;
+      const { burn, fcst, unc, nb, assets } = this._getSynthDecoded(ev);
       const half = (N * cm) / 2;
 
       for (let r = 0; r < N; r++) {
@@ -743,9 +759,24 @@
     _drawWindVectors(ctx, W, H) {
       if (!this.layers.weather_wind || !this.weatherRow || this.weatherRow[1] == null) return;
       const ws = this.weatherRow[1];
-      const wto = this.weatherRow[3] != null ? this.weatherRow[3] : 90;
-      const rad = (wto * Math.PI) / 180;
-      const vx = Math.sin(rad), vy = Math.cos(rad);
+      const wtoRaw = this.weatherRow[3];
+      if (wtoRaw == null || !Number.isFinite(wtoRaw)) {
+        ctx.save();
+        ctx.fillStyle = "rgba(234,180,91,0.85)";
+        ctx.font = "11px sans-serif";
+        ctx.fillText("WIND DIR: MISSING", 14, H - 78);
+        ctx.restore();
+        return;
+      }
+      // Rotate world wind-to vector by camera yawDeg and foreshorten by cos(pitchDeg).
+      const rad = (wtoRaw * Math.PI) / 180;
+      const wx = Math.sin(rad), wy = Math.cos(rad);
+      const yaw = (this.yawDeg * Math.PI) / 180;
+      const cy = Math.cos(yaw), sy = Math.sin(yaw);
+      const rx = wx * cy - wy * sy;
+      const ry = wx * sy + wy * cy;
+      const pitchScale = Math.max(0.28, Math.cos((this.pitchDeg * Math.PI) / 180));
+      const vx = rx, vy = ry * pitchScale;
       const len = Math.min(26, 8 + ws * 2.2);
       ctx.save();
       ctx.strokeStyle = "rgba(180,218,255,0.52)";
@@ -754,10 +785,10 @@
       for (let r = 0; r < rows; r++) {
         for (let c = 0; c < cols; c++) {
           const sx = (c + 0.5 + (this.windPhase - 0.5) * vx * 0.45) * (W / cols);
-          const sy = (r + 0.5 - (this.windPhase - 0.5) * vy * 0.45) * (H / rows);
-          if (sy < 68 || sy > H - 68) continue;
-          const ex = sx + vx * len, ey = sy - vy * len * 0.65;
-          ctx.beginPath(); ctx.moveTo(sx, sy); ctx.lineTo(ex, ey); ctx.stroke();
+          const syP = (r + 0.5 - (this.windPhase - 0.5) * vy * 0.45) * (H / rows);
+          if (syP < 68 || syP > H - 68) continue;
+          const ex = sx + vx * len, ey = syP - vy * len;
+          ctx.beginPath(); ctx.moveTo(sx, syP); ctx.lineTo(ex, ey); ctx.stroke();
           ctx.fillStyle = "rgba(180,218,255,0.68)";
           ctx.beginPath(); ctx.arc(ex, ey, 1.8, 0, Math.PI * 2); ctx.fill();
         }
