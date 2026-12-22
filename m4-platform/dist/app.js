@@ -158,7 +158,11 @@
       const pred = this.preds74[meta.event_id];
       const latestModel = pred && pred.phase6_ros_cal
         ? `T2b-cal q50=${pred.phase6_ros_cal.q50_ha} ha`
-        : pred ? `T2b raw q50=${((pred.ens24_q05_ha + pred.ens24_q95_ha) / 2).toFixed(0)} ha` : "Not in 74-event bench";
+        : pred
+          ? (pred.ens24_q50_ha != null
+            ? `T2b raw q50=${pred.ens24_q50_ha} ha`
+            : `T2b raw q05–q95=${pred.ens24_q05_ha}–${pred.ens24_q95_ha} ha`)
+          : "Not in 74-event bench";
       const kv = [
         ["Event ID", meta.event_id],
         ["Region", meta.region],
@@ -257,16 +261,40 @@
           };
         } else {
           const wRows = wxObj.rows;
+          const dtMin = 20;
           const ts0 = ((s0.t_utc || (this.currentGeo.steps.find((st) => st.t_utc) || {}).t_utc || "")).slice(0, 13);
           let startIdx = wRows.findIndex((rw) => String(rw[0]).slice(0, 13) === ts0);
           if (startIdx < 0) startIdx = Math.max(0, Math.floor(wRows.length / 2));
+          const lerp = (a, b, f) => a + (b - a) * f;
+          const lerpDeg = (a, b, f) => {
+            const ra = (a * Math.PI) / 180, rb = (b * Math.PI) / 180;
+            const s = lerp(Math.sin(ra), Math.sin(rb), f);
+            const c = lerp(Math.cos(ra), Math.cos(rb), f);
+            return (((Math.atan2(s, c) * 180) / Math.PI) + 360) % 360;
+          };
           const baseWeather = Array.from({ length: opts.n_steps }, (_, k) => {
-            const rw = wRows[Math.min(wRows.length - 1, startIdx + k)];
-            return { ws_ms: rw[1] ?? 3.5, wto_deg: rw[3] ?? 90, temp_c: rw[4] ?? 24, rh_pct: rw[5] ?? 40, precip_mm: rw[6] ?? 0 };
+            // ERA5 rows are hourly; step k advances by dtMin minutes.
+            const hrPos = startIdx + (k * dtMin) / 60;
+            const i0 = Math.min(wRows.length - 1, Math.floor(hrPos));
+            const i1 = Math.min(wRows.length - 1, i0 + 1);
+            const f = hrPos - Math.floor(hrPos);
+            const r0 = wRows[i0], r1 = wRows[i1];
+            const ws0 = r0[1] ?? 3.5, ws1 = r1[1] ?? ws0;
+            const wd0 = r0[3] ?? 90, wd1 = r1[3] ?? wd0;
+            const t0 = r0[4] ?? 24, t1 = r1[4] ?? t0;
+            const rh0 = r0[5] ?? 40, rh1 = r1[5] ?? rh0;
+            const p0 = r0[6] ?? 0, p1 = r1[6] ?? p0;
+            return {
+              ws_ms: lerp(ws0, ws1, f),
+              wto_deg: lerpDeg(wd0, wd1, f),
+              temp_c: lerp(t0, t1, f),
+              rh_pct: lerp(rh0, rh1, f),
+              precip_mm: lerp(p0, p1, f),
+            };
           });
           const [kRos, sig] = opts.model_id === "rothermel_ens24_pt_cal_k040" ? [0.40, 0.35] : [1.0, 0.18];
           const out = window.KAIROSEngine.runEnsembleForecast({
-            rows, cols, cellM, dtMin: 20, nSteps: opts.n_steps, initMask: mask, baseWeather,
+            rows, cols, cellM, dtMin, nSteps: opts.n_steps, initMask: mask, baseWeather,
             fuelId: 2, fuelLoad: 0.85, slopeRad: 0.05, aspRad: 0,
             rosScaleMean: kRos, rosLogSigma: sig, nMembers: opts.n_members, seed: opts.seed,
           });

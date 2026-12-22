@@ -194,7 +194,7 @@
         this.demMinElevM = Math.round(mn);
         this.demMaxElevM = Math.round(mx);
         this.demBaseElevM = this.sampleElevationM(this.lon0, this.lat0, false) ?? mn;
-        this.onDemStats(`Real DEM: ${this.demMinElevM}–${this.demMaxElevM} m (AWS Terrarium)`);
+        this.onDemStats(`Visual Relief Only — Assumed/Flat Physics · DEM ${this.demMinElevM}–${this.demMaxElevM} m (AWS Terrarium)`);
       }
     }
 
@@ -316,9 +316,9 @@
       this.tileFailedCount = 0;
       if (mode === "dark_vector" || mode === "flat_grid") {
         this.onTileStatus(null);
-        this.onDemStats("Offline flat reference plane (0 external requests)");
+        this.onDemStats("Visual Relief Only — Assumed/Flat Physics (0 external requests)");
       } else {
-        this.onDemStats("Loading real DEM terrain tiles (AWS Terrarium)…");
+        this.onDemStats("Loading DEM terrain tiles (Visual Relief Only — Assumed/Flat Physics)…");
       }
       this.requestDraw();
     }

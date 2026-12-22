@@ -1,9 +1,8 @@
-/* KAIROS Self-Contained Browser Physics & Response-Planning Engine (app_engine.js)
- * Exact port of m2-physics/py/physics.py (head_spread, directional_spread_m_min) and
- * 16-neighbor substep edge-progress propagation (m2-physics/py/engine.py), plus an
- * exact Dinic max-flow dual min-cut containment solver & M3 Byram safety gate rules.
- * Zero external dependencies. Runs 100% offline or in Render Static Site previews.
- */
+  /* Exact port of m2-physics/py/physics.py (head_spread, directional_spread_m_min) and
+   * 16-neighbor substep edge-progress propagation (m2-physics/py/engine.py), plus an
+   * exact Dinic max-flow primal node-split s-t vertex-cut solver & M3 Byram safety gate rules.
+   * Zero external dependencies. Runs 100% offline or in Render Static Site previews.
+   */
 (function (global) {
   "use strict";
 
@@ -14,11 +13,24 @@
   const KJ_KG_TO_BTU_LB = 0.429922614;
   const MPS_TO_FT_MIN = 196.8503937008;
 
+  // Aligned with m1-data/configs/fuels.yaml IDs 0..7 and m2-physics/py/physics.py physical params for 1..3.
   const FUEL_TABLE = {
-    1: { name: "Short Grass (1)", depth_m: 0.20, sav_m_inv: 5000.0, rho_p: 512.0, heat_kj: 18600.0, eff_min: 0.010, m_ext: 0.30, burn_dur_min: 20.0, default_load: 0.35 },
-    2: { name: "Shrub / Brush (2)", depth_m: 0.50, sav_m_inv: 3000.0, rho_p: 512.0, heat_kj: 18600.0, eff_min: 0.010, m_ext: 0.25, burn_dur_min: 45.0, default_load: 0.85 },
-    3: { name: "Timber Litter (3)", depth_m: 1.00, sav_m_inv: 1500.0, rho_p: 512.0, heat_kj: 18600.0, eff_min: 0.010, m_ext: 0.20, burn_dur_min: 90.0, default_load: 1.40 },
+    0: { name: "Non-burnable (0)", burnable: false, depth_m: 0.0, sav_m_inv: 0.0, rho_p: 512.0, heat_kj: 0.0, tot_min: 0.055, eff_min: 0.010, m_ext: 0.30, burn_dur_min: 0.0, default_load: 0.0 },
+    1: { name: "Grass (1)", burnable: true, depth_m: 0.20, sav_m_inv: 5000.0, rho_p: 512.0, heat_kj: 18600.0, tot_min: 0.055, eff_min: 0.010, m_ext: 0.30, burn_dur_min: 20.0, default_load: 0.45 },
+    2: { name: "Shrub (2)", burnable: true, depth_m: 0.50, sav_m_inv: 3000.0, rho_p: 512.0, heat_kj: 18600.0, tot_min: 0.055, eff_min: 0.010, m_ext: 0.25, burn_dur_min: 45.0, default_load: 1.60 },
+    3: { name: "Timber (3)", burnable: true, depth_m: 1.00, sav_m_inv: 1500.0, rho_p: 512.0, heat_kj: 18600.0, tot_min: 0.055, eff_min: 0.010, m_ext: 0.20, burn_dur_min: 90.0, default_load: 3.80 },
+    4: { name: "Litter (4)", burnable: true, depth_m: 0.15, sav_m_inv: 4000.0, rho_p: 512.0, heat_kj: 18600.0, tot_min: 0.055, eff_min: 0.010, m_ext: 0.25, burn_dur_min: 60.0, default_load: 1.10 },
+    5: { name: "Road (5)", burnable: false, depth_m: 0.0, sav_m_inv: 0.0, rho_p: 512.0, heat_kj: 0.0, tot_min: 0.055, eff_min: 0.010, m_ext: 0.25, burn_dur_min: 0.0, default_load: 0.0 },
+    6: { name: "Water (6)", burnable: false, depth_m: 0.0, sav_m_inv: 0.0, rho_p: 512.0, heat_kj: 0.0, tot_min: 0.055, eff_min: 0.010, m_ext: 1.00, burn_dur_min: 0.0, default_load: 0.0 },
+    7: { name: "Urban (7)", burnable: false, depth_m: 0.0, sav_m_inv: 0.0, rho_p: 512.0, heat_kj: 0.0, tot_min: 0.055, eff_min: 0.010, m_ext: 0.20, burn_dur_min: 0.0, default_load: 0.10 },
   };
+
+  function getFuel(fuelId) {
+    if (!Number.isInteger(fuelId) || !Object.prototype.hasOwnProperty.call(FUEL_TABLE, fuelId)) {
+      throw new Error(`Unknown fuel_id: ${fuelId}`);
+    }
+    return FUEL_TABLE[fuelId];
+  }
 
   // Exact 16-neighbor stencil matching m2-physics/py/engine.py `_NEIGHBORS`
   const NEIGHBORS_16 = [
@@ -32,29 +44,45 @@
     bearingDeg: ((Math.atan2(dc, -dr) * 180) / Math.PI + 360) % 360,
   }));
 
-  function createRng(seed) {
-    let a = (Number(seed) >>> 0) || 1;
-    return function next() {
-      a |= 0; a = (a + 0x6d2b79f5) | 0;
-      let t = Math.imul(a ^ (a >>> 15), 1 | a);
-      t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
-      return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
-    };
+  // Canonical SplitMix64 counter RNG matching m2-physics/spec/rng.md
+  const MASK64 = 0xffffffffffffffffn;
+  const SM_GAMMA = 0x9e3779b97f4a7c15n;
+  const SM_MUL1 = 0xbf58476d1ce4e5b9n;
+  const SM_MUL2 = 0x94d049bb133111ebn;
+  const TWO_POW_52 = 4503599627370496; // 2**52
+
+  function splitmix64(x) {
+    let z = (BigInt(x) + SM_GAMMA) & MASK64;
+    z = ((z ^ (z >> 30n)) * SM_MUL1) & MASK64;
+    z = ((z ^ (z >> 27n)) * SM_MUL2) & MASK64;
+    return (z ^ (z >> 31n)) & MASK64;
   }
-  function randn(rng) {
-    const u1 = Math.max(1e-12, rng());
-    const u2 = rng();
+
+  function counterNoise(seed, cellId, step, streamId) {
+    let x = splitmix64(BigInt(seed) ^ BigInt(cellId));
+    x = splitmix64(x ^ BigInt(step));
+    return splitmix64(x ^ BigInt(streamId));
+  }
+
+  function counterUniform(seed, cellId, step, streamId) {
+    const n = counterNoise(seed, cellId, step, streamId) >> 12n;
+    return (Number(n) + 0.5) / TWO_POW_52;
+  }
+
+  function counterNormal(seed, cellId, step, stream1 = 10, stream2 = 11) {
+    const u1 = counterUniform(seed, cellId, step, stream1);
+    const u2 = counterUniform(seed, cellId, step, stream2);
     return Math.sqrt(-2 * Math.log(u1)) * Math.cos(2 * Math.PI * u2);
   }
 
   function headSpread(fuelId, fuelLoadKgM2, moisture, windSpeedMs, windToDeg, slopeRad, downslopeAspectRad) {
-    const fuel = FUEL_TABLE[fuelId] || FUEL_TABLE[2];
+    const fuel = getFuel(fuelId);
     const fl = Math.max(0, Number(fuelLoadKgM2));
     const moist = Math.max(0, Number(moisture));
     const ws = Math.max(0, Number(windSpeedMs));
-    const slp = Math.min(Math.PI / 2 - 1e-6, Math.max(0, Number(slopeRad || 0)));
-    const asp = Number(downslopeAspectRad || 0);
-    if (fl <= 0 || moist >= fuel.m_ext) return { rate: 0, heading: null, rxnIntBtus: 0 };
+    const slp = Math.min(Math.PI / 2 - 1e-6, Math.max(0, Number(slopeRad ?? 0)));
+    const asp = Number(downslopeAspectRad ?? 0);
+    if (!fuel.burnable || fl <= 0 || moist >= fuel.m_ext) return { rate: 0, heading: null, rxnIntBtus: 0 };
 
     const w0 = fl * M2_TO_FT2;
     const depth = fuel.depth_m * M_TO_FT;
@@ -101,15 +129,18 @@
   }
 
   function estimateByramKwM(fuelId, fuelLoad, rateMMin) {
-    const fuel = FUEL_TABLE[fuelId] || FUEL_TABLE[2];
+    const fuel = getFuel(fuelId);
     const rMs = Math.max(0, rateMMin) / 60.0;
     return fuel.heat_kj * Math.max(0, fuelLoad) * rMs; // kJ/kg * kg/m2 * m/s = kW/m
   }
 
   function moistureFromRhTemp(rhPct, tempC, precipMm) {
-    const rh = Math.min(100, Math.max(5, Number(rhPct || 40)));
-    const tc = Number(tempC || 22);
-    const pr = Math.max(0, Number(precipMm || 0));
+    const rhVal = rhPct ?? 40;
+    const tcVal = tempC ?? 22;
+    const prVal = precipMm ?? 0;
+    const rh = Math.min(100, Math.max(5, Number(rhVal)));
+    const tc = Number(tcVal);
+    const pr = Math.max(0, Number(prVal));
     const eqm = 0.03 + 0.0021 * rh - 0.0008 * (tc - 20) + 0.04 * Math.min(pr, 3);
     return Math.min(0.42, Math.max(0.035, eqm));
   }
@@ -154,7 +185,7 @@
     fuelId, fuelLoad, moistureBase, slopeRad, aspRad, lbr, rosScale, suppressMask,
   }) {
     const N = rows * cols;
-    const fuel = FUEL_TABLE[fuelId] || FUEL_TABLE[2];
+    const fuel = getFuel(fuelId);
     const state = new Int8Array(N); // 0 unburned, 1 burning, 2 burned, 3 contained
     const arr = new Float32Array(N).fill(Infinity);
     const burnout = new Float32Array(N).fill(Infinity);
@@ -165,8 +196,6 @@
       if (suppressMask && suppressMask[i]) state[i] = 3;
       else if (initMask[i]) { state[i] = 1; arr[i] = 0; burnout[i] = fuel.burn_dur_min; }
     }
-    const subN = 2;
-    const subDt = dtMin / subN;
     let maxByram = 0;
     let headRateLast = 0;
     let headingLast = null;
@@ -177,6 +206,9 @@
       const moist = Math.max(0.02, wx.moisture != null ? wx.moisture : moistureBase);
       const h = headSpread(fuelId, fuelLoad, moist, wx.ws_ms, wx.wto_deg, slopeRad, aspRad);
       const effHead = h.rate * rosScale;
+      // Adaptive CFL substeps matching m2-physics/py/engine.py:427
+      const subN = Math.max(5, Math.ceil((effHead * dtMin) / (0.5 * cellM)));
+      const subDt = dtMin / subN;
       headRateLast = effHead;
       headingLast = h.heading;
       const byram = estimateByramKwM(fuelId, fuelLoad, effHead);
@@ -240,7 +272,7 @@
       initMask, baseWeather, fuelId = 2, fuelLoad = 0.85, slopeRad = 0.08, aspRad = 0.0,
       rosScaleMean = 0.40, rosLogSigma = 0.35, nMembers = 24, seed = 42, lbr = 2.0,
     } = opts;
-    const rng = createRng(seed);
+    const seed64 = BigInt(Math.max(0, Math.trunc(Number(seed ?? 0))));
     const N = rows * cols;
     const burnCount = new Float32Array(N);
     const arrSum = new Float32Array(N);
@@ -253,20 +285,20 @@
 
     for (let m = 0; m < nMembers; m++) {
       const ctrl = m === 0;
-      const du = ctrl ? 0 : randn(rng) * 1.4;
-      const dv = ctrl ? 0 : randn(rng) * 1.4;
-      const mMult = ctrl ? 1 : Math.min(1.85, Math.max(0.55, Math.exp(randn(rng) * 0.16)));
-      const flMult = ctrl ? 1 : Math.min(1.85, Math.max(0.55, Math.exp(randn(rng) * 0.16)));
-      const rMult = rosScaleMean * (ctrl ? 1 : Math.min(3.5, Math.max(0.25, Math.exp(randn(rng) * rosLogSigma))));
+      const du = ctrl ? 0 : counterNormal(seed64, m, 0, 10, 11) * 1.4;
+      const dv = ctrl ? 0 : counterNormal(seed64, m, 1, 10, 11) * 1.4;
+      const mMult = ctrl ? 1 : Math.min(1.85, Math.max(0.55, Math.exp(counterNormal(seed64, m, 2, 10, 11) * 0.16)));
+      const flMult = ctrl ? 1 : Math.min(1.85, Math.max(0.55, Math.exp(counterNormal(seed64, m, 3, 10, 11) * 0.16)));
+      const rMult = rosScaleMean * (ctrl ? 1 : Math.min(3.5, Math.max(0.25, Math.exp(counterNormal(seed64, m, 4, 10, 11) * rosLogSigma))));
       const res = runSingleMember({
         rows, cols, cellM, dtMin, nSteps, initMask,
         fuelId, fuelLoad: fuelLoad * flMult, slopeRad, aspRad, lbr, rosScale: rMult,
         moistureBase: 0.08,
         weatherFn: (k) => {
           const w = baseWeather[Math.min(k, baseWeather.length - 1)];
-          const rad = ((w.wto_deg || 0) * Math.PI) / 180;
-          const u = (w.ws_ms || 0) * Math.sin(rad) + du;
-          const v = (w.ws_ms || 0) * Math.cos(rad) + dv;
+          const rad = (((w.wto_deg ?? 0) * Math.PI) / 180);
+          const u = (w.ws_ms ?? 0) * Math.sin(rad) + du;
+          const v = (w.ws_ms ?? 0) * Math.cos(rad) + dv;
           const ws = Math.hypot(u, v);
           const wto = (((Math.atan2(u, v) * 180) / Math.PI) + 360) % 360;
           const moist = Math.max(0.03, moistureFromRhTemp(w.rh_pct, w.temp_c, w.precip_mm) * mMult);
@@ -299,7 +331,12 @@
       }
     }
     const sortedA = [...memberAreas].sort((a, b) => a - b);
-    const q = (p) => sortedA[Math.min(sortedA.length - 1, Math.max(0, Math.round(p * (sortedA.length - 1))))];
+    const q = (p) => {
+      const pos = p * (sortedA.length - 1);
+      const lo = Math.floor(pos);
+      const hi = Math.ceil(pos);
+      return sortedA[lo] + (sortedA[hi] - sortedA[lo]) * (pos - lo);
+    };
     return {
       rows, cols, cellM, dtMin, nSteps,
       burnProb: Array.from(burnProb),
@@ -318,7 +355,19 @@
     };
   }
 
-  // Exact Dinic max-flow for node-split containment min-cut (separates burning cells from assets)
+  function requiredActionMinutes(r, c, assets, cellM, crewSpeedMMin = 80, buildRateMMin = 15, egressMin = 5) {
+    let minCells = Infinity;
+    for (const [ar, ac] of assets) {
+      const d = Math.hypot(r - ar, c - ac);
+      if (d < minCells) minCells = d;
+    }
+    const distM = Number.isFinite(minCells) ? minCells * cellM : cellM * 5;
+    const travelMin = distM / crewSpeedMMin;
+    const buildMin = cellM / buildRateMMin;
+    return travelMin + buildMin + egressMin;
+  }
+
+  // Exact Dinic max-flow for primal node-split s-t vertex-cut (separates burning cells from assets)
   function solveMinCutPlan({
     rows, cols, burningMask, assets, arrP20, safetyMarginFrac = 0.25,
     nCrews = 3, crewCapacity = 10, nEngines = 2, nAirDrops = 1, maxByramKwM = 600,
@@ -350,7 +399,8 @@
           addEdge(uIn, uOut, INF); addEdge(uOut, T, INF);
         } else {
           const p20 = arrP20 && arrP20[i] != null ? arrP20[i] : 9999;
-          const feasible = p20 >= 10 * (1 + safetyMarginFrac);
+          const reqMin = requiredActionMinutes(r, c, assets, cellM);
+          const feasible = p20 >= reqMin * (1 + safetyMarginFrac);
           const cap = feasible ? 1.0 : 40.0;
           addEdge(uIn, uOut, cap);
         }
@@ -409,7 +459,8 @@
       if (vis[2 * i] && !vis[2 * i + 1] && !burningMask[i] && !assetSet.has(i)) {
         const r = Math.floor(i / cols), c = i % cols;
         const p20 = arrP20 && arrP20[i] != null ? arrP20[i] : null;
-        cutCells.push({ r, c, p20_min: p20, feasible: p20 === null || p20 >= 10 * (1 + safetyMarginFrac) });
+        const reqMin = +requiredActionMinutes(r, c, assets, cellM).toFixed(1);
+        cutCells.push({ r, c, p20_min: p20, req_min: reqMin, feasible: p20 === null || p20 >= reqMin * (1 + safetyMarginFrac) });
       }
     }
     cutCells.sort((a, b) => (a.p20_min ?? 999) - (b.p20_min ?? 999));
@@ -425,43 +476,56 @@
     for (let u = 0; u < nCrews; u++) {
       const chunk = allocatedLine.slice(ptr, ptr + crewCapacity);
       ptr += chunk.length;
-      const anchor = chunk[0] || { r: Math.floor(rows * 0.2), c: Math.floor(cols * 0.8) };
+      const anchor = chunk[0] || { r: Math.floor(rows * 0.2), c: Math.floor(cols * 0.8), feasible: true };
+      const allFeas = chunk.every((x) => x.feasible);
+      const action = chunk.length ? (byramRegime === "extreme" ? "indirect_line" : "build_line") : "hold";
+      const safetyOk = action === "hold" ? true : (byramRegime !== "extreme" && allFeas);
       units.push({
-        unit_id: `C${u + 1}`, unit_type: "Hand Crew", action: chunk.length ? "build_line" : "hold",
+        unit_id: `C${u + 1}`, unit_type: "Hand Crew", action,
         start_rc: [Math.min(rows - 1, anchor.r + 2), Math.max(0, anchor.c - 2)],
         target_rc: [anchor.r, anchor.c],
         cells: chunk.map((x) => [x.r, x.c]),
-        safety_ok: byramRegime !== "extreme",
-        rationale: chunk.length ? `Assigned ${chunk.length} min-cut bottleneck cells (Byram=${byramRegime})` : "No remaining min-cut cells inside budget",
+        safety_ok: safetyOk,
+        rationale: chunk.length
+          ? `Assigned ${chunk.length} primal s-t vertex-cut cells (Byram=${byramRegime}${safetyOk ? "" : ", SAFETY GATED"})`
+          : "No remaining vertex-cut cells inside budget",
       });
     }
     for (let e = 0; e < nEngines; e++) {
       const idx = Math.min(Math.max(0, cutCells.length - 1), e * 3);
-      const tgt = cutCells[idx] || { r: Math.floor(rows / 2), c: Math.floor(cols / 2) };
+      const tgt = cutCells[idx] || { r: Math.floor(rows / 2), c: Math.floor(cols / 2), feasible: true };
+      const engSafe = byramRegime !== "extreme" && Boolean(tgt.feasible);
       units.push({
         unit_id: `E${e + 1}`, unit_type: "Engine", action: byramRegime === "low" ? "direct_attack" : "observe",
         start_rc: [Math.max(0, tgt.r - 3), Math.min(cols - 1, tgt.c + 2)],
         target_rc: [tgt.r, tgt.c],
         cells: [[tgt.r, tgt.c]],
-        safety_ok: true,
-        rationale: byramRegime === "low" ? "Direct attack allowed under Byram low threshold (<346 kW/m [VERIFY])" : `Byram ${byramRegime} (${maxByramKwM.toFixed(0)} kW/m): direct attack gated off; assigned to scout/structure protection`,
+        safety_ok: engSafe,
+        rationale: byramRegime === "low"
+          ? "Direct attack allowed under Byram low threshold (<346 kW/m [VERIFY])"
+          : byramRegime === "extreme"
+            ? `Byram extreme (${maxByramKwM.toFixed(0)} kW/m): direct attack gated off; standoff/override required`
+            : `Byram ${byramRegime} (${maxByramKwM.toFixed(0)} kW/m): direct attack gated off; assigned to scout/structure protection`,
       });
     }
     for (let a = 0; a < nAirDrops; a++) {
-      const hot = cutCells[0] || { r: Math.floor(rows / 2), c: Math.floor(cols / 2) };
+      const hot = cutCells[0] || { r: Math.floor(rows / 2), c: Math.floor(cols / 2), feasible: true };
+      const dropSafe = byramRegime !== "extreme" && Boolean(hot.feasible);
       units.push({
         unit_id: `A${a + 1}`, unit_type: "Aerial Drop", action: "drop",
         start_rc: [1, Math.min(cols - 2, hot.c)],
         target_rc: [hot.r, hot.c],
         cells: [[hot.r, hot.c]],
-        safety_ok: true,
-        rationale: "Retardant/water drop on earliest-arrival bottleneck cell protecting downstream assets",
+        safety_ok: dropSafe,
+        rationale: dropSafe
+          ? "Retardant/water drop on earliest-arrival bottleneck cell protecting downstream assets"
+          : `Byram ${byramRegime}: aerial drop requires incident commander override (turbulence/ineffective risk)`,
       });
     }
     const protectedEst = unallocated === 0 ? assets.length : Math.max(0, +(assets.length * (allocatedLine.length / Math.max(1, cutCells.length))).toFixed(1));
     const expectedLossJ = +(((assets.length - protectedEst) * 25.0) + (cutCells.length * 0.4) + (unallocated * 4.5)).toFixed(2);
     return {
-      solver: "browser_js_dinic_dual_mincut",
+      solver: "browser_js_dinic_primal_vertex_cut",
       provenance: "SIMULATED_PLANNING_NOT_LIVE_DISPATCH",
       byram_regime: byramRegime,
       max_byram_kw_m: +maxByramKwM.toFixed(1),
@@ -483,6 +547,11 @@
 
   global.KAIROSEngine = {
     FUEL_TABLE,
+    getFuel,
+    splitmix64,
+    counterNoise,
+    counterUniform,
+    counterNormal,
     headSpread,
     directionalSpreadMMin,
     estimateByramKwM,
