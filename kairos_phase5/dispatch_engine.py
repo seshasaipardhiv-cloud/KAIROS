@@ -351,8 +351,10 @@ def plan_and_simulate_policy(
         st, _ = m2_engine.step(st, actions_per_tick.get(k, []), k)
 
     final_state = np.asarray(st.state, dtype=np.int8).reshape(H, W)
-    aff_cells = int(np.isin(final_state, (1, 2, 3)).sum())
-    burned_ha = float(aff_cells * (ev.cell_m ** 2) / 10_000.0)
+    burned_cells = int(np.isin(final_state, (1, 2)).sum())
+    contained_cells = int((final_state == 3).sum())
+    aff_cells = burned_cells + contained_cells
+    burned_ha = float(burned_cells * (ev.cell_m ** 2) / 10_000.0)
     assets_total = float(ev.landscape["asset_value"].sum())
     assets_lost = float(ev.landscape["asset_value"][np.isin(final_state, (1, 2))].sum())
     assets_protected = max(0.0, assets_total - assets_lost)
@@ -367,6 +369,8 @@ def plan_and_simulate_policy(
         "seed": ev.seed,
         "decision_step": decision_step,
         "burned_ha": round(burned_ha, 3),
+        "burned_cells": burned_cells,
+        "contained_cells": contained_cells,
         "affected_cells": aff_cells,
         "assets_total": round(assets_total, 2),
         "assets_lost": round(assets_lost, 2),

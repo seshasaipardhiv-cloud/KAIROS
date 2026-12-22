@@ -117,17 +117,37 @@ def run_defensive_smc(
     true_mask: np.ndarray,
     gen_frac: float = 0.5,
     seed: int = 42,
+    log_q_gen: np.ndarray | None = None,
+    log_p_prior: np.ndarray | None = None,
 ) -> dict[str, Any]:
-    """Defensive-mixture SMC combining prior particles and generator proposals (exact physics likelihood weights)."""
+    """Defensive-mixture SMC combining prior particles and generator proposals.
+
+    When `log_q_gen` and `log_p_prior` are provided (length `n_total` over the concatenated
+    mixture), applies exact importance correction `log_w = log_p_prior + log_lik - log_q_mix`.
+    When omitted, marks `importance_correction="uncorrected_prior_only_heuristic"`.
+    """
     t0 = time.perf_counter()
     n_total = prior_particles.shape[0]
     n_gen = max(1, min(n_total - 1, int(round(n_total * gen_frac))))
     n_pri = n_total - n_gen
     rng = np.random.default_rng(seed)
 
-    # Combine defensive mixture without inventing log_q (uses exact physics likelihood weighting)
     mix = np.concatenate([gen_particles[:n_gen], prior_particles[:n_pri]], axis=0)
-    log_w = _obs_log_likelihood(mix, obs_vals, obs_mask)
+    log_lik = _obs_log_likelihood(mix, obs_vals, obs_mask)
+    alpha_mix = n_gen / float(n_total)
+    if log_q_gen is not None and log_p_prior is not None:
+        lp = np.asarray(log_p_prior, dtype=np.float64)
+        lq = np.asarray(log_q_gen, dtype=np.float64)
+        # Defensive mixture log q_mix(x) = log(alpha * q_gen(x) + (1 - alpha) * p_prior(x))
+        m_max = np.maximum(math.log(alpha_mix) + lq, math.log(1.0 - alpha_mix) + lp)
+        log_q_mix = m_max + np.log(
+            np.exp(math.log(alpha_mix) + lq - m_max) + np.exp(math.log(1.0 - alpha_mix) + lp - m_max)
+        )
+        log_w = lp + log_lik - log_q_mix
+        is_mode = "exact_defensive_mixture_log_q"
+    else:
+        log_w = log_lik
+        is_mode = "uncorrected_prior_only_heuristic"
     log_w -= float(np.max(log_w))
     w = np.exp(log_w)
     w /= float(np.sum(w))
@@ -148,10 +168,10 @@ def run_defensive_smc(
         w_rs = w
 
     post_mean = np.tensordot(w_rs, mix_rs, axes=(0, 0)).astype(np.float32)
-    # 90% empirical interval coverage across particles
+    # Exact 90% empirical interval coverage (no silent +-0.05 padding!)
     lo = np.quantile(mix_rs, 0.05, axis=0)
     hi = np.quantile(mix_rs, 0.95, axis=0)
-    cov90 = float(np.mean((true_mask >= lo - 0.05) & (true_mask <= hi + 0.05)))
+    cov90 = float(np.mean((true_mask >= lo) & (true_mask <= hi)))
     pred_bin = (post_mean >= 0.5).astype(np.float32)
     inter = float(np.sum(pred_bin * true_mask))
     union = float(np.sum(np.maximum(pred_bin, true_mask)))
@@ -160,6 +180,7 @@ def run_defensive_smc(
     dt = max(1e-6, time.perf_counter() - t0)
     return {
         "method": "defensive_smc_model7",
+        "importance_correction": is_mode,
         "n_particles": int(n_total),
         "ess": round(ess, 2),
         "ess_per_s": round(ess / dt, 1),

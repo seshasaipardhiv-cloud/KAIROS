@@ -18,8 +18,8 @@ Physically, the uncalibrated Rothermel-matched kernel uses fuel/rate defaults tu
 ## 2. Leakage-Free Calibration Protocol
 
 1. **Train-only ROS multiplier (`k_ros`):** Swept `k_ros ∈ {0.20, 0.30, 0.40, 0.50, 0.60, 0.75, 1.00}` strictly on **`PT train (n=16)`**. Selected **`k_ros = 0.40`**, which maximized train Soft IoU and minimized train median `|log error|`.
-2. **Calibration-only spread parameter (`ros_log_sigma`):** Selected **`0.35`** on **`PT cal (n=10)`**.
-3. **Conformal calibration:** Evaluated separately using `cal=10` (finite-sample rank `10/10`) and `trcal=26` (`train + cal`, finite-sample rank `25/26`).
+2. **Spread parameter (`ros_log_sigma`):** Fixed/uncalibrated prior **`0.35`** (NOT swept on `PT cal (n=10)` in `run_phase6_experiments.py`; disclosed as a fixed prior assumption).
+3. **Conformal calibration:** Evaluated separately using `cal=10` (held-out calibration set, finite-sample rank `10/10`) and `trcal=26` (pools `PT train` where `k_ros` was fit — disclosed as NOT strict split-conformal). Note: large interval widths (`>10,000–261,598 ha`) must be read alongside `cov90 = 1.00`.
 4. **Locked evaluation:** Evaluated **once** on **`PT eval (2023–2024, n=24)`**.
 
 ### Train-Only ROS Sweep (`PT train, n=16`)

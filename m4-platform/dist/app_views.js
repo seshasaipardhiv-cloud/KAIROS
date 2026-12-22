@@ -667,13 +667,18 @@
       { lbl: "T4 Hyb", v: t.t4, col: "#e28eb9" },
     ], 0.60, { v: t.b0, col: "#eab45b", lbl: "B0 wins overall" }, "T1 > B0 on growth > 1.5×");
     const tr = p6.g2_pt.conformal_on_ros_cal_trcal26;
+    const rawW = p6.g2_pt.pt_eval_baseline_frozen.mean_width_ha;
+    const calW = p6.g2_pt.pt_eval_ros_calibrated_raw_ens.mean_width_ha;
+    const symW = tr.symmetric_split_conformal.mean_width_ha;
+    const bcW = tr.bias_centered_split_conformal.mean_width_ha;
+    const piW = tr.empirical_asymmetric_plugin.mean_width_ha;
     drawBars("#mp-unc", [
-      { lbl: "Raw\nk=1.0", v: p6.g2_pt.pt_eval_baseline_frozen.cov90_raw, col: "#ec5f54" },
-      { lbl: "Cal\nRaw Ens", v: p6.g2_pt.pt_eval_ros_calibrated_raw_ens.cov90_raw, col: "#eab45b" },
-      { lbl: "Sym Conf\n25/26", v: tr.symmetric_split_conformal.cov90, col: "#7ab3f2" },
-      { lbl: "Bias-Ctr\n25/26", v: tr.bias_centered_split_conformal.cov90, col: "#58c9b9" },
-      { lbl: "Plug-In*\n(diag)", v: tr.empirical_asymmetric_plugin.cov90, col: "#b898ee" },
-    ], 1.12, { v: 0.90, col: "#5dd18d", lbl: "90% target" }, "*Plug-in NOT finite-sample valid");
+      { lbl: `Raw\n${rawW ? Math.round(rawW) + "ha" : "—"}`, v: p6.g2_pt.pt_eval_baseline_frozen.cov90_raw, col: "#ec5f54" },
+      { lbl: `Cal Ens\n${calW ? Math.round(calW) + "ha" : "—"}`, v: p6.g2_pt.pt_eval_ros_calibrated_raw_ens.cov90_raw, col: "#eab45b" },
+      { lbl: `Sym†\n${symW ? Math.round(symW) + "ha" : "inf"}`, v: tr.symmetric_split_conformal.cov90, col: "#7ab3f2" },
+      { lbl: `Bias-Ctr†\n${bcW ? Math.round(bcW) + "ha" : "inf"}`, v: tr.bias_centered_split_conformal.cov90, col: "#58c9b9" },
+      { lbl: `Plug-In*\n${piW ? Math.round(piW) + "ha" : "—"}`, v: tr.empirical_asymmetric_plugin.cov90, col: "#b898ee" },
+    ], 1.12, { v: 0.90, col: "#5dd18d", lbl: "90% target" }, "†trcal=26 pools train · *Plug-in NOT valid");
     const xm = p6.g4_transfer.transfer_matrix;
     drawBars("#mp-xfer", [
       { lbl: "PT Fwd\nPersist", v: xm.pt_forward_std_ridge_a10.persistence_zero_mae, col: "#5c7080" },
