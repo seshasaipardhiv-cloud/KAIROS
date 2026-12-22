@@ -2,9 +2,12 @@ PYTHON ?= python3
 CARGO ?= $(shell command -v cargo 2>/dev/null || echo $(HOME)/.cargo/bin/cargo)
 JULIA ?= $(shell command -v julia 2>/dev/null || echo $(HOME)/.juliaup/bin/julia)
 
-.PHONY: test conformance test-ml conformance-ml test-rust verify-kani oracle-gap fixtures all
+.PHONY: test conformance test-ml conformance-ml test-rust build-rust verify-kani oracle-gap fixtures all
 
-test:
+build-rust:
+	cd rust && "$(CARGO)" build --release --offline
+
+test: build-rust
 	$(PYTHON) -m unittest discover -s tests -p "test_*.py" -v
 
 conformance:

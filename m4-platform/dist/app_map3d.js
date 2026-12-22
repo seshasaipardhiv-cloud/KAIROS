@@ -14,19 +14,19 @@
 
   const TILE_SOURCES = {
     esri_sat: {
-      url: (z, x, y) => `https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/${z}/${y}/${x}`,
+      url: (z, x, y) => `https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/${z}/${y}/${x}`, // opt-in-online
       attrib: "Imagery © Esri, Maxar · DEM © Mapzen/AWS Terrarium (online optional)",
       maxZoom: 15,
       useDem: true,
     },
     opentopo: {
-      url: (z, x, y) => `https://tile.opentopomap.org/${z}/${x}/${y}.png`,
+      url: (z, x, y) => `https://tile.opentopomap.org/${z}/${x}/${y}.png`, // opt-in-online
       attrib: "Map © OpenTopoMap (CC-BY-SA) · DEM © Mapzen/AWS Terrarium (online optional)",
       maxZoom: 14,
       useDem: true,
     },
   };
-  const DEM_URL = (z, x, y) => `https://s3.amazonaws.com/elevation-tiles-prod/terrarium/${z}/${x}/${y}.png`;
+  const DEM_URL = (z, x, y) => `https://s3.amazonaws.com/elevation-tiles-prod/terrarium/${z}/${x}/${y}.png`; // opt-in-online
 
   function lonLatToWorldTile(lon, lat, z) {
     const n = Math.pow(2, z);
@@ -93,6 +93,7 @@
       this.targetPitchDeg = 54;
       this.yawDeg = -14;
       this.basemap = "dark_vector"; // 100% offline default!
+      this.allowOnlineTiles = false; // Explicit opt-in gate: 0 external requests by default.
       this.terrainExag = 2.2;
       this.demBaseElevM = 0;
       this.demMinElevM = null;
@@ -143,8 +144,9 @@
       return [this.lon0 + x / this.mLon, this.lat0 + y / this.mLat];
     }
 
-    // Request & decode real Terrarium elevation PNG tile (ONLY in online basemap modes!)
+    // Request & decode real Terrarium elevation PNG tile (ONLY when explicitly opted in!)
     _getDemTile(z, tx, ty) {
+      if (!this.allowOnlineTiles) return null;
       const maxT = Math.pow(2, z);
       if (tx < 0 || tx >= maxT || ty < 0 || ty >= maxT) return null;
       const key = `${z}/${tx}/${ty}`;
@@ -508,6 +510,7 @@
     }
 
     _drawOnlineTerrainTiles(ctx, W, H, mode) {
+      if (!this.allowOnlineTiles) return;
       const src = TILE_SOURCES[mode];
       const [cLon, cLat] = this.toLonLat(this.panX, this.panY);
       const mPerPx = 1 / Math.max(1e-5, this.zoomPxPerM);

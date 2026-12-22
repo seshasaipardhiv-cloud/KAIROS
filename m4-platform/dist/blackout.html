@@ -173,7 +173,7 @@
           </div>
           <div class="status-line" id="gmaps-status">
             Need a prototyping key? Mint a free daily-reset key at
-            <a href="https://mapsplatform.google.com/maps-demo-key?utm_campaign=gmp_git_agentskills_v1" target="_blank" rel="noopener">Maps Demo Key</a>.
+            <a href="https://mapsplatform.google.com/maps-demo-key?utm_campaign=gmp_git_agentskills_v1" target="_blank" rel="noopener">Maps Demo Key</a>. <!-- opt-in-online -->
           </div>
         </div>
 
@@ -601,7 +601,7 @@
             e.set("libraries", [...r] + "");
             for (k in g) e.set(k.replace(/[A-Z]/g, (t) => "_" + t[0].toLowerCase()), g[k]);
             e.set("callback", c + ".maps." + q);
-            a.src = `https://maps.${c}apis.com/maps/api/js?` + e;
+            a.src = `https://maps.${c}apis.com/maps/api/js?` + e; // opt-in-online
             d[q] = f;
             a.onerror = () => { h = null; n(Error(p + " could not load.")); };
             a.nonce = m.querySelector("script[nonce]")?.nonce || "";

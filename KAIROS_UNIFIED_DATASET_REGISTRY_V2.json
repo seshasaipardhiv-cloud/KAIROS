@@ -222,12 +222,12 @@
       "status": "AUDITED_SEGREGATED_TEXT_ONLY"
     },
     {
-      "dataset_id": "era5_weather",
       "name": "Open-Meteo ERA5 Reanalysis Hourly Weather Bundle (74 Aligned Events)",
       "provenance": "FORECAST_RETROSPECTIVE_ERA5",
       "artifact_path": "m4-platform/dist/app_data/era5_weather.json",
       "present_on_disk": true,
-      "wind_convention": "wind_to_deg = (wind_from_deg + 180) mod 360"
+      "wind_convention": "wind_to_deg = (wind_from_deg + 180) mod 360",
+      "id": "era5_weather"
     }
   ],
   "phase6_updated": {
