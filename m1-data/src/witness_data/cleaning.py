@@ -113,6 +113,12 @@ def _convert_unit(canon: str, vals: np.ndarray, unit_hint: str | None) -> tuple[
     elif canon == "wind_to_deg":
         if unit_hint == "from_deg":
             return np.mod(a + 180.0, 360.0), "from_deg->to_deg"
+    elif canon == "fuel_load_kgm2":
+        if unit_hint in ("t_ha", "t/ha"):
+            return a * 0.1, "t/ha->kg/m2"
+    elif canon in ("canopy_cover", "m_dead"):
+        if unit_hint == "pct":
+            return a * 0.01, "pct->frac"
     elif canon == "precip_mm":
         if unit_hint == "in":
             return a * 25.4, "in->mm"
@@ -225,7 +231,7 @@ def clean_weather_rows(
         raise ValueError(f"dt_min must be positive, got {dt_min}")
 
     matcher = SchemaMatcher.from_yaml(schema_path)
-    raw_cols = list(rows[0].keys())
+    raw_cols = list(dict.fromkeys(k for r in rows for k in r.keys()))
     col_matches = matcher.match_columns(raw_cols, min_confidence=min_confidence)
 
     # 1. Exact duplicate drop
@@ -266,14 +272,18 @@ def clean_weather_rows(
 
     # 3. Unit inference & conversion (wind 'from' -> 'to' happens ONCE here)
     unit_fixes: list[str] = []
+    unit_ambiguities: list[str] = []
     wind_converted = False
     for key in list(raw_arrays.keys()):
-        converted, fix_desc = _convert_unit(key, raw_arrays[key], unit_hints.get(key))
+        uh = unit_hints.get(key)
+        converted, fix_desc = _convert_unit(key, raw_arrays[key], uh)
         raw_arrays[key] = converted
         if fix_desc:
             unit_fixes.append(f"{key}:{fix_desc}")
             if key == "wind_to_deg" and fix_desc == "from_deg->to_deg":
                 wind_converted = True
+        elif uh is None and key in ("temp_c", "slope_rad", "wind_to_deg"):
+            unit_ambiguities.append(f"{key}:assumed_canonical_no_unit_hint")
 
     if "t_min" not in raw_arrays:
         raise ValueError("Weather data missing canonical time column 't_min'")
@@ -335,8 +345,9 @@ def clean_weather_rows(
             continue
         arr = np.asarray(resolved_cols[key], dtype=np.float64)
         if key == "wind_to_deg":
+            bad_w = np.isfinite(arr) & ((arr < 0.0) | (arr >= 360.0))
+            clipped_counts[key] = int(np.sum(bad_w))
             arr = np.where(np.isfinite(arr), np.mod(arr, 360.0), np.nan)
-            clipped_counts[key] = 0
         else:
             bad = np.isfinite(arr) & ((arr < lo) | (arr > hi))
             clipped_counts[key] = int(np.sum(bad))
@@ -349,7 +360,12 @@ def clean_weather_rows(
         raise ValueError("Weather data contains zero valid finite 't_min' timestamps after sentinel cleaning")
     t_start = float(t_arr[0])
     t_end = float(t_arr[-1])
-    n_steps = int(round((t_end - t_start) / float(dt_min))) + 1
+    span_steps = (t_end - t_start) / float(dt_min)
+    if not np.isfinite(span_steps) or span_steps < 0.0 or span_steps > 1_000_000.0:
+        raise ValueError(
+            f"Unreasonable weather time span ({t_start}..{t_end} at dt_min={dt_min} -> {span_steps} steps); check for corrupt timestamps."
+        )
+    n_steps = int(round(span_steps)) + 1
     t_grid = t_start + np.arange(n_steps, dtype=np.float64) * float(dt_min)
 
     aligned: dict[str, np.ndarray] = {k: np.full(n_steps, np.nan, dtype=np.float64) for k in WEATHER_SPEC.keys()}
@@ -392,7 +408,8 @@ def clean_weather_rows(
         aligned[key] = filled
         interpolated_cells += n_imp
 
-    # Precipitation is SPREAD across missing intervals, NEVER interpolated
+    # Precipitation is SPREAD across missing intervals, NEVER interpolated; flag long precip gaps separately
+    _p_methods, precip_long_mask = _compute_gap_methods(t_grid, np.isfinite(aligned["precip_mm"]), float(dt_min))
     aligned["precip_mm"] = spread_precipitation(aligned["precip_mm"])
 
     # Final physical bounds enforcement and dtype cast
@@ -415,11 +432,13 @@ def clean_weather_rows(
         "conflict_log": conflict_log,
         "sentinels_replaced": int(sentinels_replaced),
         "unit_fixes": unit_fixes,
+        "unit_ambiguities": unit_ambiguities,
         "wind_convention_converted": wind_converted,
         "clipped_counts": clipped_counts,
         "interpolated_cells": int(interpolated_cells),
         "interpolated_fraction": float(interpolated_cells / max(total_data_cells, 1)),
         "long_gap_steps": int(np.sum(imputed_long)),
+        "precip_long_gap_steps": int(np.sum(precip_long_mask)),
         "off_grid_rows_dropped": len(off_grid_dropped),
         "off_grid_timestamps": off_grid_dropped,
         "schema_matches": {k: {"canonical": v.canonical, "confidence": v.confidence, "unit_hint": v.unit_hint} for k, v in col_matches.items()},
@@ -428,26 +447,33 @@ def clean_weather_rows(
         "gap_method": merged_gap_methods,
         "per_field_gap_method": per_field_gap_methods,
         "imputed_long": imputed_long,
+        "precip_spread_long": precip_long_mask,
         "observed_row": present_row,
     }
     return out, log, flags
 
 
-def _overlap_weights_1d(src_n: int, src_res: float, dst_n: int, dst_res: float) -> np.ndarray:
+def _overlap_weights_1d(
+    src_n: int,
+    src_res: float,
+    dst_n: int,
+    dst_res: float,
+    src_offset: float = 0.0,
+    dst_offset: float = 0.0,
+) -> np.ndarray:
     """Exact 1D overlap-length weight matrix W of shape (dst_n, src_n) mapping src -> dst."""
     w = np.zeros((dst_n, src_n), dtype=np.float64)
-    src_edges0 = np.arange(src_n, dtype=np.float64) * src_res
+    src_edges0 = float(src_offset) + np.arange(src_n, dtype=np.float64) * src_res
     src_edges1 = src_edges0 + src_res
     for i in range(dst_n):
-        d0 = i * dst_res
+        d0 = float(dst_offset) + i * dst_res
         d1 = d0 + dst_res
         ov = np.maximum(0.0, np.minimum(d1, src_edges1) - np.maximum(d0, src_edges0))
         s = float(ov.sum())
         if s > 0.0:
             w[i, :] = ov / s
         else:
-            # Clamp to nearest edge cell if target extent extends slightly beyond source
-            nearest = int(np.clip(round((0.5 * (d0 + d1)) / src_res - 0.5), 0, src_n - 1))
+            nearest = int(np.clip(round((0.5 * (d0 + d1) - float(src_offset)) / src_res - 0.5), 0, src_n - 1))
             w[i, nearest] = 1.0
     return w
 
@@ -457,15 +483,23 @@ def regrid_area_weighted(
     src_res_m: float,
     dst_shape: tuple[int, int],
     dst_res_m: float,
+    src_origin_xy: tuple[float, float] = (0.0, 0.0),
+    dst_origin_xy: tuple[float, float] = (0.0, 0.0),
 ) -> np.ndarray:
-    """Area-weighted continuous 2D regridding (ignoring NaN cells inside overlap weights)."""
+    """Area-weighted continuous 2D regridding respecting grid origins (north-up top-left)."""
     a = np.asarray(src, dtype=np.float64)
     sr, sc = a.shape
     dr, dc = dst_shape
-    if (sr, sc) == (dr, dc) and abs(float(src_res_m) - float(dst_res_m)) < 1e-6:
+    if (
+        (sr, sc) == (dr, dc)
+        and abs(float(src_res_m) - float(dst_res_m)) < 1e-6
+        and abs(float(src_origin_xy[0]) - float(dst_origin_xy[0])) < 1e-6
+        and abs(float(src_origin_xy[1]) - float(dst_origin_xy[1])) < 1e-6
+    ):
         return a.copy()
-    wy = _overlap_weights_1d(sr, float(src_res_m), dr, float(dst_res_m))
-    wx = _overlap_weights_1d(sc, float(src_res_m), dc, float(dst_res_m))
+    # Row 0 is north (origin_y = ymax), so row offset grows southward from origin_y
+    wy = _overlap_weights_1d(sr, float(src_res_m), dr, float(dst_res_m), src_offset=-float(src_origin_xy[1]), dst_offset=-float(dst_origin_xy[1]))
+    wx = _overlap_weights_1d(sc, float(src_res_m), dc, float(dst_res_m), src_offset=float(src_origin_xy[0]), dst_offset=float(dst_origin_xy[0]))
     valid = np.isfinite(a).astype(np.float64)
     vals = np.where(np.isfinite(a), a, 0.0)
     num = wy @ vals @ wx.T
@@ -535,8 +569,23 @@ def clean_landscape(
 
     work: dict[str, np.ndarray] = {}
     for k, arr in raw_layers.items():
-        if k in ("fuel_id", "road_mask", "water_mask", "valid_mask"):
-            work[k] = np.asarray(arr)
+        if k == "fuel_id":
+            raw_fi = np.asarray(arr, dtype=np.float64)
+            bad_fi = ~np.isfinite(raw_fi)
+            for sv in SENTINEL_VALUES:
+                bad_fi |= np.isclose(raw_fi, float(sv), rtol=0.0, atol=1e-3)
+            if np.any(bad_fi):
+                sentinels_replaced += int(np.sum(bad_fi))
+                raw_fi = np.where(bad_fi, 0.0, raw_fi)
+            work[k] = raw_fi.astype(np.int16)
+        elif k in ("road_mask", "water_mask", "valid_mask"):
+            raw_m = np.asarray(arr, dtype=np.float64)
+            bad_m = (~np.isfinite(raw_m)) | (~((raw_m == 0) | (raw_m == 1)))
+            if np.any(bad_m):
+                sentinels_replaced += int(np.sum(bad_m))
+                default_bit = 1.0 if k == "valid_mask" else 0.0
+                raw_m = np.where(bad_m, default_bit, raw_m)
+            work[k] = raw_m.astype(np.uint8)
         else:
             cleaned, cnt = replace_sentinels_with_nan(arr)
             sentinels_replaced += cnt
@@ -602,6 +651,8 @@ def clean_landscape(
 
     road_mask = _regrid_mask("road_mask", 0)
     water_mask = _regrid_mask("water_mask", 0)
+    # Bridges keep road distinct from water after independent mask regridding
+    water_mask = np.where(road_mask == 1, 0, water_mask).astype(np.uint8)
     valid_mask = _regrid_mask("valid_mask", 1)
 
     cleaned: dict[str, np.ndarray] = {

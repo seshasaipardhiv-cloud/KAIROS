@@ -49,6 +49,12 @@ def write_netcdf(
             orig_dtype = str(c.dtype)
             if c.dtype == np.uint8:
                 c = c.astype(np.int16)
+            elif c.dtype == np.bool_:
+                c = c.astype(np.int8)
+            elif c.dtype == np.uint16:
+                c = c.astype(np.int32)
+            elif c.dtype in (np.int64, np.uint32, np.uint64):
+                raise ValueError(f"NetCDF-3 classic cannot losslessly store dtype {c.dtype} for variable '{name}'; install h5py/netCDF4 or cast explicitly")
             elif c.dtype not in (np.float64, np.float32, np.int32, np.int16, np.int8):
                 c = c.astype(np.float32)
             dims: list[str] = []
@@ -91,6 +97,18 @@ def read_netcdf(path: str | Path) -> dict[str, Any]:
                 orig_dt = _decode_attr(var._attributes.get("_orig_dtype", ""))
                 if orig_dt == "uint8":
                     data = data.astype(np.uint8)
+                fill_val = var._attributes.get("_FillValue", None)
+                scale_f = var._attributes.get("scale_factor", None)
+                add_off = var._attributes.get("add_offset", None)
+                if fill_val is not None or scale_f is not None or add_off is not None:
+                    data_f = data.astype(np.float64)
+                    if fill_val is not None:
+                        data_f = np.where(np.isclose(data_f, float(fill_val), rtol=0.0, atol=1e-6), np.nan, data_f)
+                    if scale_f is not None:
+                        data_f = data_f * float(scale_f)
+                    if add_off is not None:
+                        data_f = data_f + float(add_off)
+                    data = data_f.astype(np.float32 if data.dtype == np.float32 else np.float64)
                 variables[name] = np.ascontiguousarray(data)
             meta = {k: _decode_attr(v) for k, v in nc._attributes.items()}
         return {

@@ -71,6 +71,13 @@ def _parse_event_dict(dataset: str, payload: dict[str, Any]) -> EventRecord:
         raise ValueError(
             f"Event '{payload.get('event_id')}' has non-NaN obs_values where obs_mask == 0 (never emit no-fire for unobserved)"
         )
+    obs_cells = mask == 1
+    if np.any(obs_cells):
+        ov = vals[obs_cells]
+        if not np.all(np.isfinite(ov)) or float(ov.min()) < -1e-6 or float(ov.max()) > 1.0 + 1e-6:
+            raise ValueError(
+                f"Event '{payload.get('event_id')}' obs_values must be finite in [0, 1] where obs_mask == 1"
+            )
     return EventRecord(
         dataset=str(dataset),
         event_id=str(payload["event_id"]),
@@ -135,8 +142,11 @@ def make_synthetic_event_standins(
         sensor_key = str(ds_info.get("sensor_key", "viirs_like"))
         # Use sensor footprint clipped only when needed so tests stay meaningful, keeping native_res_m explicit
         scfg = dict(sensors[sensor_key])
-        native_res = float(ds_info.get("native_res_m", scfg["footprint_m"]))
-        # Keep sensor operator footprint strictly aligned with recorded native_res_m
+        nominal_res = float(ds_info.get("native_res_m", scfg["footprint_m"]))
+        # Synthetic stand-in cannot resolve finer than the caller's fine grid spacing; clamp honestly
+        native_res = max(nominal_res, float(cell_m))
+        if native_res > nominal_res:
+            scfg["nominal_native_res_m"] = nominal_res
         scfg["footprint_m"] = native_res
         scfg["tag"] = "simulated"
 

@@ -19,11 +19,11 @@ TRACEABILITY_ROWS: list[dict[str, str]] = [
     {"core_dataset": "Fuel & Land Cover", "array_name": "fuel_load_kgm2", "artifact_file": "Landscape.npz", "consuming_module": "m2-physics", "tag": "derived"},
     {"core_dataset": "Fuel & Land Cover", "array_name": "canopy_cover", "artifact_file": "Landscape.npz", "consuming_module": "m2-physics", "tag": "derived"},
     {"core_dataset": "Fuel Moisture", "array_name": "m_dead", "artifact_file": "Landscape.npz", "consuming_module": "m2-physics", "tag": "derived"},
-    {"core_dataset": "Infrastructure & Hydro", "array_name": "road_mask", "artifact_file": "Landscape.npz", "consuming_module": "m3-decision", "tag": "derived"},
-    {"core_dataset": "Infrastructure & Hydro", "array_name": "water_mask", "artifact_file": "Landscape.npz", "consuming_module": "m2-physics", "tag": "derived"},
+    {"core_dataset": "Infrastructure & Hydro", "array_name": "road_mask", "artifact_file": "Landscape.npz", "consuming_module": "m2-physics,m3-decision", "tag": "derived"},
+    {"core_dataset": "Infrastructure & Hydro", "array_name": "water_mask", "artifact_file": "Landscape.npz", "consuming_module": "m2-physics,m3-decision", "tag": "derived"},
     {"core_dataset": "Exposure / WUI", "array_name": "asset_value", "artifact_file": "Landscape.npz", "consuming_module": "m3-decision", "tag": "derived"},
-    {"core_dataset": "Domain Validity", "array_name": "valid_mask", "artifact_file": "Landscape.npz", "consuming_module": "m2-physics", "tag": "derived"},
-    {"core_dataset": "Multi-Source Disagreement", "array_name": "trust", "artifact_file": "Landscape.npz", "consuming_module": "m4-platform", "tag": "derived"},
+    {"core_dataset": "Domain Validity", "array_name": "valid_mask", "artifact_file": "Landscape.npz", "consuming_module": "m2-physics,m3-decision", "tag": "derived"},
+    {"core_dataset": "Multi-Source Disagreement", "array_name": "trust", "artifact_file": "Landscape.npz", "consuming_module": "m2-physics,m3-decision,m4-platform", "tag": "derived"},
     {"core_dataset": "Meteorology Time Series", "array_name": "t_min", "artifact_file": "Weather.npz", "consuming_module": "m2-physics", "tag": "derived"},
     {"core_dataset": "Meteorology Time Series", "array_name": "wind_speed_ms", "artifact_file": "Weather.npz", "consuming_module": "m2-physics", "tag": "derived"},
     {"core_dataset": "Meteorology Time Series", "array_name": "wind_to_deg", "artifact_file": "Weather.npz", "consuming_module": "m2-physics", "tag": "derived"},
@@ -32,6 +32,7 @@ TRACEABILITY_ROWS: list[dict[str, str]] = [
     {"core_dataset": "Meteorology Time Series", "array_name": "precip_mm", "artifact_file": "Weather.npz", "consuming_module": "m2-physics", "tag": "derived"},
     {"core_dataset": "Satellite Fire Products", "array_name": "Observation", "artifact_file": "Observation.json", "consuming_module": "m4-platform", "tag": "simulated"},
     {"core_dataset": "Risk / Static Hazard Model", "array_name": "burn_prob", "artifact_file": "RiskArrivalFields.npz", "consuming_module": "m3-decision", "tag": "derived"},
+    {"core_dataset": "Arrival Quantiles", "array_name": "p20_min,p50_min,p80_min", "artifact_file": "ArrivalFields.npz", "consuming_module": "m3-decision", "tag": "derived"},
 ]
 
 
@@ -55,9 +56,9 @@ def compute_dq_score(
 ) -> float:
     """Simple bounded Data Quality score in [0, 1] [ASSUMPTION: illustrative composite weights]."""
     miss_pen = min(max(float(after_missing_pct), 0.0) / 100.0, 1.0)
-    interp_pen = min(max(float(interpolated_fraction), 0.0), 1.0) * 0.4
-    out_pen = min(max(int(outliers_clipped), 0) * 0.01, 0.2)
-    long_pen = min(max(int(long_gap_steps), 0) * 0.015, 0.2)
+    interp_pen = min(max(float(interpolated_fraction), 0.0), 1.0) * 0.7
+    out_pen = min(max(int(outliers_clipped), 0) * 0.01, 0.35)
+    long_pen = min(max(int(long_gap_steps), 0) * 0.015, 0.45)
     return round(float(np.clip(1.0 - (miss_pen + interp_pen + out_pen + long_pen), 0.0, 1.0)), 4)
 
 

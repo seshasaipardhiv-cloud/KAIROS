@@ -66,7 +66,7 @@ def observe(
     fine_active_mask: np.ndarray,
     t_min: float,
     sensor_cfg: dict[str, Any],
-    cell_m: float = 1.0,
+    cell_m: float | None = None,
     seed: int = 0,
     external_cloud_mask: np.ndarray | None = None,
 ) -> Observation:
@@ -98,6 +98,21 @@ def observe(
     min_quality = float(sensor_cfg.get("min_quality", 0.0))
     tag = str(sensor_cfg.get("tag", "simulated"))
 
+    if footprint_m <= 0.0:
+        raise ValueError(f"footprint_m must be positive, got {footprint_m}")
+    if cadence_min < 0.0:
+        raise ValueError(f"cadence_min must be >= 0, got {cadence_min}")
+    if latency_min < 0.0:
+        raise ValueError(f"latency_min must be >= 0, got {latency_min}")
+    if not (0.0 <= cloud_fraction <= 1.0):
+        raise ValueError(f"cloud_fraction must be in [0, 1], got {cloud_fraction}")
+    if noise_std < 0.0:
+        raise ValueError(f"noise_std must be >= 0, got {noise_std}")
+    if not (0.0 <= det_thresh <= 1.0):
+        raise ValueError(f"detection_threshold must be in [0, 1], got {det_thresh}")
+    if not (0.0 <= min_quality <= 1.0):
+        raise ValueError(f"min_quality must be in [0, 1], got {min_quality}")
+
     if cadence_min > 0.0:
         t_acquired = math.floor(float(t_min) / cadence_min) * cadence_min
         step_id = int(round(t_acquired / cadence_min))
@@ -105,8 +120,8 @@ def observe(
         t_acquired = float(t_min)
         step_id = int(round(float(t_min)))
 
-    # Accept grid cell_m from sensor_cfg override if not explicitly provided
-    eff_cell_m = float(sensor_cfg.get("cell_m", cell_m))
+    # Caller cell_m takes priority; fall back to sensor_cfg only when caller omitted cell_m
+    eff_cell_m = float(cell_m if cell_m is not None else sensor_cfg.get("cell_m", 1.0))
     coarse, _counts = aggregate_footprint(fine_active_mask, cell_m=eff_cell_m, footprint_m=footprint_m)
     rows_c, cols_c = coarse.shape
 

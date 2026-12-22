@@ -59,6 +59,10 @@ def score_event_track_a(
             f"Rejected upsampled label for event '{event.event_id}': "
             f"label_res_m={event.label_res_m} < native_res_m={event.native_res_m}"
         )
+    if float(fine_cell_m) > float(event.native_res_m) + 1e-6:
+        raise ValueError(
+            f"fine_cell_m={fine_cell_m} must not be coarser than event native_res_m={event.native_res_m}"
+        )
 
     # Cross-check event label grid shape against expected coarse shape implied by native_res_m
     fine_arr = np.asarray(prediction_fine_mask)
@@ -153,10 +157,11 @@ def split_events_disjoint(
     if not events:
         return [], []
     event_ids = sorted({e.event_id for e in events})
+    if len(event_ids) < 2:
+        raise ValueError(f"split_events_disjoint requires at least 2 distinct events, got {len(event_ids)}")
     rng = np.random.Generator(np.random.PCG64(int(seed)))
     perm = list(rng.permutation(len(event_ids)))
-    n_test = max(1, int(round(len(event_ids) * float(test_fraction))))
-    n_test = min(n_test, len(event_ids) - 1) if len(event_ids) > 1 else 1
+    n_test = max(1, min(len(event_ids) - 1, int(round(len(event_ids) * float(test_fraction)))))
     test_ids = {event_ids[i] for i in perm[:n_test]}
     train = [e for e in events if e.event_id not in test_ids]
     test = [e for e in events if e.event_id in test_ids]

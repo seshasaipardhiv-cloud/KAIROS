@@ -305,14 +305,15 @@ def _inject_defects(
 
     exact_dup_count = 0
     keyed_dup_count = 0
-    if use_duplicates and len(rows_out) >= 5:
-        # Exact duplicate
-        rows_out.insert(2, dict(rows_out[1]))
+    if use_duplicates and len(rows_out) >= 6:
+        # Exact duplicate of clean row 0 (never duplicates a sentinel-injected row)
+        rows_out.insert(1, dict(rows_out[0]))
         exact_dup_count += 1
         # Keyed conflicting duplicate (same t_min, out-of-range vs plausible reading)
-        conflict = dict(rows_out[4])
+        base_idx = 5 if not use_sentinels else min(len(rows_out) - 1, 5)
+        conflict = dict(rows_out[base_idx])
         conflict[rh_col] = 999.0 if not use_unit_errors else 9.99  # implausible so cleaning keeps plausible row
-        rows_out.insert(5, conflict)
+        rows_out.insert(base_idx + 1, conflict)
         keyed_dup_count += 1
 
     # Write raw_weather.csv
@@ -343,8 +344,13 @@ def _inject_defects(
         for ml in missing_layers:
             raw_land.pop(ml, None)
     if use_mixed_crs:
-        # Downsample elevation to 2x coarser resolution and tag with a different CRS
-        coarse = land["elevation_m"][::2, ::2].copy()
+        # Area-averaged 2x coarser DEM (cropped to even dims so coarse extent never overhangs)
+        er = (grid.rows // 2) * 2
+        ec = (grid.cols // 2) * 2
+        if er >= 2 and ec >= 2:
+            coarse = land["elevation_m"][:er, :ec].reshape(er // 2, 2, ec // 2, 2).mean(axis=(1, 3)).astype(np.float32)
+        else:
+            coarse = land["elevation_m"].copy()
         if use_sentinels and coarse.size > 0:
             coarse[0, 0] = -9999.0
         np.save(out_dir / "raw_elevation_coarse.npy", coarse, allow_pickle=False)
@@ -439,6 +445,12 @@ def make_synthetic(
             if len(burnable) > 10 and duration_steps > 4:
                 pick2 = burnable[len(burnable) // 3]
                 ignitions.append({"row": int(pick2[0]), "col": int(pick2[1]), "t_min": float(grid.dt_min * 2)})
+
+    else:
+        for idx, ig in enumerate(ignitions):
+            ir, ic = int(ig["row"]), int(ig["col"])
+            if not (0 <= ir < grid.rows and 0 <= ic < grid.cols):
+                raise ValueError(f"Ignition[{idx}] ({ir},{ic}) out of bounds for grid ({grid.rows},{grid.cols})")
 
     if units is None:
         units = [

@@ -53,6 +53,7 @@ def compute_trust_map(
     else:
         char_scale = max(float(scale), 1e-6)
 
+    # Single-source estimates carry zero cross-source disagreement check; apply slight cap only if penalty is absent
     trust = np.where(count > 0, np.exp(-disagreement / char_scale), 0.0)
 
     if missing_or_imputed_penalty is not None:

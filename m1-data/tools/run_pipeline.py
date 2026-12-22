@@ -64,7 +64,7 @@ def run_pipeline(config_path: str | Path, raw_dir: str | Path, out_dir: str | Pa
     land_loaded = load_file(land_src)
     raw_land = land_loaded["arrays"]
 
-    # Measure before-missing %
+    # Measure before-missing % across all numeric landscape arrays + weather CSV values (matching after denominator)
     raw_total = 0
     raw_bad = 0
     for k, a in raw_land.items():
@@ -72,6 +72,13 @@ def run_pipeline(config_path: str | Path, raw_dir: str | Path, out_dir: str | Pa
             arr_nan, _ = replace_sentinels_with_nan(a)
             raw_total += int(arr_nan.size)
             raw_bad += int(np.sum(~np.isfinite(arr_nan)))
+        elif np.issubdtype(a.dtype, np.integer):
+            raw_total += int(a.size)
+            if k == "fuel_id":
+                for sv in SENTINEL_VALUES:
+                    raw_bad += int(np.sum(a == int(sv)))
+            else:
+                raw_bad += int(np.sum(~((a == 0) | (a == 1))))
 
     # 3. Clean & regrid landscape
     cleaned_land, _lc_fracs, _asp_stats, land_log = clean_landscape(
@@ -81,8 +88,12 @@ def run_pipeline(config_path: str | Path, raw_dir: str | Path, out_dir: str | Pa
         dst_res_m=grid.cell_m,
     )
 
-    # Compute per-cell trust across independent estimates (primary cleaned DEM vs optional coarse DEM)
+    # Compute per-cell trust across independent estimates + imputation penalty for sentinel-filled cells
     estimates = [cleaned_land["elevation_m"]]
+    imp_penalty = np.zeros(grid.shape, dtype=np.float64)
+    if "elevation_m" in raw_land and raw_land["elevation_m"].shape == grid.shape:
+        elev_raw_chk, _ = replace_sentinels_with_nan(raw_land["elevation_m"])
+        imp_penalty = np.where(~np.isfinite(elev_raw_chk), 0.5, 0.0)
     coarse_npy = raw / "raw_elevation_coarse.npy"
     if coarse_npy.is_file():
         c_loaded = load_file(coarse_npy)
@@ -91,7 +102,7 @@ def run_pipeline(config_path: str | Path, raw_dir: str | Path, out_dir: str | Pa
         c_filled = fill_nan_nearest(c_nan, fallback=float(np.mean(cleaned_land["elevation_m"])))
         c_rg = regrid_area_weighted(c_filled, src_res_m=c_res, dst_shape=grid.shape, dst_res_m=grid.cell_m)
         estimates.append(fill_nan_nearest(c_rg, fallback=float(np.mean(cleaned_land["elevation_m"]))))
-    cleaned_land["trust"] = compute_trust_map(estimates)
+    cleaned_land["trust"] = compute_trust_map(estimates, missing_or_imputed_penalty=imp_penalty)
 
     # 4. Load & clean weather (prefer raw_weather.csv if present, else Weather.npz)
     wea_csv = raw / "raw_weather.csv"
@@ -130,13 +141,27 @@ def run_pipeline(config_path: str | Path, raw_dir: str | Path, out_dir: str | Pa
     land_path = save_npz_deterministic(out / "Landscape.npz", cleaned_land)
     wea_path = save_npz_deterministic(out / "Weather.npz", cleaned_wea)
 
+    # Determine root provenance tag from companion metadata when present (never mask simulated as derived)
+    root_tags: set[str] = set()
+    for meta_name in ("landscape_meta.json", "weather_meta.json"):
+        src_meta = raw / meta_name
+        if src_meta.is_file():
+            try:
+                import json as _json
+                m_in = _json.loads(src_meta.read_text(encoding="utf-8"))
+                for v in m_in.values():
+                    if isinstance(v, dict) and v.get("tag") in ("observed", "derived", "forecast", "simulated"):
+                        root_tags.add(str(v["tag"]))
+            except Exception:
+                pass
+    out_tag = "simulated" if (not root_tags or "simulated" in root_tags) else "derived"
     l_meta = {
         k: {
             "source": f"witness_m1.pipeline({land_src.name})",
             "native_res_m": float(grid.cell_m),
             "timestamp": "2026-06-01T00:00:00Z",
             "quality": "cleaned_contract_valid",
-            "tag": "derived",
+            "tag": out_tag,
         }
         for k in LANDSCAPE_SPEC
     }
@@ -146,7 +171,7 @@ def run_pipeline(config_path: str | Path, raw_dir: str | Path, out_dir: str | Pa
             "native_res_m": float(grid.cell_m),
             "timestamp": "2026-06-01T00:00:00Z",
             "quality": "cleaned_contract_valid",
-            "tag": "derived",
+            "tag": out_tag,
         }
         for k in WEATHER_SPEC
     }

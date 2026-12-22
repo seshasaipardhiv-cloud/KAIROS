@@ -16,6 +16,8 @@ LoaderFn = Callable[[Path], dict[str, Any]]
 MAGIC_SIGNATURES: list[tuple[bytes, str]] = [
     (b"II*\x00", "geotiff"),
     (b"MM\x00*", "geotiff"),
+    (b"II+\x00", "geotiff"),
+    (b"MM\x00+", "geotiff"),
     (b"\x89HDF\r\n\x1a\n", "netcdf"),
     (b"CDF\x01", "netcdf"),
     (b"CDF\x02", "netcdf"),

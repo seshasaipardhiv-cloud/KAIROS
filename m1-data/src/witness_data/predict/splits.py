@@ -12,8 +12,10 @@ def spatial_block_splits(
 ) -> list[tuple[np.ndarray, np.ndarray]]:
     """Leave-one-spatial-block-out CV folds (block dimensions supplied from config)."""
     rows, cols = int(shape[0]), int(shape[1])
-    br = max(1, int(block_rows))
-    bc = max(1, int(block_cols))
+    br = int(block_rows)
+    bc = int(block_cols)
+    if br <= 0 or bc <= 0:
+        raise ValueError(f"block_rows/block_cols must be positive, got ({block_rows}, {block_cols})")
     rr, cc = np.indices((rows, cols))
     n_bc = int(np.ceil(cols / bc))
     block_id = ((rr // br) * n_bc + (cc // bc)).ravel()
@@ -65,6 +67,8 @@ def forward_chaining_splits(
         tr_mask = ts < t_cut
         if k == max_splits:
             va_mask = ts >= t_cut
+        elif end_idx < unique_t.size and unique_t[end_idx] > t_cut:
+            va_mask = (ts >= t_cut) & (ts < unique_t[end_idx])
         else:
             va_mask = (ts >= t_cut) & (ts <= t_end)
         if np.any(tr_mask) and np.any(va_mask):

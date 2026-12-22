@@ -84,6 +84,15 @@ def get_code_version(repo_dir: str | Path | None = None) -> str:
         )
         commit = proc.stdout.strip()
         if commit:
+            st = subprocess.run(
+                ["git", "-C", str(base), "status", "--porcelain"],
+                capture_output=True,
+                text=True,
+                check=False,
+                timeout=2,
+            )
+            if st.returncode == 0 and st.stdout.strip():
+                commit = f"{commit}-dirty"
             return f"{__version__}+{commit}"
     except Exception:
         pass

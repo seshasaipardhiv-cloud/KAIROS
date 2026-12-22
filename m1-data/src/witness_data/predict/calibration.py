@@ -129,9 +129,13 @@ def split_conformal_risk_control(
             f"Split-conformal calibration requires event-disjoint sets; overlap={sorted(overlap)[:5]}"
         )
 
-    cp = np.clip(np.asarray(cal_probs, dtype=np.float64), 0.0, 1.0)
+    cp_raw = np.asarray(cal_probs, dtype=np.float64)
+    tp_raw = np.asarray(test_probs, dtype=np.float64)
+    if np.any(~np.isfinite(cp_raw)) or np.any(~np.isfinite(tp_raw)):
+        raise ValueError("split_conformal_risk_control requires finite cal_probs and test_probs (no NaN/Inf)")
+    cp = np.clip(cp_raw, 0.0, 1.0)
     cy = np.asarray(cal_y, dtype=np.int32)
-    tp = np.clip(np.asarray(test_probs, dtype=np.float64), 0.0, 1.0)
+    tp = np.clip(tp_raw, 0.0, 1.0)
     ty = np.asarray(test_y, dtype=np.int32)
 
     pos_scores = 1.0 - cp[cy == 1]

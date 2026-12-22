@@ -173,8 +173,12 @@ def read_geotiff(path: str | Path) -> dict[str, Any]:
     magic_num, ifd_offset = struct.unpack(f"{endian}HI", raw[2:8])
     if magic_num != 42:
         raise ValueError(f"Unsupported TIFF version magic {magic_num} in {path}")
+    if ifd_offset < 8 or ifd_offset + 2 > len(raw):
+        raise ValueError(f"Invalid or truncated TIFF IFD offset {ifd_offset} in {path}")
 
     n_entries = struct.unpack(f"{endian}H", raw[ifd_offset : ifd_offset + 2])[0]
+    if ifd_offset + 2 + n_entries * 12 > len(raw):
+        raise ValueError(f"Truncated TIFF IFD entries in {path}")
     tags: dict[int, Any] = {}
     for i in range(n_entries):
         base = ifd_offset + 2 + i * 12
@@ -188,6 +192,8 @@ def read_geotiff(path: str | Path) -> dict[str, Any]:
             blob = val_field[:total_sz]
         else:
             off = struct.unpack(f"{endian}I", val_field)[0]
+            if off + total_sz > len(raw):
+                raise ValueError(f"Truncated TIFF tag {tag} payload in {path}")
             blob = raw[off : off + total_sz]
         if ttype == 2:
             tags[tag] = blob.rstrip(b"\x00").decode("ascii", errors="replace")
@@ -198,6 +204,9 @@ def read_geotiff(path: str | Path) -> dict[str, Any]:
             vals = struct.unpack(f"{endian}{count}{code}", blob)
             tags[tag] = vals[0] if count == 1 else list(vals)
 
+    samples_per_pixel = int(tags.get(277, 1))
+    if samples_per_pixel != 1:
+        raise ValueError(f"Multi-band TIFF (SamplesPerPixel={samples_per_pixel}) not supported without rasterio/tifffile")
     cols = int(tags[256])
     rows = int(tags[257])
     bits = int(tags.get(258, 32))

@@ -9,7 +9,11 @@ import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-FORBIDDEN_RE = re.compile(r"\bguarante\w*\b", re.IGNORECASE)
+FORBIDDEN_PATTERNS = [
+    ("guarantee*", re.compile(r"\bguarante\w*\b", re.IGNORECASE)),
+    ("first-claim", re.compile(r"\b(the first|is first|first ever|we are the first|first to)\b", re.IGNORECASE)),
+    ("overclaim", re.compile(r"\b(zero risk|100% safe|field-ready)\b", re.IGNORECASE)),
+]
 
 
 def scan_paths(paths: list[Path]) -> list[tuple[str, int, str]]:
@@ -19,8 +23,9 @@ def scan_paths(paths: list[Path]) -> list[tuple[str, int, str]]:
             continue
         text = p.read_text(encoding="utf-8", errors="replace")
         for lineno, line in enumerate(text.splitlines(), start=1):
-            if FORBIDDEN_RE.search(line):
-                violations.append((str(p), lineno, line.strip()))
+            for label, rx in FORBIDDEN_PATTERNS:
+                if rx.search(line):
+                    violations.append((str(p), lineno, f"[{label}] {line.strip()}"))
     return violations
 
 
