@@ -90,7 +90,7 @@ class AlphaFireNet(nn.Module):
         cand_emb = tok_emb[:, self.cand_start : self.cand_start + self.max_candidates, :]
         pooled_exp = pooled.unsqueeze(1).expand(-1, self.max_candidates, -1)
         logits = self.policy_head(torch.cat([cand_emb, pooled_exp], dim=-1)).squeeze(-1)
-        masked_logits = logits - (1.0 - feasible_mask) * 1.0e4
+        masked_logits = torch.where(feasible_mask > 0.5, logits, torch.full_like(logits, -1.0e9))
         raw_q = self.value_head(pooled)
         if self.n_quantiles > 1:
             q0 = raw_q[:, :1]
@@ -173,6 +173,7 @@ def mcts_search_for_unit(
     device: torch.device,
     n_simulations: int | None = None,
     j_scale: float | None = None,
+    latency_budget_ms: float | None = None,
 ) -> tuple[int, np.ndarray, float, list[dict[str, Any]]]:
     """1-ply progressive-widening PUCT search with heuristic rollout continuation over masked candidates.
 
@@ -189,6 +190,8 @@ def mcts_search_for_unit(
     sims = int(af["mcts_simulations"] if n_simulations is None else n_simulations)
 
     cands = build_candidate_segments(engine, state, arrival_fields, max_candidates=max_c)
+    if not cands:
+        return 0, np.zeros(max_c, dtype=np.float32), 0.0, []
     feas = action_feasibility_mask(engine, state, unit_idx, cands)
     feasible_idxs = [int(i) for i in np.argwhere(feas).ravel()]
     if not feasible_idxs:
@@ -208,7 +211,10 @@ def mcts_search_for_unit(
     root.children[first_idx] = _MCTSNode(prior=float(priors[first_idx]), action_idx=first_idx)
 
     unit_id = state.units[unit_idx].unit_id
-    for _ in range(max(1, sims)):
+    t_mcts0 = time.perf_counter()
+    for sim_i in range(max(1, sims)):
+        if latency_budget_ms is not None and sim_i > 0 and (time.perf_counter() - t_mcts0) * 1000.0 >= latency_budget_ms:
+            break
         # Progressive widening: allow more feasible children as root visits grow
         allowed = min(len(ranked_feasible), max(1, int(math.ceil(pw_k * ((root.visits + 1) ** pw_alpha)))))
         if len(root.children) < allowed:
@@ -239,9 +245,10 @@ def mcts_search_for_unit(
         leaf_ret = -leaf_j / max(j_sc, 1.0)
         # Blend rollout return with leaf network CVaR estimate if within horizon
         if s_next.tick < engine.horizon and len(s_next.units) > 0:
+            leaf_uidx = min(unit_idx, len(s_next.units) - 1)
             leaf_cands = build_candidate_segments(engine, s_next, arrival_fields, max_candidates=max_c)
-            leaf_feas = action_feasibility_mask(engine, s_next, 0, leaf_cands)
-            leaf_tok = build_tokens(engine, s_next, arrival_fields, leaf_cands, active_unit_idx=0, max_front_tokens=max_front)
+            leaf_feas = action_feasibility_mask(engine, s_next, leaf_uidx, leaf_cands)
+            leaf_tok = build_tokens(engine, s_next, arrival_fields, leaf_cands, active_unit_idx=leaf_uidx, max_front_tokens=max_front)
             _, net_cvar, _ = predict_policy_cvar(net, leaf_tok, leaf_feas, cvar_alpha=cvar_alpha, device=device)
             val = 0.7 * leaf_ret + 0.3 * net_cvar
         else:
@@ -295,12 +302,14 @@ def alphafire_actions(
     for ui, u in enumerate(state.units):
         # Optional latency equalization: stop expanding extra sims once latency budget is spent
         sims = n_simulations
+        rem_ms: float | None = None
         if latency_budget_ms is not None:
             elapsed_ms = (time.perf_counter() - t0) * 1000.0
-            if elapsed_ms >= latency_budget_ms:
+            rem_ms = max(0.0, latency_budget_ms - elapsed_ms)
+            if rem_ms <= 0.0:
                 sims = 1
         idx, _vp, _val, cands = mcts_search_for_unit(
-            net, engine, state, arrival_fields, ui, chosen_actions, cfg, device, n_simulations=sims
+            net, engine, state, arrival_fields, ui, chosen_actions, cfg, device, n_simulations=sims, latency_budget_ms=rem_ms
         )
         chosen_actions.append(candidate_to_action(u.unit_id, cands[idx]))
     safe, viol = enforce_safety_gates(engine, state, chosen_actions)
@@ -381,6 +390,10 @@ def train_alphafire_on_samples(
         raise ValueError("Cannot train AlphaFire on empty samples")
     if int(batch_size) <= 0:
         raise ValueError(f"batch_size must be positive, got {batch_size}")
+    if int(epochs) <= 0:
+        raise ValueError(f"epochs must be positive, got {epochs}")
+    if not np.isfinite(float(lr)) or float(lr) <= 0.0:
+        raise ValueError(f"lr must be finite positive, got {lr}")
     opt = optimizer if optimizer is not None else torch.optim.Adam(net.parameters(), lr=float(lr))
     rng = np.random.Generator(np.random.PCG64(int(seed)))
     net.to(device)
@@ -402,7 +415,9 @@ def train_alphafire_on_samples(
 
             logits, quantiles = net(toks, vm, fm)
             log_probs = F.log_softmax(logits, dim=-1)
-            pi_loss = -(pi_t * log_probs).sum(dim=-1).mean()
+            # Zero infeasible targets so (-1e9 * 0) never produces NaN
+            safe_lp = torch.where(fm > 0.5, log_probs, torch.zeros_like(log_probs))
+            pi_loss = -(pi_t * safe_lp).sum(dim=-1).mean()
             v_loss = quantile_huber_loss(quantiles, ret_t, net.taus)
             loss = pi_loss + v_loss
             if not torch.isfinite(loss):

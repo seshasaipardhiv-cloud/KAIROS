@@ -17,8 +17,8 @@ from .repro import uniform01
 from .safety import action_feasibility_mask, build_candidate_segments, enforce_safety_gates
 from .stubs.stub_engine import StubState, StubWildfireEngine
 
-ACTION_FEAT_DIM = 8
-_KIND_IDX = {"hold": 0, "observe": 1, "drop": 2, "build_line": 3, "direct_attack": 4, "move": 1}
+ACTION_FEAT_DIM = 9
+_KIND_IDX = {"hold": 0, "observe": 1, "drop": 2, "build_line": 3, "direct_attack": 4, "move": 5}
 
 
 def encode_actions_vector(
@@ -33,18 +33,28 @@ def encode_actions_vector(
         return v
     r_den = float(max(rows - 1, 1))
     c_den = float(max(cols - 1, 1))
-    vecs = []
+    kind_vecs = []
+    coord_r: list[float] = []
+    coord_c: list[float] = []
+    amts: list[float] = []
     for act in actions:
-        vec = np.zeros(ACTION_FEAT_DIM, dtype=np.float32)
+        kv = np.zeros(6, dtype=np.float32)
         k_i = _KIND_IDX.get(str(act.get("kind", "hold")), 0)
-        vec[k_i] = 1.0
+        kv[k_i] = 1.0
+        kind_vecs.append(kv)
         cells = act.get("cells", [])
         if cells:
-            vec[5] = float(cells[0][0]) / r_den
-            vec[6] = float(cells[0][1]) / c_den
-        vec[7] = float(np.clip(float(act.get("amount", 0.0)) / 4.0, 0.0, 1.0))
-        vecs.append(vec)
-    return np.mean(np.stack(vecs, axis=0), axis=0).astype(np.float32)
+            coord_r.append(float(cells[0][0]) / r_den)
+            coord_c.append(float(cells[0][1]) / c_den)
+        amts.append(float(np.clip(float(act.get("amount", 0.0)) / 4.0, 0.0, 1.0)))
+    out = np.zeros(ACTION_FEAT_DIM, dtype=np.float32)
+    out[:6] = np.mean(np.stack(kind_vecs, axis=0), axis=0)
+    # Average target coords ONLY over actions that actually specify cells (not 'hold')
+    if coord_r:
+        out[6] = float(np.mean(coord_r))
+        out[7] = float(np.mean(coord_c))
+    out[8] = float(np.mean(amts))
+    return out
 
 
 class LatentWorldModel(nn.Module):
@@ -118,15 +128,20 @@ class DriftMonitor:
         real_summary: np.ndarray,
         device: torch.device,
     ) -> tuple[bool, torch.Tensor]:
-        err = float(np.linalg.norm(np.asarray(real_summary, dtype=np.float64) - np.asarray(predicted_summary, dtype=np.float64)))
+        pred_a = np.asarray(predicted_summary, dtype=np.float64)
+        real_a = np.asarray(real_summary, dtype=np.float64)
         self.total_checks += 1
+        if pred_a.shape != real_a.shape:
+            err = float("inf")
+            drifted = True
+        else:
+            err = float(np.linalg.norm(real_a - pred_a))
+            drifted = (not np.isfinite(err)) or (err > self.threshold)
         self.last_error = err
-        drifted = (not np.isfinite(err)) or (err > self.threshold)
         if drifted:
             self.drift_events += 1
-        # Always re-encode from real engine state when drifted (and expose latent)
         with torch.no_grad():
-            z_sync = model.encoder(torch.from_numpy(np.asarray(real_summary, dtype=np.float32)).unsqueeze(0).to(device))
+            z_sync = model.encoder(torch.from_numpy(real_a.astype(np.float32)).unsqueeze(0).to(device))
         return drifted, z_sync
 
 
@@ -196,6 +211,9 @@ def train_world_model(
 ) -> tuple[torch.optim.Optimizer, list[float]]:
     if not trajs:
         raise ValueError("Cannot train LatentWorldModel on empty trajectories")
+    trajs = [t for t in trajs if t["s"].shape[0] > 0]
+    if not trajs:
+        raise ValueError("Cannot train LatentWorldModel when all trajectories are empty")
     if int(batch_size) <= 0:
         raise ValueError(f"batch_size must be positive, got {batch_size}")
     if int(epochs) <= 0:
@@ -292,7 +310,7 @@ def cem_latent_mpc_actions(
         return acts, viol, True
 
     cands = build_candidate_segments(engine, state, arrival_fields, max_candidates=max_c)
-    if not state.units:
+    if not state.units or not cands:
         return [], 0, False
 
     rng = np.random.Generator(np.random.PCG64(int(seed) + state.tick * 97))
@@ -308,7 +326,8 @@ def cem_latent_mpc_actions(
         fi = [int(i) for i in np.argwhere(fm).ravel()]
         feas_lists.append(fi if fi else [len(cands) - 1])
 
-    # Per-step, per-unit categorical distributions across horizon H (true sequence MPC)
+    # Update per-step feasible lists dynamically? Candidate set is anchored at t=0; mark action vectors clean
+    # (Safety enforcement always re-validates step-0 actions against real engine state at return.)
     n_units = len(state.units)
     cand_vecs = np.stack(
         [encode_actions_vector([candidate_to_action(0, c)], engine.rows, engine.cols) for c in cands],

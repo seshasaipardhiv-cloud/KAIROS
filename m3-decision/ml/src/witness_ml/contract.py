@@ -146,11 +146,17 @@ def validate_actions(actions: list[dict[str, Any]], rows: int, cols: int) -> lis
                     errs.append(f"actions[{i}].amount must be finite and >= 0, got {amt_f}")
                 elif kind in ("drop", "direct_attack") and amt_f <= 0.0:
                     errs.append(f"actions[{i}].amount must be > 0 for kind '{kind}', got {amt_f}")
+                elif kind in ("hold", "observe", "move", "build_line") and amt_f != 0.0:
+                    errs.append(f"actions[{i}].amount must be 0.0 for kind '{kind}', got {amt_f}")
     return errs
 
 
 def validate_arrival_fields(arrs: dict[str, np.ndarray], shape: tuple[int, int]) -> list[str]:
     errs: list[str] = []
+    allowed = {"p20_min", "p50_min", "p80_min", "burn_prob", "path_betweenness"}
+    extra = sorted(set(arrs) - allowed)
+    if extra:
+        errs.append(f"ArrivalFields has unexpected keys: {extra}")
     for k in ("p20_min", "p50_min", "p80_min", "burn_prob"):
         if k not in arrs:
             errs.append(f"ArrivalFields missing '{k}'")

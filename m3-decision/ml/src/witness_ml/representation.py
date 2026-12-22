@@ -102,7 +102,7 @@ def build_tokens(
     t_idx = min(state.tick, engine.horizon - 1)
     w_rad = float(np.deg2rad(float(engine.weather["wind_to_deg"][t_idx])))
     total_cells = float(max(rows * cols, 1))
-    burned_frac = float(np.sum((state.state == BURNING) | (state.state == BURNED)) / total_cells)
+    burned_frac = float(np.sum((state.state == BURNING) | (state.state == BURNED) | np.isfinite(state.arrival_min)) / total_cells)
     time_frac = float(state.tick / max(engine.horizon, 1))
     max_asset = max(float(np.max(engine.landscape["asset_value"])), 1.0)
 
@@ -121,7 +121,8 @@ def build_tokens(
         if i < len(front_scored):
             _, br, bc = front_scored[i]
             asp = float(engine.landscape["aspect_rad"][br, bc])
-            align = float(np.cos(w_rad - (asp + np.pi)))
+            slp = float(engine.landscape["slope_rad"][br, bc])
+            align = float(np.cos(w_rad - (asp + np.pi)) * np.sin(slp))
             tok = np.array(
                 [
                     1.0, 0.0, 0.0,
@@ -197,7 +198,8 @@ def build_tokens(
                 dist_u = float(np.hypot(cr - active_u.row, cc - active_u.col) / max(diag, 1.0)) if active_u else 0.0
                 r_n, c_n = cr / r_denom, cc / c_denom
             else:
-                p20, p50, p80, bp, asset_n, dist_u, r_n, c_n = 1.5, 1.5, 1.5, 0.0, 0.0, 0.0, 0.0, 0.0
+                # Distinct sentinel coordinates (-1.0) so 'hold' never collides with valid corner cell (0, 0)
+                p20, p50, p80, bp, asset_n, dist_u, r_n, c_n = 1.5, 1.5, 1.5, 0.0, 0.0, 0.0, -1.0, -1.0
             tok = np.array(
                 [
                     0.0, 0.0, 1.0,

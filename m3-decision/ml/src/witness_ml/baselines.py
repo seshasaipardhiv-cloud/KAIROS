@@ -31,6 +31,8 @@ def tuned_heuristic_actions(
 ) -> tuple[list[dict[str, Any]], int]:
     """Deterministic tuned greedy planner using asset exposure, burn_prob, and unit distance."""
     cands = build_candidate_segments(engine, state, arrival_fields, max_candidates=max_candidates)
+    if not cands:
+        return [], 0
     actions: list[dict[str, Any]] = []
     claimed: set[tuple[int, int]] = set()
     for ui, u in enumerate(state.units):
@@ -40,7 +42,7 @@ def tuned_heuristic_actions(
         for ci, cand in enumerate(cands):
             if not mask[ci]:
                 continue
-            if cand["kind"] == "hold":
+            if cand["kind"] == "hold" or not cand.get("cells"):
                 score = 0.0
             else:
                 r, c = int(cand["cells"][0][0]), int(cand["cells"][0][1])
@@ -77,7 +79,12 @@ def full_rollout_actions(
             if not mask[ci]:
                 continue
             act = candidate_to_action(u.unit_id, cand)
-            trial_acts = base_prefix + [act]
+            # Fill trailing units with greedy heuristic rather than idle 'hold' during step-0 lookahead
+            trailing = [
+                candidate_to_action(ou.unit_id, {"kind": "hold", "cells": [], "amount": 0.0})
+                for ou in state.units[ui + 1 :]
+            ]
+            trial_acts = base_prefix + [act] + trailing
             s_tmp, _ = engine.step(state, trial_acts, record_history=False)
             for _ in range(max(0, int(rollout_depth) - 1)):
                 if s_tmp.tick >= engine.horizon:

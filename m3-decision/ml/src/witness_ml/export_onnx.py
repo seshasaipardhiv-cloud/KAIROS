@@ -66,12 +66,15 @@ def export_and_verify_onnx(
     for name, t in zip(input_names, inputs_cpu):
         base = t[:1].repeat(4, *([1] * (t.ndim - 1))).clone()
         if "mask" in name:
-            # Ensure masks exercise padded/infeasible 0 entries alongside valid 1 entries
+            # Ensure masks exercise padded/infeasible 0 entries while keeping >= 1 valid entry per row
             if base.shape[-1] >= 2:
-                base[1:, -1] = 0.0
+                if float(base[1, :-1].sum()) > 0.0:
+                    base[1:, -1] = 0.0
                 if base.shape[-1] >= 4:
-                    base[2, -2] = 0.0
-                    base[3, 1] = 0.0
+                    if float(base[2, :].sum()) > 1.0:
+                        base[2, -2] = 0.0
+                    if float(base[3, :].sum()) > 1.0:
+                        base[3, 1] = 0.0
         else:
             noise = torch.from_numpy(rng.normal(0.0, 0.35, size=tuple(base.shape)).astype(np.float32))
             base = base + noise
@@ -87,9 +90,10 @@ def export_and_verify_onnx(
             f"ONNX CPU parity failed for {out.name}: max_abs_diff={max_diff:.3e} > tol={parity_tol:.3e}"
         )
 
-    # Confirm ONNX graph input dim 0 is symbolic (dynamic batch)
-    sym_dim0 = onnx_model.graph.input[0].type.tensor_type.shape.dim[0]
-    is_dynamic = bool(sym_dim0.dim_param)
+    # Confirm ALL ONNX graph inputs and outputs expose symbolic dynamic batch dim 0
+    in_dyn = all(bool(inp.type.tensor_type.shape.dim[0].dim_param) for inp in onnx_model.graph.input)
+    out_dyn = all(bool(outp.type.tensor_type.shape.dim[0].dim_param) for outp in onnx_model.graph.output)
+    is_dynamic = bool(in_dyn and out_dyn)
 
     return {
         "onnx_path": out.name,

@@ -11,8 +11,8 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 PATTERNS = [
     ("guarantee*", re.compile(r"\bguarante\w*\b", re.IGNORECASE)),
-    ("first-claim", re.compile(r"\b(the first|is first|first ever|we are the first|first to)\b", re.IGNORECASE)),
-    ("overclaim", re.compile(r"\b(zero risk|100% safe|field-ready)\b", re.IGNORECASE)),
+    ("first-claim", re.compile(r"\b(the first|is first|first ever|we are the first|first to|first-of-its-kind|novel first)\b", re.IGNORECASE)),
+    ("overclaim", re.compile(r"\b(zero[- ]risk|no risk|always safe|100(%| percent) safe|field-ready|proven safe)\b", re.IGNORECASE)),
 ]
 _CITATION_TITLE_RE = re.compile(r"^\s*\d+\.\s+.*(?<!\*)\*(?!\*)[^*]+\*(?!\*)")
 _ITALIC_TITLE_RE = re.compile(r"(?<!\*)\*(?!\*)[^*]+\*(?!\*)")
@@ -46,6 +46,7 @@ def main(argv: list[str] | None = None) -> int:
             {
                 *[ROOT / f for f in ("README.md", "INTERFACE.md", "REPORT.md", "QUESTIONS.md", "KILL_CRITERIA.md", "PRIOR_ART.md")],
                 *(list((ROOT / "artifacts").rglob("*.md")) if (ROOT / "artifacts").is_dir() else []),
+                *(list((ROOT / "src").rglob("*.py")) if (ROOT / "src").is_dir() else []),
             }
         )
     violations = scan_paths(targets)

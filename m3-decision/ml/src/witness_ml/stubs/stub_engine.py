@@ -45,7 +45,7 @@ def _clamp_step_toward(row: int, col: int, target_r: int, target_c: int, max_cel
     scale = max_cells / max(dist, 1e-9)
     nr = int(np.clip(round(row + dr * scale), 0, rows - 1))
     nc = int(np.clip(round(col + dc * scale), 0, cols - 1))
-    # Guarantee clamped discrete move does not exceed max_cells
+    # Ensure clamped discrete move does not exceed max_cells
     while float(np.hypot(nr - row, nc - col)) > max_cells + 1e-6 and (nr != row or nc != col):
         if abs(nr - row) >= abs(nc - col) and nr != row:
             nr += -1 if nr > row else 1
@@ -253,7 +253,12 @@ def make_stub_scenario(
             ignitions.append({"row": ir, "col": ic, "t_min": 0.0})
 
     if "units" in ov:
-        units = list(ov["units"])
+        blocked_u = (water_mask == 1) | (valid_mask == 0)
+        units = []
+        for u_item in ov["units"]:
+            sr, sc_u = int(u_item["start_rc"][0]), int(u_item["start_rc"][1])
+            sr, sc_u = _nearest_valid_rc(max(0, min(rows - 1, sr)), max(0, min(cols - 1, sc_u)), blocked_u)
+            units.append({**u_item, "start_rc": [sr, sc_u]})
     else:
         min_u = int(sc["min_units"])
         max_u = int(sc["max_units"])
@@ -385,7 +390,7 @@ class StubWildfireEngine:
             cells = act.get("cells", [])
             amt = float(act.get("amount", 0.0))
             u = unit_map.get(uid)
-            if u is None or kind == "hold" or kind == "observe":
+            if u is None or kind == "hold" or kind == "observe" or u.cooldown > 0:
                 continue
             reached = True
             if cells:
@@ -398,40 +403,52 @@ class StubWildfireEngine:
             if not reached:
                 events.append({"kind": "move_clamped", "unit_id": uid, "rc": [u.row, u.col], "target_rc": [int(cells[0][0]), int(cells[0][1])]})
                 continue
+            # Filter secondary cells to reachable cells within max_move_cells_per_step of unit
+            reachable_cells = [
+                (int(rc[0]), int(rc[1]))
+                for rc in cells
+                if float(np.hypot(int(rc[0]) - u.row, int(rc[1]) - u.col)) <= self.max_move_cells_per_step + 1e-6
+            ]
             if kind == "build_line":
-                for rc in cells:
-                    r, c = int(rc[0]), int(rc[1])
+                built = 0
+                for r, c in reachable_cells:
                     if nxt.state[r, c] == UNBURNED:
                         nxt.suppression[r, c] = 1.0
                         nxt.state[r, c] = CONTAINED
                         nxt.line_cells += 1
-                u.cooldown = max(u.cooldown, self.cooldown_steps)
+                        built += 1
+                if built > 0:
+                    u.cooldown = max(u.cooldown, self.cooldown_steps)
             elif kind == "drop":
                 req = min_water_required("drop", amt)
+                valid_drop_cells = [(r, c) for r, c in reachable_cells if nxt.state[r, c] in (UNBURNED, BURNING)]
+                if not valid_drop_cells:
+                    continue
                 spend = min(u.water, req)
                 if spend < req:
                     continue
                 u.water = max(0.0, u.water - spend)
                 nxt.water_used += spend
-                for rc in cells:
-                    r, c = int(rc[0]), int(rc[1])
+                for r, c in valid_drop_cells:
                     nxt.moist_boost[r, c] = float(np.clip(nxt.moist_boost[r, c] + 0.35 * spend, 0.0, 1.5))
                     nxt.suppression[r, c] = float(np.clip(nxt.suppression[r, c] + 0.55, 0.0, 1.0))
-                    if nxt.state[r, c] == BURNING and spend >= 0.5:
+                    # Drop suppresses only when total suppression reaches barrier threshold >= 1.0
+                    if nxt.state[r, c] == BURNING and nxt.suppression[r, c] >= 1.0:
                         nxt.state[r, c] = CONTAINED
                 u.cooldown = max(u.cooldown, self.cooldown_steps)
             elif kind == "direct_attack":
                 req = min_water_required("direct_attack", amt)
+                burning_targets = [(r, c) for r, c in reachable_cells if nxt.state[r, c] == BURNING]
+                if not burning_targets:
+                    continue
                 spend = min(u.water, req)
                 if spend < req:
                     continue
                 u.water = max(0.0, u.water - spend)
                 nxt.water_used += spend
-                for rc in cells:
-                    r, c = int(rc[0]), int(rc[1])
-                    if nxt.state[r, c] == BURNING:
-                        nxt.state[r, c] = CONTAINED
-                        nxt.suppression[r, c] = 1.0
+                for r, c in burning_targets:
+                    nxt.state[r, c] = CONTAINED
+                    nxt.suppression[r, c] = 1.0
                 u.cooldown = max(u.cooldown, 1)
 
         # Scheduled late ignitions
@@ -459,8 +476,12 @@ class StubWildfireEngine:
         new_ign: list[tuple[int, int]] = []
         for r, c in burning_rc:
             r, c = int(r), int(c)
-            nxt.fuel_remaining[r, c] = max(0.0, float(nxt.fuel_remaining[r, c]) - self.fuel_burn_rate)
             if next_t_min >= float(nxt.burnout_min[r, c]) or nxt.fuel_remaining[r, c] <= 0.0:
+                nxt.state[r, c] = BURNED
+                nxt.fuel_remaining[r, c] = 0.0
+                continue
+            nxt.fuel_remaining[r, c] = max(0.0, float(nxt.fuel_remaining[r, c]) - self.fuel_burn_rate)
+            if nxt.fuel_remaining[r, c] <= 0.0:
                 nxt.state[r, c] = BURNED
                 continue
             for dr, dc, step_len in _NEIGHBORS_8:
@@ -494,9 +515,10 @@ class StubWildfireEngine:
 
         nxt.tick += 1
         had_fire = bool(np.any(np.isfinite(nxt.arrival_min)))
+        horizon_end_t = float(self.weather["t_min"][-1]) + self.dt_min if self.weather["t_min"].size else next_t_min
         if had_fire and nxt.t_contain_min is None and not np.any(nxt.state == BURNING) and nxt.tick >= 1:
-            # Check no future pending ignitions
-            if all(float(ig["t_min"]) <= next_t_min for ig in self.scenario["ignitions"]):
+            # Check no in-horizon future pending ignitions
+            if all(float(ig["t_min"]) <= next_t_min or float(ig["t_min"]) > horizon_end_t for ig in self.scenario["ignitions"]):
                 nxt.t_contain_min = float(next_t_min)
         if record_history:
             nxt.history_states.append(nxt.state.copy())

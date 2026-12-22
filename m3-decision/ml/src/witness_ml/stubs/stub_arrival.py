@@ -30,7 +30,7 @@ def generate_stub_arrival_fields(
     rows, cols = int(g["rows"]), int(g["cols"])
     cell_m = float(g["cell_m"])
     dt_min = float(g["dt_min"])
-    horizon_min = float(weather["t_min"][-1]) if weather["t_min"].size else dt_min
+    horizon_min = float(weather["t_min"].size * dt_min) if weather["t_min"].size else dt_min
     seed = int(scenario["seed"])
 
     # Normalized mean initial wind direction (row increases south, so north component negates)
@@ -63,13 +63,15 @@ def generate_stub_arrival_fields(
     upslope_r = np.cos(aspect)    # aspect=0 (downslope N) -> upslope S (+r)
     upslope_c = -np.sin(aspect)   # aspect=pi/2 (downslope E) -> upslope W (-c)
 
-    # Barrier-aware multi-source Dijkstra travel-time propagation
+    # Track earliest ignition t0 per cell so uncertainty widens travel time (never precedes ignition!)
     best_p50 = np.full((rows, cols), np.inf, dtype=np.float64)
+    best_t0 = np.full((rows, cols), 0.0, dtype=np.float64)
     pq: list[tuple[float, int, int]] = []
     for ig in scenario["ignitions"]:
         ir, ic, t0 = int(ig["row"]), int(ig["col"]), float(ig["t_min"])
         if 0 <= ir < rows and 0 <= ic < cols and not non_burn[ir, ic] and t0 < best_p50[ir, ic]:
             best_p50[ir, ic] = t0
+            best_t0[ir, ic] = t0
             heapq.heappush(pq, (t0, ir, ic))
 
     while pq:
@@ -89,18 +91,20 @@ def generate_stub_arrival_fields(
             t_next = t_cur + (step_len * cell_m) / spd
             if t_next < best_p50[nr, nc]:
                 best_p50[nr, nc] = t_next
+                best_t0[nr, nc] = best_t0[r, c]
                 heapq.heappush(pq, (t_next, nr, nc))
 
-    # Low-trust cells widen arrival uncertainty (Layer 1 uncertainty chain)
+    # Low-trust cells widen arrival travel-time uncertainty (never sets p20 before ignition t0)
     spread_factor = np.full((rows, cols), 0.18, dtype=np.float64)
     for r in range(rows):
         for c in range(cols):
             noise_s = 0.14 + 0.10 * uniform01(seed, r * cols + c, 0, stream_id=301)
             spread_factor[r, c] = np.clip(noise_s + 0.25 * (1.0 - float(trust[r, c])), 0.05, 0.55)
 
+    travel_p50 = np.maximum(best_p50 - best_t0, 0.0)
     p50 = np.where(np.isfinite(best_p50), best_p50, np.inf).astype(np.float32)
-    p20 = np.where(np.isfinite(best_p50), best_p50 * (1.0 - spread_factor), np.inf).astype(np.float32)
-    p80 = np.where(np.isfinite(best_p50), best_p50 * (1.0 + spread_factor), np.inf).astype(np.float32)
+    p20 = np.where(np.isfinite(best_p50), best_t0 + travel_p50 * (1.0 - spread_factor), np.inf).astype(np.float32)
+    p80 = np.where(np.isfinite(best_p50), best_t0 + travel_p50 * (1.0 + spread_factor), np.inf).astype(np.float32)
 
     scale_min = max(dt_min * 2.0, 20.0)
     with np.errstate(over="ignore"):

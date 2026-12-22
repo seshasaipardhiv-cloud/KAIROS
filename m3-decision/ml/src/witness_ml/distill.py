@@ -50,7 +50,7 @@ class FastDistilledPolicy(nn.Module):
         ctx = self.ctx_proj(mean_tok).unsqueeze(1).expand(-1, self.max_candidates, -1)
         cand_tok = tokens[:, self.cand_start : self.cand_start + self.max_candidates, :]
         logits = self.cand_mlp(torch.cat([cand_tok, ctx], dim=-1)).squeeze(-1)
-        return logits - (1.0 - feasible_mask) * 1.0e4
+        return torch.where(feasible_mask > 0.5, logits, torch.full_like(logits, -1.0e9))
 
 
 def build_distilled_from_cfg(cfg: dict[str, Any], max_front_tokens: int | None = None) -> FastDistilledPolicy:
@@ -78,6 +78,10 @@ def train_distilled_policy(
         raise ValueError("Cannot distill on empty samples")
     if int(batch_size) <= 0:
         raise ValueError(f"batch_size must be positive, got {batch_size}")
+    if int(epochs) <= 0:
+        raise ValueError(f"epochs must be positive, got {epochs}")
+    if not np.isfinite(float(lr)) or float(lr) <= 0.0:
+        raise ValueError(f"lr must be finite positive, got {lr}")
     opt = torch.optim.Adam(student.parameters(), lr=float(lr))
     rng = np.random.Generator(np.random.PCG64(int(seed)))
     student.to(device)
@@ -95,7 +99,8 @@ def train_distilled_policy(
             fm = torch.from_numpy(np.stack([samples[i]["feas_mask"] for i in idx])).to(device)
             pi_t = torch.from_numpy(np.stack([samples[i]["pi_target"] for i in idx])).to(device)
             logp = F.log_softmax(student(toks, vm, fm), dim=-1)
-            loss = -(pi_t * logp).sum(dim=-1).mean()
+            safe_lp = torch.where(fm > 0.5, logp, torch.zeros_like(logp))
+            loss = -(pi_t * safe_lp).sum(dim=-1).mean()
             if not torch.isfinite(loss):
                 raise RuntimeError(f"Non-finite distillation loss: {loss.item()}")
             opt.zero_grad()

@@ -56,7 +56,7 @@ class MAPPONet(nn.Module):
         cand_emb = tok_emb[:, self.cand_start : self.cand_start + self.max_candidates, :]
         pooled_exp = pooled.unsqueeze(1).expand(-1, self.max_candidates, -1)
         logits = self.actor(torch.cat([cand_emb, pooled_exp], dim=-1)).squeeze(-1)
-        masked_logits = logits - (1.0 - feasible_mask) * 1.0e4
+        masked_logits = torch.where(feasible_mask > 0.5, logits, torch.full_like(logits, -1.0e9))
         value = self.critic(pooled).squeeze(-1)
         return masked_logits, value
 
@@ -94,11 +94,19 @@ def mappo_actions(
 
     max_front = max(1, int(net.cand_start) - int(cfg["scenario"]["max_units"]))
     cands = build_candidate_segments(engine, state, arrival_fields, max_candidates=max_c)
+    if not cands:
+        return [], 0, False
     raw_acts: list[dict[str, Any]] = []
+    claimed: set[tuple[int, int]] = set()
     net.eval()
     with torch.no_grad():
         for ui, u in enumerate(state.units):
             feas = action_feasibility_mask(engine, state, ui, cands)
+            for ci, c in enumerate(cands):
+                if c["kind"] in ("build_line", "drop") and any((int(rc[0]), int(rc[1])) in claimed for rc in c.get("cells", [])):
+                    feas[ci] = False
+            if not np.any(feas):
+                feas[len(cands) - 1] = True
             tok = build_tokens(engine, state, arrival_fields, cands, active_unit_idx=ui, max_front_tokens=max_front)
             fm = np.zeros(max_c, dtype=np.float32)
             fm[: len(feas)] = feas.astype(np.float32)
@@ -117,7 +125,11 @@ def mappo_actions(
             idx = min(idx, len(cands) - 1)
             if not feas[idx]:
                 idx = int(np.argwhere(feas)[0][0])
-            raw_acts.append(candidate_to_action(u.unit_id, cands[idx]))
+            chosen = cands[idx]
+            if chosen["kind"] in ("build_line", "drop"):
+                for rc in chosen.get("cells", []):
+                    claimed.add((int(rc[0]), int(rc[1])))
+            raw_acts.append(candidate_to_action(u.unit_id, chosen))
     safe, viol = enforce_safety_gates(engine, state, raw_acts)
     return safe, viol, False
 
@@ -132,7 +144,11 @@ def train_mappo(
     j_scale: float | None = None,
 ) -> dict[str, Any]:
     """Train action-masked MAPPO comparison baseline and track instability metrics honestly."""
+    if not scenarios:
+        raise ValueError("Cannot train MAPPO on empty scenarios")
     mp = cfg["mappo"]
+    if int(mp["updates"]) <= 0 or int(mp["episodes_per_update"]) <= 0:
+        raise ValueError("mappo.updates and mappo.episodes_per_update must be positive")
     max_c = int(cfg["scenario"]["max_candidates"])
     max_front = max(1, int(net.cand_start) - int(cfg["scenario"]["max_units"]))
     j_sc = float(cfg["scenario"]["j_scale"] if j_scale is None else j_scale)
@@ -170,8 +186,14 @@ def train_mappo(
                     cands = build_candidate_segments(eng, st, arr, max_candidates=max_c)
                     step_records = []
                     raw_acts = []
+                    claimed: set[tuple[int, int]] = set()
                     for ui, u in enumerate(st.units):
                         feas = action_feasibility_mask(eng, st, ui, cands)
+                        for ci, c in enumerate(cands):
+                            if c["kind"] in ("build_line", "drop") and any((int(rc[0]), int(rc[1])) in claimed for rc in c.get("cells", [])):
+                                feas[ci] = False
+                        if not np.any(feas):
+                            feas[len(cands) - 1] = True
                         tok = build_tokens(eng, st, arr, cands, active_unit_idx=ui, max_front_tokens=max_front)
                         fm = np.zeros(max_c, dtype=np.float32)
                         fm[: len(feas)] = feas.astype(np.float32)
@@ -185,8 +207,12 @@ def train_mappo(
                         probs = probs / max(float(probs.sum()), 1e-12)
                         a_idx = int(rng.choice(np.arange(max_c), p=probs))
                         a_idx = min(a_idx, len(cands) - 1)
+                        chosen = cands[a_idx]
+                        if chosen["kind"] in ("build_line", "drop"):
+                            for rc in chosen.get("cells", []):
+                                claimed.add((int(rc[0]), int(rc[1])))
                         step_records.append((tok["tokens"], tok["valid_mask"], fm, a_idx, float(logp[a_idx]), float(val.item())))
-                        raw_acts.append(candidate_to_action(u.unit_id, cands[a_idx]))
+                        raw_acts.append(candidate_to_action(u.unit_id, chosen))
                     safe, viol = enforce_safety_gates(eng, st, raw_acts)
                     total_gate_blocks += viol
                     st, _ = eng.step(st, safe, record_history=False)
@@ -253,7 +279,8 @@ def train_mappo(
                 surr2 = torch.clamp(ratio, 1.0 - clip_eps, 1.0 + clip_eps) * adv_t[mb]
                 pi_loss = -torch.min(surr1, surr2).mean()
                 v_loss = F.mse_loss(values, ret_t[mb])
-                entropy = -(probs_all * logp_all).sum(dim=-1).mean()
+                safe_lp = torch.where(fms[mb] > 0.5, logp_all, torch.zeros_like(logp_all))
+                entropy = -(probs_all * safe_lp).sum(dim=-1).mean()
                 loss = pi_loss + val_coef * v_loss - ent_coef * entropy
                 if not torch.isfinite(loss):
                     raise RuntimeError(f"Non-finite MAPPO loss at update {upd}: {loss.item()}")

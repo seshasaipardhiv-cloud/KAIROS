@@ -74,7 +74,7 @@ def build_stress_suite(cfg: dict[str, Any]) -> dict[str, tuple[dict[str, np.ndar
         ),
         "stress_fewer_units": (
             s0 + 1,
-            {"n_units": 1, "moisture_base": 0.05},
+            {"n_units": max(1, int(cfg["scenario"].get("min_units", 1))), "moisture_base": 0.05},
         ),
         "stress_multi_ignition": (
             s0 + 2,
@@ -168,7 +168,7 @@ def generate_adversarial_scenarios(
             raise ValueError(f"Adversarial seed {sc_seed} collides with reserved train/val/eval/stress split seed")
         w_before = 360.0 * uniform01(sc_seed, 1, ci, 701)
         w_after = (w_before + 60.0 + 180.0 * uniform01(sc_seed, 2, ci, 702)) % 360.0
-        shift_step = max(1, min(horizon - 2, int(horizon * (0.2 + 0.6 * uniform01(sc_seed, 3, ci, 703)))))
+        shift_step = max(1, min(max(1, horizon - 2), int(horizon * (0.2 + 0.6 * uniform01(sc_seed, 3, ci, 703)))))
         moist = float(0.03 + 0.14 * uniform01(sc_seed, 4, ci, 704))
         n_ig = 1 + int(uniform01(sc_seed, 5, ci, 705) * 3)
         n_u = max(min_u, min(max_u, min_u + int(uniform01(sc_seed, 6, ci, 706) * (max_u - min_u + 1))))
@@ -206,9 +206,13 @@ def generate_adversarial_scenarios(
         pvec = scenario_param_vector(scen, wea, land)
         pool.append({"tuple": (land, wea, scen, arr), "regret": regret, "vec": pvec, "id": scen["id"]})
 
-    # Greedy submodular selection combining regret + minimum pairwise L2 distance (novelty/diversity)
+    # Greedy submodular selection combining normalized regret + minimum pairwise L2 distance
     selected = []
-    remaining = list(pool)
+    # Prefer positive-regret scenarios when available; never fabricate regret
+    pos_pool = [p for p in pool if p["regret"] > 0.0]
+    remaining = list(pos_pool if len(pos_pool) >= k_sel else pool)
+    reg_vals = np.asarray([x["regret"] for x in pool], dtype=np.float64) if pool else np.zeros(1)
+    reg_scale = max(float(np.std(reg_vals)), 1.0)
     for _ in range(min(k_sel, len(remaining))):
         if not selected:
             best_i = max(range(len(remaining)), key=lambda i: remaining[i]["regret"])
@@ -217,7 +221,7 @@ def generate_adversarial_scenarios(
 
             def score_idx(i: int) -> float:
                 dists = np.linalg.norm(sel_vecs - remaining[i]["vec"][None, :], axis=1)
-                return float(remaining[i]["regret"] + div_w * float(np.min(dists)))
+                return float((remaining[i]["regret"] / reg_scale) + div_w * float(np.min(dists)))
 
             best_i = max(range(len(remaining)), key=score_idx)
         selected.append(remaining.pop(best_i))

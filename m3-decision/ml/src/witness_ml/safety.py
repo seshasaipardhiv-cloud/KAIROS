@@ -80,7 +80,6 @@ def build_candidate_segments(
 
     # If any unit is farther than max_move_cells_per_step from the active front, offer a reachable 'move' staging waypoint
     if burning.size > 0 and state.units and max_candidates >= 2:
-        br0, bc0 = int(burning[0][0]), int(burning[0][1])
         max_mv = float(engine.max_move_cells_per_step)
         move_cands: list[dict[str, Any]] = []
         for u in state.units:
@@ -158,7 +157,7 @@ def action_feasibility_mask(
             continue
         cells = cand.get("cells", [])
         if not cells:
-            mask[i] = kind == "observe"
+            mask[i] = False
             continue
         ok = True
         for rc in cells:
@@ -166,10 +165,10 @@ def action_feasibility_mask(
             if not (0 <= r < engine.rows and 0 <= c < engine.cols):
                 ok = False
                 break
-            if engine.landscape["valid_mask"][r, c] == 0 or engine.landscape["water_mask"][r, c] == 1:
+            if kind != "observe" and (engine.landscape["valid_mask"][r, c] == 0 or engine.landscape["water_mask"][r, c] == 1):
                 ok = False
                 break
-            if kind != "move" and state.state[r, c] == NON_BURNABLE:
+            if kind not in ("move", "observe") and state.state[r, c] == NON_BURNABLE:
                 ok = False
                 break
             if kind == "build_line" and state.state[r, c] != UNBURNED:
@@ -186,7 +185,7 @@ def action_feasibility_mask(
         mask[i] = ok
 
     if not np.any(mask):
-        # Guarantee at least hold is feasible if present
+        # Ensure at least hold is feasible if present
         for i, cand in enumerate(candidates):
             if cand["kind"] == "hold":
                 mask[i] = True
@@ -207,15 +206,16 @@ def enforce_safety_gates(
     violations = 0
     unit_map = {u.unit_id: u for u in state.units}
     seen_units: set[int] = set()
+    claimed_suppress: set[tuple[int, int]] = set()
 
     for act in proposed_actions:
         if not isinstance(act, dict):
             violations += 1
-            safe.append({"unit_id": -1, "kind": "hold", "cells": [], "amount": 0.0})
+            safe.append({"unit_id": 0, "kind": "hold", "cells": [], "amount": 0.0})
             continue
         raw_uid = act.get("unit_id", -1)
         uid_valid = isinstance(raw_uid, int) and not isinstance(raw_uid, bool) and raw_uid >= 0
-        uid = int(raw_uid) if uid_valid else -1
+        uid = int(raw_uid) if uid_valid else 0
         errs = validate_actions([act], engine.rows, engine.cols)
         u = unit_map.get(uid) if uid_valid else None
         ok = (not errs) and uid_valid and (u is not None) and (uid not in seen_units)
@@ -228,23 +228,31 @@ def enforce_safety_gates(
                 if kind in ("drop", "direct_attack") and u.water < min_water_required(kind, float(act.get("amount", 0.0))):
                     ok = False
                 cells = act.get("cells", [])
+                if kind == "observe" and not cells:
+                    ok = False
                 for rc in cells:
                     r, c = int(rc[0]), int(rc[1])
-                    if engine.landscape["valid_mask"][r, c] == 0 or engine.landscape["water_mask"][r, c] == 1:
+                    if kind != "observe" and (engine.landscape["valid_mask"][r, c] == 0 or engine.landscape["water_mask"][r, c] == 1):
                         ok = False
                         break
-                    if kind != "move" and state.state[r, c] == NON_BURNABLE:
+                    if kind not in ("move", "observe") and state.state[r, c] == NON_BURNABLE:
                         ok = False
                         break
                     if kind != "observe" and float(np.hypot(r - u.row, c - u.col)) > float(engine.max_move_cells_per_step) + 1e-6:
                         ok = False
                         break
-                    if kind == "build_line" and state.state[r, c] != UNBURNED:
+                    if kind == "build_line" and (state.state[r, c] != UNBURNED or (r, c) in claimed_suppress):
+                        ok = False
+                        break
+                    if kind == "drop" and (state.state[r, c] == 2 or (r, c) in claimed_suppress):
                         ok = False
                         break
                     if kind == "direct_attack" and state.state[r, c] != BURNING:
                         ok = False
                         break
+                if ok and kind in ("build_line", "drop"):
+                    for rc in cells:
+                        claimed_suppress.add((int(rc[0]), int(rc[1])))
         if ok:
             safe.append(
                 {

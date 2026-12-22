@@ -15,7 +15,6 @@ import matplotlib
 
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt
-import numpy as np
 
 
 def _write_json(path: Path, data: Any) -> Path:
@@ -35,6 +34,10 @@ def save_calibration_plot(
     out_path.parent.mkdir(parents=True, exist_ok=True)
     fig, ax = plt.subplots(figsize=(5.0, 4.0))
     if xs and ys:
+        if len(xs) != len(ys):
+            raise ValueError(f"Calibration plot xs/ys length mismatch: {len(xs)} vs {len(ys)}")
+        if any(not (x == x and y == y and abs(x) != float("inf") and abs(y) != float("inf")) for x, y in zip(xs, ys)):
+            raise ValueError("Calibration plot requires finite xs and ys")
         lo = float(min(min(xs), min(ys)))
         hi = float(max(max(xs), max(ys)))
         if hi <= lo:
@@ -93,7 +96,7 @@ def write_model_bundle(
     _write_json(out / "metrics.json", metrics)
     _write_json(out / "scaling_curve.json", scaling_data)
 
-    # Ablation CSV
+    # Ablation CSV (remove stale file if ablation_rows is empty)
     ab_path = out / "ablation.csv"
     if ablation_rows:
         cols = list(ablation_rows[0].keys())
@@ -101,6 +104,8 @@ def write_model_bundle(
             writer = csv.DictWriter(f, fieldnames=cols)
             writer.writeheader()
             writer.writerows(ablation_rows)
+    elif ab_path.exists():
+        ab_path.unlink()
 
     cx, cy, cxl, cyl = calibration_xy
     save_calibration_plot(out / "calibration.png", f"{model_name} Calibration ({tag})", cx, cy, xlabel=cxl, ylabel=cyl)
@@ -132,7 +137,7 @@ def write_model_bundle(
         f"- **Git SHA:** `{manifest.get('git_sha')}`",
         f"- **Config hash:** `{manifest.get('config_hash')}`",
         f"- **Params:** `{manifest.get('params')}` | **Forward FLOPs:** `{manifest.get('flops')}` | **Wall time (s):** `{manifest.get('wall_time_s')}`",
-        f"- **ONNX parity max abs diff:** `{manifest.get('onnx_parity', {}).get('max_abs_diff')}` (`runtime={manifest.get('onnx_parity', {}).get('runtime')}`)",
+        f"- **ONNX parity max abs diff:** `{(manifest.get('onnx_parity') or {}).get('max_abs_diff')}` (`runtime={(manifest.get('onnx_parity') or {}).get('runtime')}`)",
         "- **Safety gate bypass:** Never (all actions pass `safety.enforce_safety_gates`)",
         "- **OOD fallback:** Deterministic `tuned_heuristic_actions`",
         "",

@@ -33,6 +33,16 @@ class TestS5Adversarial(unittest.TestCase):
         self.assertGreater(res["diversity_score"], 0.0)
         for _l, _w, scen, _a in res["selected"]:
             self.assertEqual(validate_scenario(scen), [])
+            for ig in scen["ignitions"]:
+                self.assertEqual(int(_l["road_mask"][ig["row"], ig["col"]]), 0)
+                self.assertEqual(int(_l["water_mask"][ig["row"], ig["col"]]), 0)
+        # Adversarial seeds must stay disjoint from configured split ranges
+        sp = cfg["splits"]
+        reserved = set(range(sp["train_seed_start"], sp["train_seed_start"] + sp["train_count"]))
+        reserved.update(range(sp["val_seed_start"], sp["val_seed_start"] + sp["val_count"]))
+        reserved.update(range(sp["eval_seed_start"], sp["eval_seed_start"] + sp["eval_count"]))
+        for _l, _w, scen, _a in res["selected"]:
+            self.assertNotIn(scen["seed"], reserved)
 
 
 if __name__ == "__main__":

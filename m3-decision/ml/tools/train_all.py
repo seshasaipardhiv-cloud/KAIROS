@@ -335,8 +335,10 @@ def main(argv: list[str] | None = None) -> int:
         max_steps_per_scenario=2,
     )
     af_wall = time.perf_counter() - t0
+    if af_wall > 2.0 * per_model_budget_s:
+        raise RuntimeError(f"[m3-ml][STOP-RULE] model_8_alphafire exceeded 2x budget ({af_wall:.1f}s > {2.0 * per_model_budget_s:.1f}s)")
     if af_wall > per_model_budget_s:
-        print(f"[m3-ml][STOP-RULE] model_8_alphafire wall_time={af_wall:.1f}s > budget={per_model_budget_s:.1f}s", file=sys.stderr)
+        print(f"[m3-ml][WARN] model_8_alphafire wall_time={af_wall:.1f}s > budget={per_model_budget_s:.1f}s", file=sys.stderr)
     af_ckpt = save_checkpoint(weights_root / "alphafire.pt", af_net, af_opt, epoch=len(ws_losses) + len(ex_losses), metrics={"last_loss": ex_losses[-1] if ex_losses else ws_losses[-1]}, seed=seed + 8, cfg_hash=cfg_h)
     af_onnx = export_and_verify_onnx(
         af_net,
@@ -461,8 +463,10 @@ def main(argv: list[str] | None = None) -> int:
         wm, tr_trajs, epochs=int(cfg["world_model"]["epochs"]), batch_size=int(cfg["world_model"]["batch_size"]), lr=float(cfg["world_model"]["lr"]), device=device, seed=seed + 9
     )
     wm_wall = time.perf_counter() - t0
+    if wm_wall > 2.0 * per_model_budget_s:
+        raise RuntimeError(f"[m3-ml][STOP-RULE] model_9_world_model exceeded 2x budget ({wm_wall:.1f}s > {2.0 * per_model_budget_s:.1f}s)")
     if wm_wall > per_model_budget_s:
-        print(f"[m3-ml][STOP-RULE] model_9_world_model wall_time={wm_wall:.1f}s > budget={per_model_budget_s:.1f}s", file=sys.stderr)
+        print(f"[m3-ml][WARN] model_9_world_model wall_time={wm_wall:.1f}s > budget={per_model_budget_s:.1f}s", file=sys.stderr)
     wm_ckpt = save_checkpoint(weights_root / "world_model.pt", wm, wm_opt, epoch=len(wm_losses), metrics={"loss": wm_losses[-1]}, seed=seed + 9, cfg_hash=cfg_h)
     wm_onnx = export_and_verify_onnx(
         wm, (sample_summ, sample_act), ["summary", "action_vec"], ["next_summary_pred", "reward_pred", "next_latent"], weights_root / "world_model.onnx", parity_tol=parity_tol
@@ -530,8 +534,12 @@ def main(argv: list[str] | None = None) -> int:
     set_deterministic(seed + 10)
     adv_net = build_alphafire_from_cfg(cfg)
     adv_net.load_state_dict(af_net.state_dict())
+    # Unconfounded equal-epoch ablation: compare uniform fine-tuning vs adversarial fine-tuning
+    uni_ft_net = build_alphafire_from_cfg(cfg)
+    uni_ft_net.load_state_dict(af_net.state_dict())
+    train_alphafire_on_samples(uni_ft_net, warm_samples, epochs=int(cfg["adversarial"]["finetune_epochs"]), batch_size=int(cfg["alphafire"]["batch_size"]), lr=float(cfg["alphafire"]["lr"]), device=device, seed=seed + 10)
     adv_stress_before = _eval_policy_on_scenarios(
-        stress_list, cfg, lambda e, s, a: (lambda r: (r[0], r[1], int(r[2])))(alphafire_actions(af_net, e, s, a, cfg, device, ood_detector=ood, n_simulations=6)), max_steps=eval_steps
+        stress_list, cfg, lambda e, s, a: (lambda r: (r[0], r[1], int(r[2])))(alphafire_actions(uni_ft_net, e, s, a, cfg, device, ood_detector=ood, n_simulations=6)), max_steps=eval_steps
     )
     adv_res = generate_adversarial_scenarios(
         cfg,
@@ -544,8 +552,10 @@ def main(argv: list[str] | None = None) -> int:
     adv_samples, _ = collect_warmstart_samples(adv_res["selected"], cfg, max_steps_per_scenario=4)
     adv_opt, _ = train_alphafire_on_samples(adv_net, warm_samples + adv_samples, epochs=int(cfg["adversarial"]["finetune_epochs"]), batch_size=int(cfg["alphafire"]["batch_size"]), lr=float(cfg["alphafire"]["lr"]), device=device, seed=seed + 10)
     adv_wall = time.perf_counter() - t0
+    if adv_wall > 2.0 * per_model_budget_s:
+        raise RuntimeError(f"[m3-ml][STOP-RULE] model_10_adversarial exceeded 2x budget ({adv_wall:.1f}s > {2.0 * per_model_budget_s:.1f}s)")
     if adv_wall > per_model_budget_s:
-        print(f"[m3-ml][STOP-RULE] model_10_adversarial wall_time={adv_wall:.1f}s > budget={per_model_budget_s:.1f}s", file=sys.stderr)
+        print(f"[m3-ml][WARN] model_10_adversarial wall_time={adv_wall:.1f}s > budget={per_model_budget_s:.1f}s", file=sys.stderr)
     adv_stress_after = _eval_policy_on_scenarios(
         stress_list, cfg, lambda e, s, a: (lambda r: (r[0], r[1], int(r[2])))(alphafire_actions(adv_net, e, s, a, cfg, device, ood_detector=ood, n_simulations=6)), max_steps=eval_steps
     )
@@ -610,7 +620,7 @@ def main(argv: list[str] | None = None) -> int:
         out_root / "model_10_adversarial",
         "Model 10: Adversarial Scenario Designer (Minimax Regret + Diversity)",
         MODEL_TAG_SIMULATED,
-        {"model": "model_10_adversarial", "tag": MODEL_TAG_SIMULATED, "compute_tier": tier, "device": str(device), "seed": seed + 10, "git_sha": git_sha, "config_hash": cfg_h, "params": count_parameters(adv_net), "flops": estimate_model_flops(adv_net, (sample_toks, sample_vm, sample_fm)), "wall_time_s": round(adv_wall, 3), "onnx_parity": adv_onnx},
+        {"model": "model_10_adversarial", "tag": MODEL_TAG_SIMULATED, "compute_tier": tier, "device": str(device), "seed": seed + 10, "git_sha": git_sha, "config_hash": cfg_h, "params": count_parameters(adv_net), "flops": estimate_model_flops(adv_net, (sample_toks, sample_vm, sample_fm)), "wall_time_s": round(adv_wall, 3), "onnx_parity": adv_onnx, "ood_detector_ref": "MANIFEST.json#ood_detector"},
         adv_metrics,
         [
             {"variant": "heuristic_stress", "stress_mean_J": heur_stress["mean_J"], "stress_worst_J": heur_stress["worst_J"]},
@@ -631,8 +641,10 @@ def main(argv: list[str] | None = None) -> int:
     mp_net = build_mappo_from_cfg(cfg)
     mp_info = train_mappo(mp_net, train_scens, cfg, device, seed=seed + 11, max_steps=6)
     mp_wall = time.perf_counter() - t0
+    if mp_wall > 2.0 * per_model_budget_s:
+        raise RuntimeError(f"[m3-ml][STOP-RULE] model_11_mappo exceeded 2x budget ({mp_wall:.1f}s > {2.0 * per_model_budget_s:.1f}s)")
     if mp_wall > per_model_budget_s:
-        print(f"[m3-ml][STOP-RULE] model_11_mappo wall_time={mp_wall:.1f}s > budget={per_model_budget_s:.1f}s", file=sys.stderr)
+        print(f"[m3-ml][WARN] model_11_mappo wall_time={mp_wall:.1f}s > budget={per_model_budget_s:.1f}s", file=sys.stderr)
     mp_ckpt = save_checkpoint(weights_root / "mappo.pt", mp_net, mp_info["optimizer"], epoch=int(cfg["mappo"]["updates"]), metrics={"return_std": mp_info["return_std_across_updates"]}, seed=seed + 11, cfg_hash=cfg_h)
     mp_onnx = export_and_verify_onnx(
         mp_net, (sample_toks, sample_vm, sample_fm), ["tokens", "valid_mask", "feasible_mask"], ["policy_logits", "state_value"], weights_root / "mappo.onnx", parity_tol=parity_tol
@@ -693,8 +705,10 @@ def main(argv: list[str] | None = None) -> int:
         student, ex_buf, epochs=int(cfg["distill"]["epochs"]), batch_size=int(cfg["distill"]["batch_size"]), lr=float(cfg["distill"]["lr"]), device=device, seed=seed + 12
     )
     st_wall = time.perf_counter() - t0
+    if st_wall > 2.0 * per_model_budget_s:
+        raise RuntimeError(f"[m3-ml][STOP-RULE] distilled_policy exceeded 2x budget ({st_wall:.1f}s > {2.0 * per_model_budget_s:.1f}s)")
     if st_wall > per_model_budget_s:
-        print(f"[m3-ml][STOP-RULE] distilled_policy wall_time={st_wall:.1f}s > budget={per_model_budget_s:.1f}s", file=sys.stderr)
+        print(f"[m3-ml][WARN] distilled_policy wall_time={st_wall:.1f}s > budget={per_model_budget_s:.1f}s", file=sys.stderr)
     st_ckpt = save_checkpoint(weights_root / "distilled_policy.pt", student, st_opt, epoch=len(st_losses), metrics={"loss": st_losses[-1]}, seed=seed + 12, cfg_hash=cfg_h)
     st_onnx = export_and_verify_onnx(
         student, (sample_toks, sample_vm, sample_fm), ["tokens", "valid_mask", "feasible_mask"], ["policy_logits"], weights_root / "distilled_policy.onnx", parity_tol=parity_tol
