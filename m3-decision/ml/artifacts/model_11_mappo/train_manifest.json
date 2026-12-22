@@ -1,9 +1,9 @@
 {
   "compute_tier": "T0",
-  "config_hash": "625d5302716e381c5aa0e16d500df222e52f48a6ce65e3bc1bad38c5cb641c20",
+  "config_hash": "70989b6d49a5e376bb686acb3bca1878f5f8b78ee29f59c30053fe8f631ace80",
   "device": "cpu",
   "flops": 540480,
-  "git_sha": "8d3eff9",
+  "git_sha": "7cb21a7-dirty",
   "model": "model_11_mappo",
   "onnx_parity": {
     "batches_verified": [
@@ -11,17 +11,18 @@
       4
     ],
     "dynamic_batch": true,
-    "max_abs_diff": 1.4901161193847656e-07,
+    "max_abs_diff": 9.5367431640625e-07,
     "onnx_path": "mappo.onnx",
-    "onnx_sha256": "e266aa77b2288339090aa4a85af7ce6e777e8a9b6c345e0d636f3fa0d321c669",
+    "onnx_sha256": "3f954d42c3ab5c4cef7538a721b77c96ca7ef82ec11b62b72b0e2d1d7ac7d6cb",
     "opset_version": 17,
     "parity_passed": true,
     "parity_tol": 0.0001,
     "runtime": "onnxruntime_cpu",
-    "size_bytes": 64506
+    "size_bytes": 64574
   },
+  "ood_detector_ref": "MANIFEST.json#ood_detector",
   "params": 12290,
   "seed": 31012,
   "tag": "simulated-trained",
-  "wall_time_s": 6.569
+  "wall_time_s": 3.031
 }

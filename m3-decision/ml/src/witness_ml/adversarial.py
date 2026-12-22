@@ -74,7 +74,7 @@ def build_stress_suite(cfg: dict[str, Any]) -> dict[str, tuple[dict[str, np.ndar
         ),
         "stress_fewer_units": (
             s0 + 1,
-            {"n_units": 1, "moisture_base": 0.05},
+            {"n_units": max(1, int(cfg["scenario"].get("min_units", 1))), "moisture_base": 0.05},
         ),
         "stress_multi_ignition": (
             s0 + 2,
@@ -90,10 +90,34 @@ def build_stress_suite(cfg: dict[str, Any]) -> dict[str, tuple[dict[str, np.ndar
     }
     suite = {}
     for name, (seed, ov) in specs.items():
+        # Build base landscape first so requested ignitions never land on road/water/invalid cells
+        base_land, _base_wea, _base_scen = make_stub_scenario(seed, cfg)
+        if "ignitions" in ov:
+            blocked = (base_land["road_mask"] == 1) | (base_land["water_mask"] == 1) | (base_land["valid_mask"] == 0)
+            open_rc = np.argwhere(~blocked)
+            fixed_igs = []
+            used_rc: set[tuple[int, int]] = set()
+            for ig in ov["ignitions"]:
+                r, c = int(ig["row"]), int(ig["col"])
+                if blocked[r, c] or (r, c) in used_rc:
+                    if open_rc.size > 0:
+                        dists = (open_rc[:, 0] - r) ** 2 + (open_rc[:, 1] - c) ** 2
+                        for oi in np.argsort(dists):
+                            cand_rc = (int(open_rc[oi, 0]), int(open_rc[oi, 1]))
+                            if cand_rc not in used_rc:
+                                r, c = cand_rc
+                                break
+                used_rc.add((r, c))
+                fixed_igs.append({"row": r, "col": c, "t_min": float(ig["t_min"])})
+            ov = {**ov, "ignitions": fixed_igs}
         land, wea, scen = make_stub_scenario(seed, cfg, overrides={"id": name, **ov})
         errs = validate_scenario(scen)
         if errs:
             raise ValueError(f"Stress scenario '{name}' failed contract: {errs}")
+        for ig in scen["ignitions"]:
+            r, c = int(ig["row"]), int(ig["col"])
+            if land["road_mask"][r, c] == 1 or land["water_mask"][r, c] == 1 or land["valid_mask"][r, c] == 0:
+                raise ValueError(f"Stress scenario '{name}' ignition ({r},{c}) landed on non-burnable cell")
         arr = generate_stub_arrival_fields(scen, land, wea)
         suite[name] = (land, wea, scen, arr)
     return suite
@@ -123,13 +147,28 @@ def generate_adversarial_scenarios(
     min_u = int(cfg["scenario"]["min_units"])
     max_u = int(cfg["scenario"]["max_units"])
 
+    # Verify generated adversarial seeds stay disjoint from all train/val/eval/stress splits
+    sp = cfg.get("splits", {})
+    reserved: set[int] = set()
+    for s_key, c_key in (
+        ("train_seed_start", "train_count"),
+        ("val_seed_start", "val_count"),
+        ("eval_seed_start", "eval_count"),
+        ("stress_seed_start", "stress_count"),
+    ):
+        if s_key in sp and c_key in sp:
+            s0 = int(sp[s_key])
+            reserved.update(range(s0, s0 + int(sp[c_key])))
+
     pool = []
     valid_count = 0
     for ci in range(k_cand):
         sc_seed = int(seed) + ci * 73 + 11
+        if sc_seed in reserved:
+            raise ValueError(f"Adversarial seed {sc_seed} collides with reserved train/val/eval/stress split seed")
         w_before = 360.0 * uniform01(sc_seed, 1, ci, 701)
         w_after = (w_before + 60.0 + 180.0 * uniform01(sc_seed, 2, ci, 702)) % 360.0
-        shift_step = max(1, min(horizon - 2, int(horizon * (0.2 + 0.6 * uniform01(sc_seed, 3, ci, 703)))))
+        shift_step = max(1, min(max(1, horizon - 2), int(horizon * (0.2 + 0.6 * uniform01(sc_seed, 3, ci, 703)))))
         moist = float(0.03 + 0.14 * uniform01(sc_seed, 4, ci, 704))
         n_ig = 1 + int(uniform01(sc_seed, 5, ci, 705) * 3)
         n_u = max(min_u, min(max_u, min_u + int(uniform01(sc_seed, 6, ci, 706) * (max_u - min_u + 1))))
@@ -167,9 +206,13 @@ def generate_adversarial_scenarios(
         pvec = scenario_param_vector(scen, wea, land)
         pool.append({"tuple": (land, wea, scen, arr), "regret": regret, "vec": pvec, "id": scen["id"]})
 
-    # Greedy submodular selection combining regret + minimum pairwise L2 distance (novelty/diversity)
+    # Greedy submodular selection combining normalized regret + minimum pairwise L2 distance
     selected = []
-    remaining = list(pool)
+    # Prefer positive-regret scenarios when available; never fabricate regret
+    pos_pool = [p for p in pool if p["regret"] > 0.0]
+    remaining = list(pos_pool if len(pos_pool) >= k_sel else pool)
+    reg_vals = np.asarray([x["regret"] for x in pool], dtype=np.float64) if pool else np.zeros(1)
+    reg_scale = max(float(np.std(reg_vals)), 1.0)
     for _ in range(min(k_sel, len(remaining))):
         if not selected:
             best_i = max(range(len(remaining)), key=lambda i: remaining[i]["regret"])
@@ -178,7 +221,7 @@ def generate_adversarial_scenarios(
 
             def score_idx(i: int) -> float:
                 dists = np.linalg.norm(sel_vecs - remaining[i]["vec"][None, :], axis=1)
-                return float(remaining[i]["regret"] + div_w * float(np.min(dists)))
+                return float((remaining[i]["regret"] / reg_scale) + div_w * float(np.min(dists)))
 
             best_i = max(range(len(remaining)), key=score_idx)
         selected.append(remaining.pop(best_i))

@@ -1,19 +1,19 @@
 {
-  "adversarial_policy_stress_mean_J": 66.4675,
-  "adversarial_stress_worst_J": 197.3707,
+  "adversarial_policy_stress_mean_J": 248.5691,
+  "adversarial_stress_worst_J": 425.3361,
   "contract_valid_rate": 1.0,
   "diversity_score": 0.649126,
   "gate_violations": 0,
-  "heuristic_stress_mean_J": 177.5454,
-  "robustness_gain_J": -7.7381,
+  "heuristic_stress_mean_J": 255.8678,
+  "robustness_gain_J": 27.1278,
   "selected_regrets": [
-    -0.2783,
-    -10.4937,
-    -59.0761,
-    -66.5495
+    -0.246,
+    -7.1202,
+    -42.375,
+    -57.6545
   ],
-  "survives_kill_criteria": false,
+  "survives_kill_criteria": true,
   "tag": "simulated-trained",
-  "uniform_policy_stress_mean_J": 58.7294,
-  "uniform_stress_worst_J": 174.1563
+  "uniform_policy_stress_mean_J": 275.6969,
+  "uniform_stress_worst_J": 425.3541
 }

@@ -15,7 +15,7 @@ import torch.nn as nn
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "src"))
 
-from witness_ml.adversarial import generate_adversarial_scenarios, scenario_param_vector
+from witness_ml.adversarial import build_stress_suite, generate_adversarial_scenarios, scenario_param_vector
 from witness_ml.alphafire import build_alphafire_from_cfg, cvar_from_quantiles
 from witness_ml.config import load_tier_config
 from witness_ml.contract import validate_actions, validate_arrival_fields, validate_metrics, validate_scenario
@@ -24,7 +24,7 @@ from witness_ml.representation import TOKEN_DIM, SetTransformerEncoder, build_to
 from witness_ml.repro import estimate_model_flops, save_checkpoint, set_deterministic
 from witness_ml.safety import action_feasibility_mask, build_candidate_segments, enforce_safety_gates
 from witness_ml.stubs import StubWildfireEngine, generate_stub_arrival_fields, make_stub_scenario
-from witness_ml.world_model import LatentWorldModel, cem_latent_mpc_actions
+from witness_ml.world_model import LatentWorldModel, cem_latent_mpc_actions, collect_world_model_transitions
 
 
 class TestAuditRegressions(unittest.TestCase):
@@ -236,6 +236,124 @@ class TestAuditRegressions(unittest.TestCase):
         acts, viol, _fb = cem_latent_mpc_actions(wm, eng, st, arr, self.cfg, torch.device("cpu"), seed=5)
         self.assertEqual(viol, 0)
         self.assertEqual(len(acts), len(st.units))
+
+    def test_stress_multi_ignition_all_on_burnable_cells(self) -> None:
+        suite = build_stress_suite(self.cfg)
+        land, _wea, scen, _arr = suite["stress_multi_ignition"]
+        self.assertEqual(len(scen["ignitions"]), 3)
+        for ig in scen["ignitions"]:
+            r, c = ig["row"], ig["col"]
+            self.assertEqual(int(land["road_mask"][r, c]), 0)
+            self.assertEqual(int(land["water_mask"][r, c]), 0)
+            self.assertEqual(int(land["valid_mask"][r, c]), 1)
+
+    def test_burned_ha_monotonic_trace_and_no_false_contain(self) -> None:
+        l, w, sc = make_stub_scenario(1000, self.cfg)
+        eng = StubWildfireEngine(l, w, sc, self.cfg)
+        st = eng.init_state()
+        b_rc = np.argwhere(st.state == 1)
+        self.assertGreater(b_rc.size, 0)
+        br, bc = int(b_rc[0][0]), int(b_rc[0][1])
+        m0 = eng.compute_metrics(st)
+        st.units[0].row, st.units[0].col = br, bc
+        st1, _ = eng.step(st, [{"unit_id": 0, "kind": "direct_attack", "cells": [[br, bc]], "amount": 1.0}])
+        m1 = eng.compute_metrics(st1)
+        self.assertGreaterEqual(m1["burned_ha"], m0["burned_ha"])
+        self.assertGreaterEqual(m1["assets_lost"], m0["assets_lost"])
+        tr = eng.build_trace_arrays(st1)
+        self.assertEqual(tr["units"].shape, (2, len(st1.units), 5))
+        self.assertEqual(tr["state_t"].dtype, np.dtype("<i1"))
+
+        # Blocked tick-0 ignition must NOT falsely report containment
+        bad_sc = copy.deepcopy(sc)
+        rr = int(np.argwhere(l["road_mask"] == 1)[0][0])
+        bad_sc["ignitions"] = [{"row": rr, "col": 0, "t_min": 0.0}]
+        eng_b = StubWildfireEngine(l, w, bad_sc, self.cfg)
+        sb1, _ = eng_b.step(eng_b.init_state(), [])
+        self.assertIsNone(sb1.t_contain_min)
+
+    def test_arrival_barrier_and_trust_widening(self) -> None:
+        l, w, sc = make_stub_scenario(1000, self.cfg)
+        # Build vertical full-height water wall dividing grid in half
+        wall_c = eng_c = l["water_mask"].shape[1] // 2
+        l["water_mask"][:, wall_c] = 1
+        l["road_mask"][:, wall_c] = 0
+        sc["ignitions"] = [{"row": l["water_mask"].shape[0] // 2, "col": 1, "t_min": 0.0}]
+        l["water_mask"][sc["ignitions"][0]["row"], 1] = 0
+        l["trust"][:] = 0.95
+        a_hi = generate_stub_arrival_fields(sc, l, w)
+        self.assertTrue(np.all(np.isinf(a_hi["p50_min"][:, wall_c + 1 :])))
+        l["trust"][:] = 0.20
+        a_lo = generate_stub_arrival_fields(sc, l, w)
+        fin = np.isfinite(a_hi["p50_min"]) & (a_hi["p50_min"] > 0.0)
+        self.assertGreater(float(np.mean(a_lo["p80_min"][fin] - a_lo["p20_min"][fin])), float(np.mean(a_hi["p80_min"][fin] - a_hi["p20_min"][fin])))
+
+    def test_safety_max_cands_2_multicell_and_road_move(self) -> None:
+        l, w, sc = make_stub_scenario(1000, self.cfg)
+        arr = generate_stub_arrival_fields(sc, l, w)
+        eng = StubWildfireEngine(l, w, sc, self.cfg)
+        st = eng.init_state()
+        b_rc = np.argwhere(st.state == 1)
+        if b_rc.size > 0:
+            st.units[0].row = 0 if b_rc[0, 0] > eng.rows // 2 else eng.rows - 1
+            st.units[0].col = 0 if b_rc[0, 1] > eng.cols // 2 else eng.cols - 1
+            c2 = build_candidate_segments(eng, st, arr, max_candidates=2)
+            self.assertEqual(len(c2), 2)
+            self.assertTrue(any(c["kind"] == "hold" for c in c2))
+
+        # Road move is allowed; multi-cell remote build_line is blocked
+        road_rc = np.argwhere(l["road_mask"] == 1)[0]
+        st.units[0].row, st.units[0].col = int(road_rc[0]), int(road_rc[1])
+        next_c = min(int(road_rc[1]) + 1, eng.cols - 1)
+        if l["water_mask"][int(road_rc[0]), next_c] == 0:
+            _, viol_mv = enforce_safety_gates(eng, st, [{"unit_id": 0, "kind": "move", "cells": [[int(road_rc[0]), next_c]], "amount": 0.0}])
+            self.assertEqual(viol_mv, 0)
+        far_r = 0 if st.units[0].row > eng.rows // 2 else eng.rows - 1
+        far_c = 0 if st.units[0].col > eng.cols // 2 else eng.cols - 1
+        if float(np.hypot(far_r - st.units[0].row, far_c - st.units[0].col)) > eng.max_move_cells_per_step:
+            _, viol_mc = enforce_safety_gates(eng, st, [{"unit_id": 0, "kind": "build_line", "cells": [[st.units[0].row, st.units[0].col], [far_r, far_c]], "amount": 0.0}])
+            self.assertEqual(viol_mc, 1)
+
+    def test_mappo_multiepoch_adv_seed_collision_and_strict_contract(self) -> None:
+        cfg_mp = copy.deepcopy(self.cfg)
+        cfg_mp["mappo"]["updates"] = 2
+        cfg_mp["mappo"]["episodes_per_update"] = 2
+        cfg_mp["mappo"]["ppo_epochs"] = 4
+        cfg_mp["mappo"]["minibatch_size"] = 8
+        scens = []
+        for s in (1000, 1001):
+            l, w, sc = make_stub_scenario(s, cfg_mp)
+            scens.append((l, w, sc, generate_stub_arrival_fields(sc, l, w)))
+        mp = build_mappo_from_cfg(cfg_mp)
+        info = train_mappo(mp, scens, cfg_mp, torch.device("cpu"), seed=7, max_steps=3)
+        self.assertTrue(all(np.isfinite(x) for x in info["update_losses"]))
+        # Off-policy probes run cleanly in world model collector
+        trajs = collect_world_model_transitions(scens, cfg_mp, max_steps=3, eps_explore=0.5)
+        self.assertEqual(len(trajs), 2)
+
+        with self.assertRaises(ValueError):
+            generate_adversarial_scenarios(self.cfg, lambda e, a: 1.0, lambda e, a: 1.0, seed=1000 - 11, n_candidates=2, n_select=1)
+
+        bad_m = {"burned_ha": 0.0, "t_contain_min": None, "water_units": 0.0, "line_cells": 0, "travel_km": 0.0, "assets_lost": 0.0, "J": 0.0, "run_hash": "not_sha256"}
+        self.assertTrue(validate_metrics(bad_m))
+        _, _, sc_bad = make_stub_scenario(1000, self.cfg)
+        sc_bad["ignitions"].append(dict(sc_bad["ignitions"][0]))
+        self.assertTrue(validate_scenario(sc_bad))
+
+    def test_security_and_claims_scanners_hardened(self) -> None:
+        sys.path.insert(0, str(ROOT / "tools"))
+        import check_claims as cc
+        import verify_no_network as vnn
+
+        with tempfile.TemporaryDirectory() as td:
+            p_py = Path(td) / "bad.py"
+            p_py.write_text('import importlib\nimportlib.import_module("requests")\nimport subprocess\nsubprocess.run(["curl", "https://example.com"])\n', encoding="utf-8")
+            self.assertGreaterEqual(len(vnn.check_source_tree(Path(td))), 2)
+
+            p_md = Path(td) / "PRIOR_ART.md"
+            p_md.write_text("1. Doe (2025). *Safety under Guarantees*. [x](y)\nWe are the first with zero risk.\n", encoding="utf-8")
+            viols = cc.scan_paths([p_md])
+            self.assertEqual(len(viols), 2)
 
 
 if __name__ == "__main__":

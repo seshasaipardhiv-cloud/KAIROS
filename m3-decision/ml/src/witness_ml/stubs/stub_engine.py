@@ -45,7 +45,7 @@ def _clamp_step_toward(row: int, col: int, target_r: int, target_c: int, max_cel
     scale = max_cells / max(dist, 1e-9)
     nr = int(np.clip(round(row + dr * scale), 0, rows - 1))
     nc = int(np.clip(round(col + dc * scale), 0, cols - 1))
-    # Guarantee clamped discrete move does not exceed max_cells
+    # Ensure clamped discrete move does not exceed max_cells
     while float(np.hypot(nr - row, nc - col)) > max_cells + 1e-6 and (nr != row or nc != col):
         if abs(nr - row) >= abs(nc - col) and nr != row:
             nr += -1 if nr > row else 1
@@ -82,6 +82,7 @@ class StubState:
     travel_km: float = 0.0
     t_contain_min: float | None = None
     history_states: list[np.ndarray] = field(default_factory=list)
+    history_units: list[np.ndarray] = field(default_factory=list)
 
     def copy(self) -> "StubState":
         return StubState(
@@ -99,7 +100,37 @@ class StubState:
             travel_km=self.travel_km,
             t_contain_min=self.t_contain_min,
             history_states=[s.copy() for s in self.history_states],
+            history_units=[u.copy() for u in self.history_units],
         )
+
+
+def _horn_slope_aspect(elev: np.ndarray, cell_m: float) -> tuple[np.ndarray, np.ndarray]:
+    """Horn 3x3 slope/aspect with row 0 = north and aspect_rad = downslope azimuth (0=N clockwise)."""
+    z = np.asarray(elev, dtype=np.float64)
+    padded = np.pad(z, pad_width=1, mode="edge")
+    z_nw, z_n, z_ne = padded[:-2, :-2], padded[:-2, 1:-1], padded[:-2, 2:]
+    z_w, z_e = padded[1:-1, :-2], padded[1:-1, 2:]
+    z_sw, z_s, z_se = padded[2:, :-2], padded[2:, 1:-1], padded[2:, 2:]
+    dz_dx = ((z_ne + 2.0 * z_e + z_se) - (z_nw + 2.0 * z_w + z_sw)) / (8.0 * float(cell_m))
+    dz_dy = ((z_nw + 2.0 * z_n + z_ne) - (z_sw + 2.0 * z_s + z_se)) / (8.0 * float(cell_m))
+    grad = np.hypot(dz_dx, dz_dy)
+    slope = np.clip(np.arctan(grad), 0.0, float(np.deg2rad(85.0)))
+    aspect = np.mod(np.arctan2(-dz_dx, -dz_dy), 2.0 * np.pi)
+    aspect = np.where(grad < 1e-12, 0.0, aspect)
+    return np.ascontiguousarray(slope, dtype=np.float32), np.ascontiguousarray(aspect, dtype=np.float32)
+
+
+def _nearest_valid_rc(r: int, c: int, blocked: np.ndarray) -> tuple[int, int]:
+    """Return nearest unblocked (row, col), or original if entire grid is blocked."""
+    rows, cols = blocked.shape
+    if not blocked[r, c]:
+        return int(r), int(c)
+    open_rc = np.argwhere(~blocked)
+    if open_rc.size == 0:
+        return int(r), int(c)
+    dists = (open_rc[:, 0] - r) ** 2 + (open_rc[:, 1] - c) ** 2
+    idx = int(np.argmin(dists))
+    return int(open_rc[idx, 0]), int(open_rc[idx, 1])
 
 
 def make_stub_scenario(
@@ -121,8 +152,7 @@ def make_stub_scenario(
 
     yy, xx = np.indices((rows, cols), dtype=np.float64)
     elev = (300.0 + 90.0 * np.sin(yy / max(rows, 1) * np.pi) + 60.0 * np.cos(xx / max(cols, 1) * 1.4 * np.pi)).astype(np.float32)
-    slope = np.clip(0.08 + 0.18 * np.abs(np.cos((yy + xx) / max(rows + cols, 1) * 3.0)), 0.0, 1.0).astype(np.float32)
-    aspect = np.mod(np.arctan2(xx - cols * 0.5, yy - rows * 0.5), 2.0 * np.pi).astype(np.float32)
+    slope, aspect = _horn_slope_aspect(elev, cell_m)
 
     fuel_load = np.zeros((rows, cols), dtype=np.float32)
     canopy = np.zeros((rows, cols), dtype=np.float32)
@@ -157,7 +187,7 @@ def make_stub_scenario(
         for c in range(cols):
             if water_mask[r, c] == 0 and road_mask[r, c] == 0:
                 asset_value[r, c] = float(1.0 + 3.0 * u(r * cols + c, 0, 7))
-    trust = np.clip(0.8 + 0.2 * np.ones((rows, cols), dtype=np.float32), 0.0, 1.0).astype(np.float32)
+    trust = np.clip(0.96 - 0.18 * (slope / (np.pi / 2.0)), 0.5, 1.0).astype(np.float32)
 
     landscape = {
         "elevation_m": np.ascontiguousarray(elev),
@@ -210,27 +240,36 @@ def make_stub_scenario(
     else:
         n_ig = int(ov.get("n_ignitions", 1 + (1 if u(9, 0, 14) > 0.65 else 0)))
         ignitions = []
+        blocked_ig = (road_mask == 1) | (water_mask == 1) | (valid_mask == 0)
         for i in range(n_ig):
             ir = int(np.clip(int(rows * (0.2 + 0.6 * u(10 + i, 0, 15))), 0, rows - 1))
             ic = int(np.clip(int(cols * (0.15 + 0.5 * u(20 + i, 0, 16))), 0, cols - 1))
-            if road_mask[ir, ic] == 1:
-                ir = max(0, ir - 1) if ir > 0 else min(rows - 1, ir + 1)
-            if water_mask[ir, ic] == 1:
-                ic = max(0, ic - 1) if ic > 0 else min(cols - 1, ic + 1)
+            ir, ic = _nearest_valid_rc(ir, ic, blocked_ig)
             t0 = 0.0 if i == 0 else float(dt_min * (1 + int(u(30 + i, 0, 17) * 3)))
-            ignitions.append({"row": ir, "col": ic, "t_min": t0})
+            if not any(ig["row"] == ir and ig["col"] == ic and abs(float(ig["t_min"]) - t0) < 1e-6 for ig in ignitions):
+                ignitions.append({"row": ir, "col": ic, "t_min": t0})
+        if not ignitions:
+            ir, ic = _nearest_valid_rc(rows // 2, cols // 2, blocked_ig)
+            ignitions.append({"row": ir, "col": ic, "t_min": 0.0})
 
     if "units" in ov:
-        units = list(ov["units"])
+        blocked_u = (water_mask == 1) | (valid_mask == 0)
+        units = []
+        for u_item in ov["units"]:
+            sr, sc_u = int(u_item["start_rc"][0]), int(u_item["start_rc"][1])
+            sr, sc_u = _nearest_valid_rc(max(0, min(rows - 1, sr)), max(0, min(cols - 1, sc_u)), blocked_u)
+            units.append({**u_item, "start_rc": [sr, sc_u]})
     else:
         min_u = int(sc["min_units"])
         max_u = int(sc["max_units"])
         n_units = int(ov.get("n_units", min_u + int(u(40, 0, 18) * (max_u - min_u + 1))))
         n_units = max(min_u, min(max_u, n_units))
         units = []
+        blocked_u = (water_mask == 1) | (valid_mask == 0)
         for i in range(n_units):
             ur = int(np.clip(int(rows * (0.1 + 0.8 * u(50 + i, 0, 19))), 0, rows - 1))
             uc = int(np.clip(int(cols * (0.1 + 0.8 * u(60 + i, 0, 20))), 0, cols - 1))
+            ur, uc = _nearest_valid_rc(ur, uc, blocked_u)
             utype = "engine" if i % 2 == 0 else "crew"
             units.append({"type": utype, "count": 1, "start_rc": [ur, uc]})
 
@@ -273,7 +312,29 @@ class StubWildfireEngine:
         self.water_cap = float(cfg["scenario"]["water_capacity"])
         self.cooldown_steps = int(cfg["scenario"]["cooldown_steps"])
         self.max_move_cells_per_step = float(cfg["scenario"]["max_move_cells_per_step"])
+        self.burnout_steps = float(cfg["scenario"].get("burnout_steps", 4.0))
+        self.fuel_burn_rate = float(cfg["scenario"].get("fuel_burn_rate", 0.5))
+        self.moist_decay = float(cfg["scenario"].get("moist_decay", 0.90))
         self.weights = dict(cfg["scenario"]["objective_weights"])
+
+    @staticmethod
+    def _encode_units(units: list[UnitRuntime]) -> np.ndarray:
+        if not units:
+            return np.zeros((0, 5), dtype=np.float32)
+        return np.array(
+            [[u.row, u.col, 1.0 if u.cooldown > 0 else 0.0, u.water, u.cooldown] for u in units],
+            dtype=np.float32,
+        )
+
+    def build_trace_arrays(self, state: StubState) -> dict[str, np.ndarray]:
+        """Return CONTRACT_v0.1.md §8 Trace.npz arrays (state_t, arrival_min, units)."""
+        state_t = np.stack(state.history_states, axis=0).astype("<i1") if state.history_states else state.state[None].astype("<i1")
+        units_t = np.stack(state.history_units, axis=0).astype("<f4") if state.history_units else self._encode_units(state.units)[None].astype("<f4")
+        return {
+            "state_t": np.ascontiguousarray(state_t),
+            "arrival_min": np.ascontiguousarray(state.arrival_min.astype("<f4")),
+            "units": np.ascontiguousarray(units_t),
+        }
 
     def init_state(self) -> StubState:
         st = np.full((self.rows, self.cols), UNBURNED, dtype=np.int8)
@@ -292,7 +353,7 @@ class StubWildfireEngine:
                 if st[r, c] != NON_BURNABLE:
                     st[r, c] = BURNING
                     arrival[r, c] = 0.0
-                    burnout[r, c] = float(self.dt_min * 4.0)
+                    burnout[r, c] = float(self.dt_min * self.burnout_steps)
 
         units: list[UnitRuntime] = []
         uid = 0
@@ -305,6 +366,7 @@ class StubWildfireEngine:
 
         state = StubState(st, arrival, burnout, supp, ros, moist_b, fuel_rem, units, tick=0)
         state.history_states.append(st.copy())
+        state.history_units.append(self._encode_units(units))
         return state
 
     def step(self, state: StubState, actions: list[dict[str, Any]], record_history: bool = True) -> tuple[StubState, list[dict[str, Any]]]:
@@ -315,9 +377,10 @@ class StubWildfireEngine:
         t_idx = nxt.tick
         t_min = float(self.weather["t_min"][t_idx])
 
-        # Decay cooldowns
+        # Decay cooldowns and evaporative moisture boost
         for u in nxt.units:
             u.cooldown = max(0, u.cooldown - 1)
+        nxt.moist_boost *= np.float32(np.clip(self.moist_decay, 0.0, 1.0))
 
         # Apply validated actions (CONTRACT_v0.1.md §6 semantics)
         unit_map = {u.unit_id: u for u in nxt.units}
@@ -327,7 +390,7 @@ class StubWildfireEngine:
             cells = act.get("cells", [])
             amt = float(act.get("amount", 0.0))
             u = unit_map.get(uid)
-            if u is None or kind == "hold" or kind == "observe":
+            if u is None or kind == "hold" or kind == "observe" or u.cooldown > 0:
                 continue
             reached = True
             if cells:
@@ -340,40 +403,52 @@ class StubWildfireEngine:
             if not reached:
                 events.append({"kind": "move_clamped", "unit_id": uid, "rc": [u.row, u.col], "target_rc": [int(cells[0][0]), int(cells[0][1])]})
                 continue
+            # Filter secondary cells to reachable cells within max_move_cells_per_step of unit
+            reachable_cells = [
+                (int(rc[0]), int(rc[1]))
+                for rc in cells
+                if float(np.hypot(int(rc[0]) - u.row, int(rc[1]) - u.col)) <= self.max_move_cells_per_step + 1e-6
+            ]
             if kind == "build_line":
-                for rc in cells:
-                    r, c = int(rc[0]), int(rc[1])
+                built = 0
+                for r, c in reachable_cells:
                     if nxt.state[r, c] == UNBURNED:
                         nxt.suppression[r, c] = 1.0
                         nxt.state[r, c] = CONTAINED
                         nxt.line_cells += 1
-                u.cooldown = max(u.cooldown, self.cooldown_steps)
+                        built += 1
+                if built > 0:
+                    u.cooldown = max(u.cooldown, self.cooldown_steps)
             elif kind == "drop":
                 req = min_water_required("drop", amt)
+                valid_drop_cells = [(r, c) for r, c in reachable_cells if nxt.state[r, c] in (UNBURNED, BURNING)]
+                if not valid_drop_cells:
+                    continue
                 spend = min(u.water, req)
                 if spend < req:
                     continue
                 u.water = max(0.0, u.water - spend)
                 nxt.water_used += spend
-                for rc in cells:
-                    r, c = int(rc[0]), int(rc[1])
+                for r, c in valid_drop_cells:
                     nxt.moist_boost[r, c] = float(np.clip(nxt.moist_boost[r, c] + 0.35 * spend, 0.0, 1.5))
                     nxt.suppression[r, c] = float(np.clip(nxt.suppression[r, c] + 0.55, 0.0, 1.0))
-                    if nxt.state[r, c] == BURNING and spend >= 0.5:
+                    # Drop suppresses only when total suppression reaches barrier threshold >= 1.0
+                    if nxt.state[r, c] == BURNING and nxt.suppression[r, c] >= 1.0:
                         nxt.state[r, c] = CONTAINED
                 u.cooldown = max(u.cooldown, self.cooldown_steps)
             elif kind == "direct_attack":
                 req = min_water_required("direct_attack", amt)
+                burning_targets = [(r, c) for r, c in reachable_cells if nxt.state[r, c] == BURNING]
+                if not burning_targets:
+                    continue
                 spend = min(u.water, req)
                 if spend < req:
                     continue
                 u.water = max(0.0, u.water - spend)
                 nxt.water_used += spend
-                for rc in cells:
-                    r, c = int(rc[0]), int(rc[1])
-                    if nxt.state[r, c] == BURNING:
-                        nxt.state[r, c] = CONTAINED
-                        nxt.suppression[r, c] = 1.0
+                for r, c in burning_targets:
+                    nxt.state[r, c] = CONTAINED
+                    nxt.suppression[r, c] = 1.0
                 u.cooldown = max(u.cooldown, 1)
 
         # Scheduled late ignitions
@@ -385,22 +460,28 @@ class StubWildfireEngine:
                 if nxt.state[r, c] == UNBURNED:
                     nxt.state[r, c] = BURNING
                     nxt.arrival_min[r, c] = float(next_t_min)
-                    nxt.burnout_min[r, c] = float(next_t_min + self.dt_min * 4.0)
+                    nxt.burnout_min[r, c] = float(next_t_min + self.dt_min * self.burnout_steps)
                     events.append({"kind": "ignition", "rc": [r, c], "t_min": next_t_min})
 
-        # Cellular fire spread step
+        # Cellular fire spread step (wind + slope/aspect upslope alignment + ros_mult)
         w_spd = float(self.weather["wind_speed_ms"][t_idx])
         w_rad = float(np.deg2rad(float(self.weather["wind_to_deg"][t_idx])))
         w_dr, w_dc = -np.cos(w_rad), np.sin(w_rad)
         rh = float(self.weather["rh_pct"][t_idx])
         rh_factor = float(np.clip((100.0 - rh) / 70.0, 0.25, 1.5))
+        slope_arr = self.landscape["slope_rad"]
+        aspect_arr = self.landscape["aspect_rad"]
 
         burning_rc = np.argwhere(nxt.state == BURNING)
         new_ign: list[tuple[int, int]] = []
         for r, c in burning_rc:
             r, c = int(r), int(c)
-            nxt.fuel_remaining[r, c] = max(0.0, float(nxt.fuel_remaining[r, c]) - 0.5)
             if next_t_min >= float(nxt.burnout_min[r, c]) or nxt.fuel_remaining[r, c] <= 0.0:
+                nxt.state[r, c] = BURNED
+                nxt.fuel_remaining[r, c] = 0.0
+                continue
+            nxt.fuel_remaining[r, c] = max(0.0, float(nxt.fuel_remaining[r, c]) - self.fuel_burn_rate)
+            if nxt.fuel_remaining[r, c] <= 0.0:
                 nxt.state[r, c] = BURNED
                 continue
             for dr, dc, step_len in _NEIGHBORS_8:
@@ -410,13 +491,19 @@ class StubWildfireEngine:
                 if nxt.state[nr, nc] != UNBURNED or nxt.suppression[nr, nc] >= 1.0:
                     continue
                 cos_w = (dr * w_dr + dc * w_dc) / step_len
+                asp = float(aspect_arr[nr, nc])
+                up_dr, up_dc = np.cos(asp), -np.sin(asp)
+                cos_s = (dr * up_dr + dc * up_dc) / step_len
+                slope_f = float(np.clip(1.0 + 0.55 * np.sin(float(slope_arr[nr, nc])) * cos_s, 0.65, 1.75))
                 wind_f = float(np.clip(1.0 + 0.09 * w_spd * cos_w, 0.3, 2.5))
                 fuel_f = float(np.clip(self.landscape["fuel_load_kgm2"][nr, nc] / 1.8, 0.2, 1.8))
                 moist_eff = float(self.landscape["m_dead"][nr, nc] + nxt.moist_boost[nr, nc])
                 moist_f = float(np.clip(1.0 - 1.6 * moist_eff, 0.08, 1.0))
                 supp_f = float(np.clip(1.0 - nxt.suppression[nr, nc], 0.0, 1.0))
-                prob = float(np.clip((0.36 / step_len) * wind_f * fuel_f * moist_f * rh_factor * supp_f, 0.0, 0.95))
-                roll = uniform01(self.seed, nr * self.cols + nc, nxt.tick + 1, stream_id=501 + r * 31 + c)
+                ros_m = float(np.clip(nxt.ros_mult[nr, nc], 0.0, 5.0))
+                prob = float(np.clip((0.36 / step_len) * wind_f * slope_f * fuel_f * moist_f * rh_factor * supp_f * ros_m, 0.0, 0.95))
+                # Collision-free per-cell stream ID for any grid shape (cols >= 1)
+                roll = uniform01(self.seed, nr * self.cols + nc, nxt.tick + 1, stream_id=501 + r * self.cols + c)
                 if roll < prob:
                     new_ign.append((nr, nc))
 
@@ -424,19 +511,23 @@ class StubWildfireEngine:
             if nxt.state[nr, nc] == UNBURNED:
                 nxt.state[nr, nc] = BURNING
                 nxt.arrival_min[nr, nc] = float(next_t_min)
-                nxt.burnout_min[nr, nc] = float(next_t_min + self.dt_min * 4.0)
+                nxt.burnout_min[nr, nc] = float(next_t_min + self.dt_min * self.burnout_steps)
 
         nxt.tick += 1
-        if nxt.t_contain_min is None and not np.any(nxt.state == BURNING) and nxt.tick >= 1:
-            # Check no future pending ignitions
-            if all(float(ig["t_min"]) <= next_t_min for ig in self.scenario["ignitions"]):
+        had_fire = bool(np.any(np.isfinite(nxt.arrival_min)))
+        horizon_end_t = float(self.weather["t_min"][-1]) + self.dt_min if self.weather["t_min"].size else next_t_min
+        if had_fire and nxt.t_contain_min is None and not np.any(nxt.state == BURNING) and nxt.tick >= 1:
+            # Check no in-horizon future pending ignitions
+            if all(float(ig["t_min"]) <= next_t_min or float(ig["t_min"]) > horizon_end_t for ig in self.scenario["ignitions"]):
                 nxt.t_contain_min = float(next_t_min)
         if record_history:
             nxt.history_states.append(nxt.state.copy())
+            nxt.history_units.append(self._encode_units(nxt.units))
         return nxt, events
 
     def compute_metrics(self, state: StubState) -> dict[str, Any]:
-        burned_mask = (state.state == BURNING) | (state.state == BURNED)
+        # Count every cell that ever ignited (including burning cells later marked CONTAINED)
+        burned_mask = (state.state == BURNING) | (state.state == BURNED) | np.isfinite(state.arrival_min)
         cell_ha = (self.cell_m * self.cell_m) / 10000.0
         burned_ha = float(np.sum(burned_mask) * cell_ha)
         assets_lost = float(np.sum(self.landscape["asset_value"][burned_mask]))

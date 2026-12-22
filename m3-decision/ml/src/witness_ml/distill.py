@@ -50,7 +50,7 @@ class FastDistilledPolicy(nn.Module):
         ctx = self.ctx_proj(mean_tok).unsqueeze(1).expand(-1, self.max_candidates, -1)
         cand_tok = tokens[:, self.cand_start : self.cand_start + self.max_candidates, :]
         logits = self.cand_mlp(torch.cat([cand_tok, ctx], dim=-1)).squeeze(-1)
-        return logits - (1.0 - feasible_mask) * 1.0e4
+        return torch.where(feasible_mask > 0.5, logits, torch.full_like(logits, -1.0e9))
 
 
 def build_distilled_from_cfg(cfg: dict[str, Any], max_front_tokens: int | None = None) -> FastDistilledPolicy:
@@ -76,6 +76,12 @@ def train_distilled_policy(
 ) -> tuple[torch.optim.Optimizer, list[float]]:
     if not samples:
         raise ValueError("Cannot distill on empty samples")
+    if int(batch_size) <= 0:
+        raise ValueError(f"batch_size must be positive, got {batch_size}")
+    if int(epochs) <= 0:
+        raise ValueError(f"epochs must be positive, got {epochs}")
+    if not np.isfinite(float(lr)) or float(lr) <= 0.0:
+        raise ValueError(f"lr must be finite positive, got {lr}")
     opt = torch.optim.Adam(student.parameters(), lr=float(lr))
     rng = np.random.Generator(np.random.PCG64(int(seed)))
     student.to(device)
@@ -93,7 +99,8 @@ def train_distilled_policy(
             fm = torch.from_numpy(np.stack([samples[i]["feas_mask"] for i in idx])).to(device)
             pi_t = torch.from_numpy(np.stack([samples[i]["pi_target"] for i in idx])).to(device)
             logp = F.log_softmax(student(toks, vm, fm), dim=-1)
-            loss = -(pi_t * logp).sum(dim=-1).mean()
+            safe_lp = torch.where(fm > 0.5, logp, torch.zeros_like(logp))
+            loss = -(pi_t * safe_lp).sum(dim=-1).mean()
             if not torch.isfinite(loss):
                 raise RuntimeError(f"Non-finite distillation loss: {loss.item()}")
             opt.zero_grad()
@@ -128,10 +135,16 @@ def distilled_actions_with_fallback(
     max_front = max(1, int(student.cand_start) - int(cfg["scenario"]["max_units"]))
     cands = build_candidate_segments(engine, state, arrival_fields, max_candidates=max_c)
     raw_acts: list[dict[str, Any]] = []
+    claimed: set[tuple[int, int]] = set()
     search_fallbacks = 0
     student.eval()
     for ui, u in enumerate(state.units):
         feas = action_feasibility_mask(engine, state, ui, cands)
+        for ci, c in enumerate(cands):
+            if c["kind"] in ("build_line", "drop") and any((int(rc[0]), int(rc[1])) in claimed for rc in c.get("cells", [])):
+                feas[ci] = False
+        if not np.any(feas):
+            feas[len(cands) - 1] = True
         tok = build_tokens(engine, state, arrival_fields, cands, active_unit_idx=ui, max_front_tokens=max_front)
         fm = np.zeros(max_c, dtype=np.float32)
         fm[: len(feas)] = feas.astype(np.float32)
@@ -147,13 +160,23 @@ def distilled_actions_with_fallback(
         max_p = float(np.max(probs))
         if max_p < conf_thr:
             idx, _vp, _qv, t_cands = mcts_search_for_unit(teacher, engine, state, arrival_fields, ui, raw_acts, cfg, device)
-            raw_acts.append(candidate_to_action(u.unit_id, t_cands[idx]))
+            chosen = t_cands[idx]
+            if chosen["kind"] in ("build_line", "drop") and any((int(rc[0]), int(rc[1])) in claimed for rc in chosen.get("cells", [])):
+                alt = next(
+                    (ci for ci, c in enumerate(cands) if feas[ci]),
+                    len(cands) - 1,
+                )
+                chosen = cands[alt]
             search_fallbacks += 1
         else:
             idx = int(np.argmax(probs))
             if idx >= len(cands) or not feas[idx]:
                 idx = int(np.argwhere(feas)[0][0])
-            raw_acts.append(candidate_to_action(u.unit_id, cands[idx]))
+            chosen = cands[idx]
+        if chosen["kind"] in ("build_line", "drop"):
+            for rc in chosen.get("cells", []):
+                claimed.add((int(rc[0]), int(rc[1])))
+        raw_acts.append(candidate_to_action(u.unit_id, chosen))
 
     safe, viol = enforce_safety_gates(engine, state, raw_acts)
     return safe, viol, {

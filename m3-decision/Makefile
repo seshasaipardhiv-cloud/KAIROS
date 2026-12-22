@@ -2,13 +2,19 @@ PYTHON ?= python3
 CARGO ?= $(shell command -v cargo 2>/dev/null || echo $(HOME)/.cargo/bin/cargo)
 JULIA ?= $(shell command -v julia 2>/dev/null || echo $(HOME)/.juliaup/bin/julia)
 
-.PHONY: test conformance test-rust verify-kani oracle-gap fixtures all
+.PHONY: test conformance test-ml conformance-ml test-rust verify-kani oracle-gap fixtures all
 
 test:
 	$(PYTHON) -m unittest discover -s tests -p "test_*.py" -v
 
 conformance:
 	$(PYTHON) -m unittest discover -s tests -p "test_conformance.py" -v
+
+test-ml:
+	$(MAKE) -C ml test
+
+conformance-ml:
+	$(MAKE) -C ml conformance
 
 test-rust:
 	cd rust && "$(CARGO)" test --offline && "$(CARGO)" build --release --offline
@@ -22,4 +28,4 @@ oracle-gap:
 fixtures:
 	$(PYTHON) fixtures/generate_fixtures.py
 
-all: test conformance test-rust verify-kani
+all: test conformance test-ml conformance-ml test-rust verify-kani

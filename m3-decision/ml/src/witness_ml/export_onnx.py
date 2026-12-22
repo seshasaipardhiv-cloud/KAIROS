@@ -60,10 +60,28 @@ def export_and_verify_onnx(
     sess = ort.InferenceSession(str(out), providers=["CPUExecutionProvider"])
     max_diff = _check_batch(inputs_cpu)
     batch_verified = [int(inputs_cpu[0].shape[0])]
-    if int(inputs_cpu[0].shape[0]) == 1:
-        b4_inputs = tuple(t.repeat(4, *([1] * (t.ndim - 1))) for t in inputs_cpu)
-        max_diff_b4 = _check_batch(b4_inputs)
-        max_diff = max(max_diff, max_diff_b4)
+    # Build 4 distinct batch rows (keeping binary masks valid with both 0s and 1s!)
+    rng = np.random.default_rng(1337)
+    b4_list = []
+    for name, t in zip(input_names, inputs_cpu):
+        base = t[:1].repeat(4, *([1] * (t.ndim - 1))).clone()
+        if "mask" in name:
+            # Ensure masks exercise padded/infeasible 0 entries while keeping >= 1 valid entry per row
+            if base.shape[-1] >= 2:
+                if float(base[1, :-1].sum()) > 0.0:
+                    base[1:, -1] = 0.0
+                if base.shape[-1] >= 4:
+                    if float(base[2, :].sum()) > 1.0:
+                        base[2, -2] = 0.0
+                    if float(base[3, :].sum()) > 1.0:
+                        base[3, 1] = 0.0
+        else:
+            noise = torch.from_numpy(rng.normal(0.0, 0.35, size=tuple(base.shape)).astype(np.float32))
+            base = base + noise
+        b4_list.append(base)
+    max_diff_b4 = _check_batch(tuple(b4_list))
+    max_diff = max(max_diff, max_diff_b4)
+    if 4 not in batch_verified:
         batch_verified.append(4)
 
     passed = max_diff <= float(parity_tol)
@@ -72,13 +90,18 @@ def export_and_verify_onnx(
             f"ONNX CPU parity failed for {out.name}: max_abs_diff={max_diff:.3e} > tol={parity_tol:.3e}"
         )
 
+    # Confirm ALL ONNX graph inputs and outputs expose symbolic dynamic batch dim 0
+    in_dyn = all(bool(inp.type.tensor_type.shape.dim[0].dim_param) for inp in onnx_model.graph.input)
+    out_dyn = all(bool(outp.type.tensor_type.shape.dim[0].dim_param) for outp in onnx_model.graph.output)
+    is_dynamic = bool(in_dyn and out_dyn)
+
     return {
         "onnx_path": out.name,
         "onnx_sha256": sha256_file(out),
         "size_bytes": int(out.stat().st_size),
         "opset_version": int(opset_version),
         "runtime": "onnxruntime_cpu",
-        "dynamic_batch": True,
+        "dynamic_batch": is_dynamic,
         "batches_verified": batch_verified,
         "max_abs_diff": float(max_diff),
         "parity_tol": float(parity_tol),

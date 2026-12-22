@@ -1,28 +1,28 @@
 {
-  "cvar_025_J": 160.642,
+  "cvar_025_J": 404.8933,
   "drift_resync_triggered": true,
   "gate_violations": 0,
-  "heuristic_mean_J": 101.2908,
-  "horizon_1_mse": 0.037386,
-  "mean_J": 53.8089,
-  "p95_latency_ms": 28.63,
-  "persistence_h1_mse": 0.061113,
+  "heuristic_mean_J": 100.1912,
+  "horizon_1_mse": 0.054276,
+  "mean_J": 259.7781,
+  "p95_latency_ms": 15.332,
+  "persistence_h1_mse": 0.050687,
   "rollout_errors": {
     "persistence_mse_by_horizon": {
-      "1": 0.061113,
-      "2": 0.015081,
-      "3": 0.003422,
-      "4": 0.029717,
-      "5": 0.009369
+      "1": 0.050687,
+      "2": 0.017051,
+      "3": 0.003699,
+      "4": 0.01939,
+      "5": 0.009611
     },
     "world_model_mse_by_horizon": {
-      "1": 0.037386,
-      "2": 0.082754,
-      "3": 0.363765,
-      "4": 1.351679,
-      "5": 4.430988
+      "1": 0.054276,
+      "2": 0.042031,
+      "3": 0.067709,
+      "4": 0.132101,
+      "5": 0.278603
     }
   },
-  "survives_kill_criteria": true,
+  "survives_kill_criteria": false,
   "tag": "simulated-trained"
 }

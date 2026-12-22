@@ -37,8 +37,10 @@ class TestS4WorldModel(unittest.TestCase):
 
         trajs = collect_world_model_transitions(scens, cfg, max_steps=5)
         wm = LatentWorldModel(latent_dim=cfg["model"]["latent_dim"], hidden_dim=cfg["model"]["hidden_dim"])
+        init_h1 = evaluate_rollout_error(wm, trajs, device=device, max_horizon=1)["world_model_mse_by_horizon"]["1"]
         _, losses = train_world_model(wm, trajs, epochs=12, batch_size=8, lr=5e-3, device=device, seed=41)
         self.assertTrue(all(np.isfinite(x) for x in losses))
+        self.assertLess(losses[-1], losses[0])
 
         errs = evaluate_rollout_error(wm, trajs, device=device, max_horizon=3)
         self.assertIn("1", errs["world_model_mse_by_horizon"])
@@ -56,7 +58,16 @@ class TestS4WorldModel(unittest.TestCase):
         drifted, z_sync = dm.check_and_resync(wm, np.zeros(12, np.float32), np.ones(12, np.float32), device)
         self.assertTrue(drifted)
         self.assertEqual(dm.drift_events, 1)
-        self.assertEqual(tuple(z_sync.shape), (1, cfg["model"]["latent_dim"]))
+        # Shape mismatch must trigger drift cleanly instead of crashing
+        drifted_mm, _ = dm.check_and_resync(wm, np.zeros(3, np.float32), np.ones(12, np.float32), device)
+        self.assertTrue(drifted_mm)
+        self.assertEqual(dm.drift_events, 2)
+
+        # Training must reduce horizon-1 rollout MSE vs untrained initialization (persistence reported honestly)
+        wm_h1 = errs["world_model_mse_by_horizon"]["1"]
+        p_h1 = errs["persistence_mse_by_horizon"]["1"]
+        self.assertTrue(np.isfinite(wm_h1) and np.isfinite(p_h1))
+        self.assertLess(wm_h1, init_h1)
 
 
 if __name__ == "__main__":

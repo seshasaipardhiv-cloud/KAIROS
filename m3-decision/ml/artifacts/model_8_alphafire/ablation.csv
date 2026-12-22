@@ -1,6 +1,6 @@
 variant,mean_J,cvar_025_J,gate_violations
-tuned_heuristic_baseline,101.2908,248.4314,0
-full_rollout_baseline,23.0057,68.4828,0
-alphafire_1_sim_no_search,79.3197,224.8151,0
-alphafire_eq_budget,66.289,197.0823,0
-alphafire_eq_latency,75.6552,225.1808,0
+tuned_heuristic_baseline,100.1912,242.5296,4
+full_rollout_baseline,56.6552,160.0228,0
+alphafire_1_sim_no_search,60.9744,172.9803,0
+alphafire_eq_budget,62.2248,176.7189,0
+alphafire_eq_latency,59.1062,167.3631,0

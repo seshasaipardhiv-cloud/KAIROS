@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import hashlib
+import os
 import random
 import subprocess
 from pathlib import Path
@@ -14,6 +15,7 @@ import torch.nn as nn
 
 
 def set_deterministic(seed: int) -> None:
+    os.environ.setdefault("CUBLAS_WORKSPACE_CONFIG", ":4096:8")
     s = int(seed)
     random.seed(s)
     np.random.seed(s & 0xFFFFFFFF)
@@ -42,6 +44,15 @@ def get_git_sha(repo_dir: str | Path | None = None) -> str:
         )
         sha = proc.stdout.strip()
         if sha:
+            st = subprocess.run(
+                ["git", "-C", str(base), "status", "--porcelain"],
+                capture_output=True,
+                text=True,
+                check=False,
+                timeout=2,
+            )
+            if st.returncode == 0 and st.stdout.strip():
+                return f"{sha}-dirty"
             return sha
     except Exception:
         pass
@@ -117,6 +128,8 @@ def save_checkpoint(
 ) -> Path:
     out = Path(path)
     out.parent.mkdir(parents=True, exist_ok=True)
+    np_st = np.random.get_state()
+    py_st = random.getstate()
     payload = {
         "model_state": model.state_dict(),
         "optimizer_state": optimizer.state_dict(),
@@ -126,10 +139,12 @@ def save_checkpoint(
         "config_hash": str(cfg_hash),
         "torch_rng_state": torch.get_rng_state(),
         "cuda_rng_state": torch.cuda.get_rng_state_all() if torch.cuda.is_available() else None,
-        "np_rng_state": np.random.get_state(),
-        "py_rng_state": random.getstate(),
+        "np_rng_state_safe": [str(np_st[0]), np_st[1].tolist(), int(np_st[2]), int(np_st[3]), float(np_st[4])],
+        "py_rng_state_safe": [int(py_st[0]), list(py_st[1]), py_st[2]],
     }
-    torch.save(payload, out)
+    tmp = out.with_suffix(f"{out.suffix}.{os.getpid()}.tmp")
+    torch.save(payload, tmp)
+    os.replace(tmp, out)
     return out
 
 
@@ -139,18 +154,22 @@ def load_checkpoint(
     optimizer: torch.optim.Optimizer | None = None,
     map_location: str | torch.device = "cpu",
 ) -> dict[str, Any]:
-    ckpt = torch.load(Path(path), map_location=map_location, weights_only=False)
+    # Strictly avoid arbitrary pickle deserialization (weights_only=True)
+    ckpt = torch.load(Path(path), map_location=map_location, weights_only=True)
     model.load_state_dict(ckpt["model_state"])
     if optimizer is not None and "optimizer_state" in ckpt:
         optimizer.load_state_dict(ckpt["optimizer_state"])
-    if "torch_rng_state" in ckpt:
-        torch.set_rng_state(ckpt["torch_rng_state"])
+    if "torch_rng_state" in ckpt and isinstance(ckpt["torch_rng_state"], torch.Tensor):
+        t_st = ckpt["torch_rng_state"].to(dtype=torch.uint8, device="cpu")
+        torch.set_rng_state(t_st)
     if ckpt.get("cuda_rng_state") is not None and torch.cuda.is_available():
-        torch.cuda.set_rng_state_all(ckpt["cuda_rng_state"])
-    if "np_rng_state" in ckpt:
-        np.random.set_state(ckpt["np_rng_state"])
-    if "py_rng_state" in ckpt:
-        random.setstate(ckpt["py_rng_state"])
+        torch.cuda.set_rng_state_all([s.to(dtype=torch.uint8, device="cpu") for s in ckpt["cuda_rng_state"]])
+    if "np_rng_state_safe" in ckpt:
+        ns = ckpt["np_rng_state_safe"]
+        np.random.set_state((str(ns[0]), np.asarray(ns[1], dtype=np.uint32), int(ns[2]), int(ns[3]), float(ns[4])))
+    if "py_rng_state_safe" in ckpt:
+        ps = ckpt["py_rng_state_safe"]
+        random.setstate((int(ps[0]), tuple(int(x) for x in ps[1]), ps[2]))
     return {
         "epoch": int(ckpt["epoch"]),
         "metrics": dict(ckpt.get("metrics", {})),

@@ -13,11 +13,12 @@ import torch.nn.functional as F
 from .baselines import candidate_to_action, tuned_heuristic_actions
 from .ood import OODDetector
 from .representation import SUMMARY_DIM, extract_summary_vector
+from .repro import uniform01
 from .safety import action_feasibility_mask, build_candidate_segments, enforce_safety_gates
 from .stubs.stub_engine import StubState, StubWildfireEngine
 
-ACTION_FEAT_DIM = 8
-_KIND_IDX = {"hold": 0, "observe": 1, "drop": 2, "build_line": 3, "direct_attack": 4, "move": 1}
+ACTION_FEAT_DIM = 9
+_KIND_IDX = {"hold": 0, "observe": 1, "drop": 2, "build_line": 3, "direct_attack": 4, "move": 5}
 
 
 def encode_actions_vector(
@@ -32,18 +33,28 @@ def encode_actions_vector(
         return v
     r_den = float(max(rows - 1, 1))
     c_den = float(max(cols - 1, 1))
-    vecs = []
+    kind_vecs = []
+    coord_r: list[float] = []
+    coord_c: list[float] = []
+    amts: list[float] = []
     for act in actions:
-        vec = np.zeros(ACTION_FEAT_DIM, dtype=np.float32)
+        kv = np.zeros(6, dtype=np.float32)
         k_i = _KIND_IDX.get(str(act.get("kind", "hold")), 0)
-        vec[k_i] = 1.0
+        kv[k_i] = 1.0
+        kind_vecs.append(kv)
         cells = act.get("cells", [])
         if cells:
-            vec[5] = float(cells[0][0]) / r_den
-            vec[6] = float(cells[0][1]) / c_den
-        vec[7] = float(np.clip(float(act.get("amount", 0.0)) / 4.0, 0.0, 1.0))
-        vecs.append(vec)
-    return np.mean(np.stack(vecs, axis=0), axis=0).astype(np.float32)
+            coord_r.append(float(cells[0][0]) / r_den)
+            coord_c.append(float(cells[0][1]) / c_den)
+        amts.append(float(np.clip(float(act.get("amount", 0.0)) / 4.0, 0.0, 1.0)))
+    out = np.zeros(ACTION_FEAT_DIM, dtype=np.float32)
+    out[:6] = np.mean(np.stack(kind_vecs, axis=0), axis=0)
+    # Average target coords ONLY over actions that actually specify cells (not 'hold')
+    if coord_r:
+        out[6] = float(np.mean(coord_r))
+        out[7] = float(np.mean(coord_c))
+    out[8] = float(np.mean(amts))
+    return out
 
 
 class LatentWorldModel(nn.Module):
@@ -117,15 +128,20 @@ class DriftMonitor:
         real_summary: np.ndarray,
         device: torch.device,
     ) -> tuple[bool, torch.Tensor]:
-        err = float(np.linalg.norm(np.asarray(real_summary, dtype=np.float64) - np.asarray(predicted_summary, dtype=np.float64)))
+        pred_a = np.asarray(predicted_summary, dtype=np.float64)
+        real_a = np.asarray(real_summary, dtype=np.float64)
         self.total_checks += 1
+        if pred_a.shape != real_a.shape:
+            err = float("inf")
+            drifted = True
+        else:
+            err = float(np.linalg.norm(real_a - pred_a))
+            drifted = (not np.isfinite(err)) or (err > self.threshold)
         self.last_error = err
-        drifted = (not np.isfinite(err)) or (err > self.threshold)
         if drifted:
             self.drift_events += 1
-        # Always re-encode from real engine state when drifted (and expose latent)
         with torch.no_grad():
-            z_sync = model.encoder(torch.from_numpy(np.asarray(real_summary, dtype=np.float32)).unsqueeze(0).to(device))
+            z_sync = model.encoder(torch.from_numpy(real_a.astype(np.float32)).unsqueeze(0).to(device))
         return drifted, z_sync
 
 
@@ -134,8 +150,9 @@ def collect_world_model_transitions(
     cfg: dict[str, Any],
     max_steps: int = 8,
     j_scale: float | None = None,
+    eps_explore: float = 0.35,
 ) -> list[dict[str, Any]]:
-    """Collect deterministic transition trajectories using the heuristic planner + random safe probes."""
+    """Collect deterministic transition trajectories mixing heuristic planner with safe random probes."""
     max_c = int(cfg["scenario"]["max_candidates"])
     j_sc = float(cfg["scenario"]["j_scale"] if j_scale is None else j_scale)
     trajs: list[dict[str, Any]] = []
@@ -144,9 +161,22 @@ def collect_world_model_transitions(
         st = eng.init_state()
         s_list, a_list, r_list, ns_list = [], [], [], []
         prev_J = float(eng.compute_metrics(st)["J"])
-        for _ in range(min(max_steps, eng.horizon)):
+        for t in range(min(max_steps, eng.horizon)):
             s_vec = extract_summary_vector(eng, st, arr)
             acts, _ = tuned_heuristic_actions(eng, st, arr, max_candidates=max_c)
+            if eps_explore > 0.0 and st.units:
+                cands = build_candidate_segments(eng, st, arr, max_candidates=max_c)
+                probed: list[dict[str, Any]] = []
+                for ui, u in enumerate(st.units):
+                    if uniform01(eng.seed, u.unit_id, t, stream_id=801) < eps_explore:
+                        fm = action_feasibility_mask(eng, st, ui, cands)
+                        feas = [int(i) for i in np.argwhere(fm).ravel()]
+                        if feas:
+                            pick = feas[int(uniform01(eng.seed, u.unit_id, t, stream_id=802) * len(feas)) % len(feas)]
+                            probed.append(candidate_to_action(u.unit_id, cands[pick]))
+                            continue
+                    probed.append(acts[ui])
+                acts, _ = enforce_safety_gates(eng, st, probed)
             a_vec = encode_actions_vector(acts, eng.rows, eng.cols)
             nxt, _ = eng.step(st, acts, record_history=False)
             ns_vec = extract_summary_vector(eng, nxt, arr)
@@ -158,14 +188,15 @@ def collect_world_model_transitions(
             ns_list.append(ns_vec)
             prev_J = cur_J
             st = nxt
-        trajs.append(
-            {
-                "s": np.stack(s_list, axis=0),
-                "a": np.stack(a_list, axis=0),
-                "r": np.asarray(r_list, dtype=np.float32),
-                "ns": np.stack(ns_list, axis=0),
-            }
-        )
+        if s_list:
+            trajs.append(
+                {
+                    "s": np.stack(s_list, axis=0),
+                    "a": np.stack(a_list, axis=0),
+                    "r": np.asarray(r_list, dtype=np.float32),
+                    "ns": np.stack(ns_list, axis=0),
+                }
+            )
     return trajs
 
 
@@ -178,6 +209,15 @@ def train_world_model(
     device: torch.device,
     seed: int = 0,
 ) -> tuple[torch.optim.Optimizer, list[float]]:
+    if not trajs:
+        raise ValueError("Cannot train LatentWorldModel on empty trajectories")
+    trajs = [t for t in trajs if t["s"].shape[0] > 0]
+    if not trajs:
+        raise ValueError("Cannot train LatentWorldModel when all trajectories are empty")
+    if int(batch_size) <= 0:
+        raise ValueError(f"batch_size must be positive, got {batch_size}")
+    if int(epochs) <= 0:
+        raise ValueError(f"epochs must be positive, got {epochs}")
     s_all = np.concatenate([t["s"] for t in trajs], axis=0)
     a_all = np.concatenate([t["a"] for t in trajs], axis=0)
     r_all = np.concatenate([t["r"] for t in trajs], axis=0)
@@ -270,7 +310,7 @@ def cem_latent_mpc_actions(
         return acts, viol, True
 
     cands = build_candidate_segments(engine, state, arrival_fields, max_candidates=max_c)
-    if not state.units:
+    if not state.units or not cands:
         return [], 0, False
 
     rng = np.random.Generator(np.random.PCG64(int(seed) + state.tick * 97))
@@ -286,7 +326,8 @@ def cem_latent_mpc_actions(
         fi = [int(i) for i in np.argwhere(fm).ravel()]
         feas_lists.append(fi if fi else [len(cands) - 1])
 
-    # Per-step, per-unit categorical distributions across horizon H (true sequence MPC)
+    # Update per-step feasible lists dynamically? Candidate set is anchored at t=0; mark action vectors clean
+    # (Safety enforcement always re-validates step-0 actions against real engine state at return.)
     n_units = len(state.units)
     cand_vecs = np.stack(
         [encode_actions_vector([candidate_to_action(0, c)], engine.rows, engine.cols) for c in cands],
@@ -333,6 +374,21 @@ def cem_latent_mpc_actions(
                         counts[pos] += 1.0
                     probs[h][ui] = counts / counts.sum()
 
-    raw_acts = [candidate_to_action(state.units[ui].unit_id, cands[best_first_choice[ui]]) for ui in range(n_units)]
+    raw_acts: list[dict[str, Any]] = []
+    claimed: set[tuple[int, int]] = set()
+    for ui in range(n_units):
+        chosen_idx = best_first_choice[ui]
+        chosen = cands[chosen_idx]
+        if chosen["kind"] in ("build_line", "drop") and any((int(rc[0]), int(rc[1])) in claimed for rc in chosen.get("cells", [])):
+            # Resolve cross-unit contention cleanly before safety gate check
+            alt = next(
+                (fi for fi in feas_lists[ui] if not (cands[fi]["kind"] in ("build_line", "drop") and any((int(rc[0]), int(rc[1])) in claimed for rc in cands[fi].get("cells", [])))),
+                len(cands) - 1,
+            )
+            chosen = cands[alt]
+        if chosen["kind"] in ("build_line", "drop"):
+            for rc in chosen.get("cells", []):
+                claimed.add((int(rc[0]), int(rc[1])))
+        raw_acts.append(candidate_to_action(state.units[ui].unit_id, chosen))
     safe, viol = enforce_safety_gates(engine, state, raw_acts)
     return safe, viol, False

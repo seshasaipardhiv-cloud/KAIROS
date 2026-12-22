@@ -90,7 +90,7 @@ class AlphaFireNet(nn.Module):
         cand_emb = tok_emb[:, self.cand_start : self.cand_start + self.max_candidates, :]
         pooled_exp = pooled.unsqueeze(1).expand(-1, self.max_candidates, -1)
         logits = self.policy_head(torch.cat([cand_emb, pooled_exp], dim=-1)).squeeze(-1)
-        masked_logits = logits - (1.0 - feasible_mask) * 1.0e4
+        masked_logits = torch.where(feasible_mask > 0.5, logits, torch.full_like(logits, -1.0e9))
         raw_q = self.value_head(pooled)
         if self.n_quantiles > 1:
             q0 = raw_q[:, :1]
@@ -173,8 +173,9 @@ def mcts_search_for_unit(
     device: torch.device,
     n_simulations: int | None = None,
     j_scale: float | None = None,
+    latency_budget_ms: float | None = None,
 ) -> tuple[int, np.ndarray, float, list[dict[str, Any]]]:
-    """Progressive-widening PUCT MCTS over masked feasible candidates for one unit.
+    """1-ply progressive-widening PUCT search with heuristic rollout continuation over masked candidates.
 
     Returns (chosen_cand_idx, visit_target_probs (max_c,), root_cvar_val, candidates).
     """
@@ -189,6 +190,8 @@ def mcts_search_for_unit(
     sims = int(af["mcts_simulations"] if n_simulations is None else n_simulations)
 
     cands = build_candidate_segments(engine, state, arrival_fields, max_candidates=max_c)
+    if not cands:
+        return 0, np.zeros(max_c, dtype=np.float32), 0.0, []
     feas = action_feasibility_mask(engine, state, unit_idx, cands)
     feasible_idxs = [int(i) for i in np.argwhere(feas).ravel()]
     if not feasible_idxs:
@@ -208,7 +211,10 @@ def mcts_search_for_unit(
     root.children[first_idx] = _MCTSNode(prior=float(priors[first_idx]), action_idx=first_idx)
 
     unit_id = state.units[unit_idx].unit_id
-    for _ in range(max(1, sims)):
+    t_mcts0 = time.perf_counter()
+    for sim_i in range(max(1, sims)):
+        if latency_budget_ms is not None and sim_i > 0 and (time.perf_counter() - t_mcts0) * 1000.0 >= latency_budget_ms:
+            break
         # Progressive widening: allow more feasible children as root visits grow
         allowed = min(len(ranked_feasible), max(1, int(math.ceil(pw_k * ((root.visits + 1) ** pw_alpha)))))
         if len(root.children) < allowed:
@@ -239,9 +245,10 @@ def mcts_search_for_unit(
         leaf_ret = -leaf_j / max(j_sc, 1.0)
         # Blend rollout return with leaf network CVaR estimate if within horizon
         if s_next.tick < engine.horizon and len(s_next.units) > 0:
+            leaf_uidx = min(unit_idx, len(s_next.units) - 1)
             leaf_cands = build_candidate_segments(engine, s_next, arrival_fields, max_candidates=max_c)
-            leaf_feas = action_feasibility_mask(engine, s_next, 0, leaf_cands)
-            leaf_tok = build_tokens(engine, s_next, arrival_fields, leaf_cands, active_unit_idx=0, max_front_tokens=max_front)
+            leaf_feas = action_feasibility_mask(engine, s_next, leaf_uidx, leaf_cands)
+            leaf_tok = build_tokens(engine, s_next, arrival_fields, leaf_cands, active_unit_idx=leaf_uidx, max_front_tokens=max_front)
             _, net_cvar, _ = predict_policy_cvar(net, leaf_tok, leaf_feas, cvar_alpha=cvar_alpha, device=device)
             val = 0.7 * leaf_ret + 0.3 * net_cvar
         else:
@@ -292,17 +299,31 @@ def alphafire_actions(
 
     t0 = time.perf_counter()
     chosen_actions: list[dict[str, Any]] = []
+    claimed: set[tuple[int, int]] = set()
     for ui, u in enumerate(state.units):
         # Optional latency equalization: stop expanding extra sims once latency budget is spent
         sims = n_simulations
+        rem_ms: float | None = None
         if latency_budget_ms is not None:
             elapsed_ms = (time.perf_counter() - t0) * 1000.0
-            if elapsed_ms >= latency_budget_ms:
+            rem_ms = max(0.0, latency_budget_ms - elapsed_ms)
+            if rem_ms <= 0.0:
                 sims = 1
         idx, _vp, _val, cands = mcts_search_for_unit(
-            net, engine, state, arrival_fields, ui, chosen_actions, cfg, device, n_simulations=sims
+            net, engine, state, arrival_fields, ui, chosen_actions, cfg, device, n_simulations=sims, latency_budget_ms=rem_ms
         )
-        chosen_actions.append(candidate_to_action(u.unit_id, cands[idx]))
+        chosen = cands[idx]
+        if chosen["kind"] in ("build_line", "drop") and any((int(rc[0]), int(rc[1])) in claimed for rc in chosen.get("cells", [])):
+            feas = action_feasibility_mask(engine, state, ui, cands)
+            alt = next(
+                (ci for ci, c in enumerate(cands) if feas[ci] and not (c["kind"] in ("build_line", "drop") and any((int(rc[0]), int(rc[1])) in claimed for rc in c.get("cells", [])))),
+                len(cands) - 1,
+            )
+            chosen = cands[alt]
+        if chosen["kind"] in ("build_line", "drop"):
+            for rc in chosen.get("cells", []):
+                claimed.add((int(rc[0]), int(rc[1])))
+        chosen_actions.append(candidate_to_action(u.unit_id, chosen))
     safe, viol = enforce_safety_gates(engine, state, chosen_actions)
     return safe, viol, False
 
@@ -316,27 +337,39 @@ def collect_warmstart_samples(
     """Collect imitation targets from the non-ML full-rollout planner + state summaries for OOD fitting."""
     max_c = int(cfg["scenario"]["max_candidates"])
     j_sc = float(cfg["scenario"]["j_scale"] if j_scale is None else j_scale)
+    rollout_depth = int(cfg["alphafire"]["rollout_depth"])
     samples: list[dict[str, Any]] = []
     summaries: list[np.ndarray] = []
 
-    for land, wea, scen, arr in scenarios:
+    for sc_idx, (land, wea, scen, arr) in enumerate(scenarios):
         eng = StubWildfireEngine(land, wea, scen, cfg)
         st = eng.init_state()
         for _ in range(min(max_steps_per_scenario, eng.horizon)):
             summaries.append(extract_summary_vector(eng, st, arr))
             cands = build_candidate_segments(eng, st, arr, max_candidates=max_c)
-            teacher_acts, _ = full_rollout_actions(eng, st, arr, max_candidates=max_c, rollout_depth=2)
-            s_next, _ = eng.step(st, teacher_acts, record_history=False)
-            ret = -float(eng.compute_metrics(s_next)["J"]) / max(j_sc, 1.0)
+            teacher_acts, _ = full_rollout_actions(eng, st, arr, max_candidates=max_c, rollout_depth=min(2, rollout_depth))
+            # Match value-target rollout horizon to MCTS leaf rollout_depth
+            s_val, _ = eng.step(st, teacher_acts, record_history=False)
+            for _d in range(max(0, rollout_depth - 1)):
+                if s_val.tick >= eng.horizon:
+                    break
+                h_acts, _ = tuned_heuristic_actions(eng, s_val, arr, max_candidates=max_c)
+                s_val, _ = eng.step(s_val, h_acts, record_history=False)
+            ret = -float(eng.compute_metrics(s_val)["J"]) / max(j_sc, 1.0)
             for ui, act in enumerate(teacher_acts):
                 feas = action_feasibility_mask(eng, st, ui, cands)
                 tok_pack = build_tokens(eng, st, arr, cands, active_unit_idx=ui)
-                # Map chosen teacher action back to candidate index
-                target_idx = len(cands) - 1
+                # Map chosen teacher action back to candidate index strictly
+                target_idx = None
                 for ci, c in enumerate(cands):
                     if c["kind"] == act["kind"] and c.get("cells", []) == act.get("cells", []):
                         target_idx = ci
                         break
+                if target_idx is None:
+                    if act["kind"] == "hold":
+                        target_idx = len(cands) - 1
+                    else:
+                        continue
                 pi = np.zeros(max_c, dtype=np.float32)
                 pi[target_idx] = 1.0
                 fm = np.zeros(max_c, dtype=np.float32)
@@ -348,6 +381,7 @@ def collect_warmstart_samples(
                         "feas_mask": fm,
                         "pi_target": pi,
                         "ret_target": np.float32(ret),
+                        "scenario_idx": int(sc_idx),
                     }
                 )
             st, _ = eng.step(st, teacher_acts, record_history=True)
@@ -366,6 +400,12 @@ def train_alphafire_on_samples(
 ) -> tuple[torch.optim.Optimizer, list[float]]:
     if not samples:
         raise ValueError("Cannot train AlphaFire on empty samples")
+    if int(batch_size) <= 0:
+        raise ValueError(f"batch_size must be positive, got {batch_size}")
+    if int(epochs) <= 0:
+        raise ValueError(f"epochs must be positive, got {epochs}")
+    if not np.isfinite(float(lr)) or float(lr) <= 0.0:
+        raise ValueError(f"lr must be finite positive, got {lr}")
     opt = optimizer if optimizer is not None else torch.optim.Adam(net.parameters(), lr=float(lr))
     rng = np.random.Generator(np.random.PCG64(int(seed)))
     net.to(device)
@@ -387,7 +427,9 @@ def train_alphafire_on_samples(
 
             logits, quantiles = net(toks, vm, fm)
             log_probs = F.log_softmax(logits, dim=-1)
-            pi_loss = -(pi_t * log_probs).sum(dim=-1).mean()
+            # Zero infeasible targets so (-1e9 * 0) never produces NaN
+            safe_lp = torch.where(fm > 0.5, log_probs, torch.zeros_like(log_probs))
+            pi_loss = -(pi_t * safe_lp).sum(dim=-1).mean()
             v_loss = quantile_huber_loss(quantiles, ret_t, net.taus)
             loss = pi_loss + v_loss
             if not torch.isfinite(loss):
@@ -414,6 +456,7 @@ def run_expert_iteration(
     """AlphaFire expert iteration: MCTS search generates improved targets -> retrain network."""
     af = cfg["alphafire"]
     max_c = int(cfg["scenario"]["max_candidates"])
+    max_front = max(1, int(net.cand_start) - int(cfg["scenario"]["max_units"]))
     buffer = list(base_samples)
     iter_losses: list[float] = []
     opt: torch.optim.Optimizer | None = None
@@ -423,7 +466,8 @@ def run_expert_iteration(
         # Subsample a deterministic slice of scenarios per iteration for CPU tractability
         pick_n = min(len(scenarios), max(2, len(scenarios) // 2))
         for si in range(pick_n):
-            land, wea, scen, arr = scenarios[(si + it * pick_n) % len(scenarios)]
+            sc_idx = (si + it * pick_n) % len(scenarios)
+            land, wea, scen, arr = scenarios[sc_idx]
             eng = StubWildfireEngine(land, wea, scen, cfg)
             st = eng.init_state()
             for _step in range(min(max_steps_per_scenario, eng.horizon)):
@@ -433,7 +477,7 @@ def run_expert_iteration(
                         net, eng, st, arr, ui, prefix, cfg, device
                     )
                     feas = action_feasibility_mask(eng, st, ui, cands)
-                    tok_pack = build_tokens(eng, st, arr, cands, active_unit_idx=ui)
+                    tok_pack = build_tokens(eng, st, arr, cands, active_unit_idx=ui, max_front_tokens=max_front)
                     fm = np.zeros(max_c, dtype=np.float32)
                     fm[: len(feas)] = feas.astype(np.float32)
                     new_samples.append(
@@ -443,6 +487,7 @@ def run_expert_iteration(
                             "feas_mask": fm,
                             "pi_target": visit_pi.astype(np.float32),
                             "ret_target": np.float32(q_val),
+                            "scenario_idx": int(sc_idx),
                         }
                     )
                     prefix.append(candidate_to_action(u.unit_id, cands[idx]))

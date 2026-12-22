@@ -2,9 +2,9 @@
 
 - **Provenance tag:** `simulated-trained`
 - **Compute tier:** `T0` (`device=cpu`)
-- **Git SHA:** `8d3eff9`
-- **Config hash:** `625d5302716e381c5aa0e16d500df222e52f48a6ce65e3bc1bad38c5cb641c20`
-- **Params:** `12554` | **Forward FLOPs:** `540992` | **Wall time (s):** `11.655`
+- **Git SHA:** `7cb21a7-dirty`
+- **Config hash:** `70989b6d49a5e376bb686acb3bca1878f5f8b78ee29f59c30053fe8f631ace80`
+- **Params:** `12554` | **Forward FLOPs:** `540992` | **Wall time (s):** `7.119`
 - **ONNX parity max abs diff:** `2.384185791015625e-06` (`runtime=onnxruntime_cpu`)
 - **Safety gate bypass:** Never (all actions pass `safety.enforce_safety_gates`)
 - **OOD fallback:** Deterministic `tuned_heuristic_actions`
@@ -13,25 +13,25 @@
 
 | Metric | Value |
 | --- | --- |
-| `adversarial_policy_stress_mean_J` | `66.4675` |
-| `adversarial_stress_worst_J` | `197.3707` |
+| `adversarial_policy_stress_mean_J` | `248.5691` |
+| `adversarial_stress_worst_J` | `425.3361` |
 | `contract_valid_rate` | `1.0` |
 | `diversity_score` | `0.649126` |
 | `gate_violations` | `0` |
-| `heuristic_stress_mean_J` | `177.5454` |
-| `robustness_gain_J` | `-7.7381` |
-| `survives_kill_criteria` | `False` |
+| `heuristic_stress_mean_J` | `255.8678` |
+| `robustness_gain_J` | `27.1278` |
+| `survives_kill_criteria` | `True` |
 | `tag` | `simulated-trained` |
-| `uniform_policy_stress_mean_J` | `58.7294` |
-| `uniform_stress_worst_J` | `174.1563` |
+| `uniform_policy_stress_mean_J` | `275.6969` |
+| `uniform_stress_worst_J` | `425.3541` |
 
 ## Ablation Table
 
 | variant | stress_mean_J | stress_worst_J |
 | --- | --- | --- |
-| heuristic_stress | 177.5454 | 279.8919 |
-| uniform_trained_alphafire | 58.7294 | 174.1563 |
-| adversarial_finetuned_alphafire | 66.4675 | 197.3707 |
+| heuristic_stress | 255.8678 | 383.0456 |
+| uniform_trained_alphafire | 275.6969 | 425.3541 |
+| adversarial_finetuned_alphafire | 248.5691 | 425.3361 |
 
 ## Artifacts
 
