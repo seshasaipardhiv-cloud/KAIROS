@@ -325,8 +325,14 @@ def run_posterior_generator_and_smc(out_root: Path, seed: int = 606) -> dict[str
     for i in range(16):
         obs_v, obs_m, ros_n = c_te[i, 0], c_te[i, 1], c_te[i, 2]
         true_m = y_te[i, 0]
-        # Uninformed smooth random prior particles
-        prior_p = np.clip(rng_p.normal(0.35, 0.35, size=(24, rows, cols)), 0.0, 1.0).astype(np.float32)
+        # Spatially correlated prior particles (coarse Gaussian-smoothed field, NOT white-noise strawman)
+        raw_p = rng_p.normal(0.0, 1.0, size=(24, rows, cols)).astype(np.float32)
+        k_smooth = np.exp(-0.5 * (np.arange(-3, 4, dtype=np.float32) / 1.5) ** 2)
+        k_smooth /= k_smooth.sum()
+        sm_p = np.apply_along_axis(lambda v: np.convolve(v, k_smooth, mode="same"), 1, raw_p)
+        sm_p = np.apply_along_axis(lambda v: np.convolve(v, k_smooth, mode="same"), 2, sm_p)
+        sm_p /= max(1e-6, float(sm_p.std()))
+        prior_p = np.clip(0.35 + 0.28 * sm_p, 0.0, 1.0).astype(np.float32)
         gen_p = model.sample(obs_v, obs_m, ros_n, n_samples=12, n_steps=10, obs_guidance=0.6, seed=seed + i)
         r_pf = run_plain_pf(prior_p, obs_v, obs_m, true_m, seed=seed + i)
         r_smc = run_defensive_smc(prior_p, gen_p, obs_v, obs_m, true_m, gen_frac=0.5, seed=seed + i)

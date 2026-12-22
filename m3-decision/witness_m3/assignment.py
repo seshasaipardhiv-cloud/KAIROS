@@ -62,6 +62,7 @@ def assign_units_hungarian(
     cell_shadow_prices: dict[tuple[int, int], float] | None = None,
     contention_penalties: dict[tuple[int, int], float] | None = None,
     cost_rasters: dict[str, np.ndarray] | None = None,
+    max_euclid_cells_by_unit: dict[str, float] | None = None,
     head_attack_bias: float = 1.0,
     asset_priority_weight: float = 1.0,
 ) -> dict[str, DispatchTask]:
@@ -103,6 +104,10 @@ def assign_units_hungarian(
                 continue
             if t.mode in ("suppress", "build_line") and u.capacity < 1.0:
                 continue
+            if max_euclid_cells_by_unit is not None and u.unit_id in max_euclid_cells_by_unit:
+                euclid = math.hypot(u.cell[0] - t.target[0], u.cell[1] - t.target[1])
+                if euclid > max_euclid_cells_by_unit[u.unit_id]:
+                    continue
 
             if raster is not None:
                 key = (u.unit_id, t.target)

@@ -3,8 +3,8 @@ model capability, and categorized research-report bundles for the KAIROS
 Wildfire Intelligence & Decision-Support Application.
 
 Read-only sources:
-  - C:/Users/sesha/KAIROS/data/real_progression/extracted/ (PT-FireSprd v2.0 + NWE KML)
-  - C:/Users/sesha/KAIROS/data/real_progression/weather_cache/ (74 ERA5 archive JSONs)
+  - KAIROS_REAL_DATA_DIR/extracted/ (default: <repo>/data/real_progression/extracted/)
+  - KAIROS_REAL_DATA_DIR/weather_cache/ (74 ERA5 archive JSONs)
   - experiments/phase5_2/metrics/real_events_catalog.csv & real_event_eval_per_event.csv
   - experiments/phase6/metrics/pt_eval_per_event_phase6.csv & nwe_eval_per_event_phase6.csv
   - m4-platform/dist/phase5_master_data.json & KAIROS_UNIFIED_MODEL_REGISTRY_V2.json
@@ -17,6 +17,7 @@ from __future__ import annotations
 
 import json
 import math
+import os
 import sys
 from collections import Counter, defaultdict
 from datetime import datetime, timezone
@@ -37,7 +38,7 @@ from kairos_phase5_2.geo_io import (  # noqa: E402
 )
 from kairos_phase5_2.real_event_contract import parse_iso_utc  # noqa: E402
 
-MAIN_DATA = Path("c:/Users/sesha/KAIROS/data/real_progression")
+MAIN_DATA = Path(os.environ.get("KAIROS_REAL_DATA_DIR", str(ROOT / "data" / "real_progression")))
 PT_ROOT = MAIN_DATA / "extracted" / "pt_firesprd_v2" / "ZENODO_PT-FireSprd_v2.0"
 NWE_ROOT = MAIN_DATA / "extracted" / "nwe_fire_perimeters"
 WX_CACHE = MAIN_DATA / "weather_cache"
@@ -489,7 +490,7 @@ def _export_models_capability() -> dict[str, Any]:
             "weights_in_deploy_repo": True,
             "inputs": ["initial_perimeter_geojson_or_grid", "era5_weather_window", "fuel_biome_prior"],
             "outputs": ["burn_prob_grid", "q05_q50_q95_ha", "arrival_field_min", "uncertainty_map"],
-            "note": "k_ros=0.40 fit on PT train (n=16), σ=0.35 on PT cal (n=10). Zero-shot on NWE (+42.9% IoU vs frozen, still < B0).",
+            "note": "k_ros=0.40 fit on PT train (n=16); σ=0.35 is a fixed/uncalibrated prior (not swept on PT cal). Zero-shot on NWE (+42.9% IoU vs frozen, still < B0).",
         },
         {
             "id": "rothermel_ens24_frozen_k1",
@@ -531,8 +532,8 @@ def _export_models_capability() -> dict[str, Any]:
             "note": "Best overall model on NW Europe (Soft IoU 0.5004 vs T1 0.4550 / T2b_cal 0.4012).",
         },
         {
-            "id": "dual_mincut_response_planner",
-            "name": "Dual Min-Cut Bottleneck & Byram Safety Planner",
+            "id": "primal_vertex_cut_response_planner",
+            "name": "Primal s-t Vertex-Cut Bottleneck & Byram Safety Planner",
             "kind": "optimization_planner",
             "version": "6.0.0",
             "provenance": "SIMULATED_PLANNING_NOT_LIVE_DISPATCH",
@@ -541,7 +542,7 @@ def _export_models_capability() -> dict[str, Any]:
             "weights_in_deploy_repo": True,
             "inputs": ["arrival_field_min", "burning_mask", "protected_assets", "unit_specs", "safety_margin"],
             "outputs": ["containment_cut_cells", "unit_assignments", "byram_safety_flags", "expected_loss_J", "voi_scout_cells"],
-            "note": "FastAPI uses SciPy maximum_flow dual cut (witness-cut.exe absent on Windows); browser uses JS Dinic max-flow + M3 safety rules.",
+            "note": "FastAPI uses SciPy maximum_flow primal node-split s-t vertex-cut; browser uses JS Dinic max-flow + M3 safety rules.",
         },
         {
             "id": "track_b_pf_recovery_py",

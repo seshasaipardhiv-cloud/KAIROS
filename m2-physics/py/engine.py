@@ -397,7 +397,7 @@ def _spot(
         target_col = round(col + distance * math.sin(math.radians(bearing)) / state.cell_m)
         if 0 <= target_row < state.rows and 0 <= target_col < state.cols:
             target = target_row * state.cols + target_col
-            if state.state[target] == UNBURNED:
+            if state.state[target] == UNBURNED and state.suppression[target] < 1.0:
                 _ignite(state, target, start_time, events)
                 events.append({"kind": "spot", "source": source, "cell": target, "t_min": start_time})
 

@@ -439,7 +439,7 @@
         model_id: el.querySelector("#fc-model").value,
         n_steps: Number(stEl.value),
         n_members: Number(mEl.value),
-        seed: Number(el.querySelector("#fc-seed").value || 42),
+        seed: el.querySelector("#fc-seed").value === "" ? 42 : Number(el.querySelector("#fc-seed").value),
       };
       await app.runForecast(app.fcParams);
       renderForecast(el, app);
@@ -537,10 +537,15 @@
   function renderPlanner(el, app) {
     const plan = app.lastPlan;
     const pl = app.planParams;
-    const srcInfo = app.lastForecast ? `Forecast (${app.lastForecast.event_id})` : app.scenModified ? `Scenario Lab (seed ${app.scenModified.seed})` : "Default 24×24 Demo Fire";
+    const useScenSrc = (app.planSource === "scenario" && app.scenModified) || (app.planSource !== "forecast" && !app.lastForecast && app.scenModified);
+    const srcInfo = useScenSrc
+      ? `Scenario Lab (seed ${app.scenModified.seed})`
+      : app.lastForecast
+        ? `Forecast (${app.lastForecast.event_id})`
+        : "Default 24×24 Demo Fire";
     el.innerHTML = `<div class="page-wrap">
       <div class="page-head">
-        <div><h2>Response Planner <span class="badge sim">RESEARCH SIMULATION — NOT LIVE DISPATCH</span></h2><div class="sub">Dual min-cut containment bottleneck solver + M3 Byram intensity safety gates + unit assignments</div></div>
+        <div><h2>Response Planner <span class="badge sim">RESEARCH SIMULATION — NOT LIVE DISPATCH</span></h2><div class="sub">Primal node-split s-t vertex-cut bottleneck solver + M3 Byram intensity safety gates + unit assignments</div></div>
         <span class="badge der">Source: ${esc(srcInfo)}</span>
       </div>
       <div class="note-box warn">All recommendations are <b>simulated research plans</b> using encoded M3 thresholds (<code>Byram [VERIFY] 346 / 1730 kW/m</code>). Never use for live emergency dispatch.</div>
@@ -554,7 +559,7 @@
             <div class="ctrl-field">Aerial Drops <span class="val" id="pv-air">${pl.n_air_drops}</span><input type="range" id="pl-air" min="0" max="4" value="${pl.n_air_drops}" /></div>
             <div class="ctrl-field">Safety Margin Fraction <span class="val" id="pv-sm">${Math.round(pl.safety_margin_frac * 100)}%</span><input type="range" id="pl-sm" min="0" max="75" value="${Math.round(pl.safety_margin_frac * 100)}" /></div>
             <button class="primary" id="pl-run">▶ EXECUTE MIN-CUT PLANNER</button>
-            <div style="font-size:10.5px;color:var(--muted);">Solver: ${app.apiMode ? "<code>scipy.sparse.csgraph.maximum_flow</code> (dual cut)" : "<code>app_engine.js</code> Dinic max-flow (dual cut)"} — <code>witness-cut.exe</code> requires Linux/cargo build.</div>
+            <div style="font-size:10.5px;color:var(--muted);">Solver: ${app.apiMode ? "<code>scipy.sparse.csgraph.maximum_flow</code> (primal s-t vertex-cut)" : "<code>app_engine.js</code> Dinic max-flow (primal s-t vertex-cut)"} — <code>witness-cut</code> requires Linux/cargo build.</div>
           </div>
         </div>
         <div style="display:grid;gap:14px;">
@@ -686,12 +691,13 @@
     const symW = tr.symmetric_split_conformal.mean_width_ha;
     const bcW = tr.bias_centered_split_conformal.mean_width_ha;
     const piW = tr.empirical_asymmetric_plugin.mean_width_ha;
+    const fmtW = (obj, w) => (w != null ? `${Math.round(w)}ha` : (obj && obj.finite_valid === false ? "inf" : "n/a"));
     drawBars("#mp-unc", [
-      { lbl: `Raw\n${rawW ? Math.round(rawW) + "ha" : "—"}`, v: p6.g2_pt.pt_eval_baseline_frozen.cov90_raw, col: "#ec5f54" },
-      { lbl: `Cal Ens\n${calW ? Math.round(calW) + "ha" : "—"}`, v: p6.g2_pt.pt_eval_ros_calibrated_raw_ens.cov90_raw, col: "#eab45b" },
-      { lbl: `Sym†\n${symW ? Math.round(symW) + "ha" : "inf"}`, v: tr.symmetric_split_conformal.cov90, col: "#7ab3f2" },
-      { lbl: `Bias-Ctr†\n${bcW ? Math.round(bcW) + "ha" : "inf"}`, v: tr.bias_centered_split_conformal.cov90, col: "#58c9b9" },
-      { lbl: `Plug-In*\n${piW ? Math.round(piW) + "ha" : "—"}`, v: tr.empirical_asymmetric_plugin.cov90, col: "#b898ee" },
+      { lbl: `Raw\n${rawW != null ? Math.round(rawW) + "ha" : "—"}`, v: p6.g2_pt.pt_eval_baseline_frozen.cov90_raw, col: "#ec5f54" },
+      { lbl: `Cal Ens\n${calW != null ? Math.round(calW) + "ha" : "—"}`, v: p6.g2_pt.pt_eval_ros_calibrated_raw_ens.cov90_raw, col: "#eab45b" },
+      { lbl: `Sym†\n${fmtW(tr.symmetric_split_conformal, symW)}`, v: tr.symmetric_split_conformal.cov90, col: "#7ab3f2" },
+      { lbl: `Bias-Ctr†\n${fmtW(tr.bias_centered_split_conformal, bcW)}`, v: tr.bias_centered_split_conformal.cov90, col: "#58c9b9" },
+      { lbl: `Plug-In*\n${fmtW(tr.empirical_asymmetric_plugin, piW)}`, v: tr.empirical_asymmetric_plugin.cov90, col: "#b898ee" },
     ], 1.12, { v: 0.90, col: "#5dd18d", lbl: "90% target" }, "†trcal=26 pools train · *Plug-in NOT valid");
     const xm = p6.g4_transfer.transfer_matrix;
     drawBars("#mp-xfer", [

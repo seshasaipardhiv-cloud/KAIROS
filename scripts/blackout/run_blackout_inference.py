@@ -376,8 +376,13 @@ def optimize_containment_plan(
             "cooldown_min": cd_min,
         }
 
+    max_euclid_by_unit = {
+        uid: (um["speed_m_per_min"] * horizon_min) / CELL_M
+        for uid, um in unit_meta.items()
+    }
     assigned = assign_units_hungarian(
         units, tasks, use_dual_prices=True, dual_price_weight=0.5,
+        max_euclid_cells_by_unit=max_euclid_by_unit,
         head_attack_bias=1.05, asset_priority_weight=1.1,
     )
 

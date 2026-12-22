@@ -778,7 +778,7 @@ fn spot(state: &mut SimulationState, tick: usize, start_time: f64, wind_speed: f
         let target_col = python_round(col as f64 + distance * bearing.to_radians().sin() / state.cell_m);
         if target_row >= 0 && target_col >= 0 && (target_row as usize) < state.rows && (target_col as usize) < state.cols {
             let target = target_row as usize * state.cols + target_col as usize;
-            if state.state[target] == UNBURNED {
+            if state.state[target] == UNBURNED && state.suppression[target] < 1.0 {
                 ignite(state, target, start_time)?;
             }
         }

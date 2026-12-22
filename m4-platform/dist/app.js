@@ -492,6 +492,11 @@
           document.getElementById("map-attrib").textContent = window.KAIROS_TILE_ATTRIB[r.value] || "";
         }
       }));
+      const onlineChk = document.getElementById("chk-online-tiles");
+      if (onlineChk) onlineChk.addEventListener("change", (e) => {
+        this.map.allowOnlineTiles = Boolean(e.target.checked);
+        this.map.requestDraw();
+      });
       document.querySelectorAll("[data-layer]").forEach((chk) => chk.addEventListener("change", () => {
         this.map.layers[chk.dataset.layer] = chk.checked;
         this.map.requestDraw();
