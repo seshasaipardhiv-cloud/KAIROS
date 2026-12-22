@@ -99,7 +99,8 @@
     const mr = moist / fuel.m_ext;
     const mDamp = Math.max(0, 1.0 - 2.59 * mr + 5.11 * mr * mr - 3.52 * mr * mr * mr);
     const minDamp = 0.174 * Math.pow(fuel.eff_min, -0.19);
-    const netLoad = w0 / (1.0 + moist);
+    // Rothermel (1972) Eq. 24: net fuel loading excludes total inorganic mineral content S_T.
+    const netLoad = w0 * (1.0 - fuel.tot_min);
     const rxnInt = rxnVel * netLoad * heat * mDamp * minDamp;
     const propFlux = Math.exp((0.792 + 0.681 * Math.sqrt(sigma)) * (beta + 0.1)) / (192.0 + 0.2595 * sigma);
     const effHeat = Math.exp(-138.0 / sigma);

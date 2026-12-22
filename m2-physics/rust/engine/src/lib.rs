@@ -286,6 +286,7 @@ struct Fuel {
     sigma_m_inv: f64,
     rho_p_kg_m3: f64,
     heat_kj_kg: f64,
+    total_mineral: f64,
     effective_mineral: f64,
     moisture_extinction: f64,
     burn_duration_min: f64,
@@ -293,9 +294,9 @@ struct Fuel {
 
 fn fuel_properties(fuel_id: i64) -> EngineResult<Fuel> {
     let fuel = match fuel_id {
-        1 => Fuel { depth_m: 0.20, sigma_m_inv: 5000.0, rho_p_kg_m3: 512.0, heat_kj_kg: 18600.0, effective_mineral: 0.010, moisture_extinction: 0.30, burn_duration_min: 20.0 },
-        2 => Fuel { depth_m: 0.50, sigma_m_inv: 3000.0, rho_p_kg_m3: 512.0, heat_kj_kg: 18600.0, effective_mineral: 0.010, moisture_extinction: 0.25, burn_duration_min: 45.0 },
-        3 => Fuel { depth_m: 1.00, sigma_m_inv: 1500.0, rho_p_kg_m3: 512.0, heat_kj_kg: 18600.0, effective_mineral: 0.010, moisture_extinction: 0.20, burn_duration_min: 90.0 },
+        1 => Fuel { depth_m: 0.20, sigma_m_inv: 5000.0, rho_p_kg_m3: 512.0, heat_kj_kg: 18600.0, total_mineral: 0.055, effective_mineral: 0.010, moisture_extinction: 0.30, burn_duration_min: 20.0 },
+        2 => Fuel { depth_m: 0.50, sigma_m_inv: 3000.0, rho_p_kg_m3: 512.0, heat_kj_kg: 18600.0, total_mineral: 0.055, effective_mineral: 0.010, moisture_extinction: 0.25, burn_duration_min: 45.0 },
+        3 => Fuel { depth_m: 1.00, sigma_m_inv: 1500.0, rho_p_kg_m3: 512.0, heat_kj_kg: 18600.0, total_mineral: 0.055, effective_mineral: 0.010, moisture_extinction: 0.20, burn_duration_min: 90.0 },
         _ => return Err(format!("unknown synthetic fuel_id: {fuel_id}")),
     };
     Ok(fuel)
@@ -346,7 +347,8 @@ pub fn head_spread(
     let moisture_damping = (1.0 - 2.59 * moisture_ratio + 5.11 * moisture_ratio.powi(2)
         - 3.52 * moisture_ratio.powi(3)).max(0.0);
     let mineral_damping = 0.174 * fuel.effective_mineral.powf(-0.19);
-    let net_load = w0 / (1.0 + moisture_fraction);
+    // Rothermel (1972) Eq. 24: net fuel loading excludes total inorganic mineral content S_T.
+    let net_load = w0 * (1.0 - fuel.total_mineral);
     let reaction_intensity = reaction_velocity * net_load * heat * moisture_damping * mineral_damping;
     let propagating_flux = ((0.792 + 0.681 * sigma.sqrt()) * (beta + 0.1)).exp()
         / (192.0 + 0.2595 * sigma);
@@ -531,6 +533,11 @@ pub fn init(
     let moisture = array_values(landscape, "m_dead", &shape)?;
     let valid = mask_values(array_values(landscape, "valid_mask", &shape)?, "valid_mask")?;
     let water = mask_values(array_values(landscape, "water_mask", &shape)?, "water_mask")?;
+    let road = if landscape.contains_key("road_mask") {
+        mask_values(array_values(landscape, "road_mask", &shape)?, "road_mask")?
+    } else {
+        vec![0u8; size]
+    };
 
     let time_array = weather.get("t_min").ok_or_else(|| "missing required array: t_min".to_owned())?;
     if time_array.shape.len() != 1 || time_array.shape[0] == 0 {
@@ -563,7 +570,7 @@ pub fn init(
         if !slope[index].is_finite() || !aspect[index].is_finite() {
             return Err("slope and aspect must be finite".to_owned());
         }
-        if valid[index] == 0 || water[index] == 1 || fuel_load[index] == 0.0 {
+        if valid[index] == 0 || water[index] == 1 || road[index] == 1 || fuel_load[index] == 0.0 {
             states.push(NON_BURNABLE);
         } else {
             fuel_properties(fuel_id[index])?;
@@ -739,7 +746,7 @@ fn python_round(value: f64) -> isize {
     rounded as isize
 }
 
-fn spot(state: &mut SimulationState, tick: usize, start_time: f64) -> EngineResult<()> {
+fn spot(state: &mut SimulationState, tick: usize, start_time: f64, wind_speed: f64, wind_to: f64) -> EngineResult<()> {
     let config = state.scenario.get("config").and_then(|config| config.get("spotting"));
     if !config.and_then(|config| config.get("enabled")).and_then(serde_json::Value::as_bool).unwrap_or(false) {
         return Ok(());
@@ -750,7 +757,7 @@ fn spot(state: &mut SimulationState, tick: usize, start_time: f64) -> EngineResu
     let seed = state.scenario.get("seed").and_then(serde_json::Value::as_u64).unwrap_or(0);
     state.spot_sources.clear();
     for (cell, code) in state.state.iter().enumerate() {
-        if *code == BURNING {
+        if *code == BURNING && state.suppression[cell] < 1.0 {
             state.spot_sources.push(cell);
         }
     }
@@ -760,7 +767,12 @@ fn spot(state: &mut SimulationState, tick: usize, start_time: f64) -> EngineResu
             continue;
         }
         let distance = state.cell_m + uniform(seed, source as u64, tick as u64, 2) * (max_distance - state.cell_m);
-        let bearing = uniform(seed, source as u64, tick as u64, 3) * 360.0;
+        let u_dir = uniform(seed, source as u64, tick as u64, 3);
+        let bearing = if wind_speed > 0.0 {
+            (wind_to + (u_dir - 0.5) * 90.0).rem_euclid(360.0)
+        } else {
+            u_dir * 360.0
+        };
         let (row, col) = (source / state.cols, source % state.cols);
         let target_row = python_round(row as f64 - distance * bearing.to_radians().cos() / state.cell_m);
         let target_col = python_round(col as f64 + distance * bearing.to_radians().sin() / state.cell_m);
@@ -900,7 +912,29 @@ pub fn step(state: &mut SimulationState, actions: &[serde_json::Value], tick: us
     let end_time = start_time + state.dt_min;
     let wind_speed = state.wind_speed[tick];
     let wind_to = state.wind_to[tick];
-    let maximum = maximum_head_rate(state, wind_speed, wind_to)?;
+    // Expire burnouts due at or before start_time before launching spotting embers.
+    for cell in 0..state.state.len() {
+        if state.state[cell] == BURNING && state.burnout_min[cell] <= start_time {
+            state.state[cell] = BURNED;
+            state.fuel_remaining[cell] = 0.0;
+        }
+    }
+    spot(state, tick, start_time, wind_speed, wind_to)?;
+    // Include scheduled ignitions and spotted cells in CFL maximum head rate.
+    let mut maximum = maximum_head_rate(state, wind_speed, wind_to)?;
+    for idx in state.ignition_index..state.ignitions.len() {
+        if state.ignitions[idx].time > end_time {
+            break;
+        }
+        let cell = state.ignitions[idx].cell;
+        if state.state[cell] == UNBURNED && state.suppression[cell] < 1.0 {
+            let (rate, _) = head_spread(
+                state.fuel_id[cell], state.fuel_load[cell], state.moisture[cell] + state.moist_boost[cell],
+                wind_speed, wind_to, state.slope[cell], state.aspect[cell],
+            )?;
+            maximum = maximum.max(rate);
+        }
+    }
     let raw_substeps = (maximum * state.dt_min / (0.5 * state.cell_m)).ceil();
     if !raw_substeps.is_finite() || raw_substeps > usize::MAX as f64 {
         return Err("CFL substep count is too large".to_owned());
@@ -909,7 +943,6 @@ pub fn step(state: &mut SimulationState, actions: &[serde_json::Value], tick: us
     let sub_dt = state.dt_min / substeps as f64;
     let fire = state.scenario.get("config").and_then(|config| config.get("fire"));
     let ellipse_lbr = fire.map_or(Ok(2.0), |fire| optional_number(fire, "ellipse_lbr", 2.0, "fire.ellipse_lbr"))?;
-    spot(state, tick, start_time)?;
 
     for substep in 0..substeps {
         let sub_start = start_time + substep as f64 * sub_dt;

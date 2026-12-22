@@ -115,8 +115,10 @@ fn flat_uniform_arrivals_match_the_reality_engine() {
     {
         if engine.is_finite() {
             assert!(planner.is_finite(), "cell {cell}: planner={planner}, engine={engine}");
+            // Substep-discretized engine (sub_dt=2 min, max 5 substeps) lags continuous Dijkstra
+            // by up to ~1 min/hop; after fixing net_load = w0*(1-S_T), max lag on corner cell 0 is ~5.84 min.
             assert!(
-                (f64::from(*planner) - engine).abs() <= 5.0,
+                (f64::from(*planner) - engine).abs() <= 6.5,
                 "cell {cell}: planner={planner}, engine={engine}"
             );
         } else {

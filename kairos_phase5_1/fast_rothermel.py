@@ -47,7 +47,7 @@ def _fuel_arrays(fuel_id: np.ndarray) -> dict[str, np.ndarray]:
     """Lookup exact FUEL_TABLE parameters as vectorized float64 arrays."""
     fid = np.asarray(fuel_id, dtype=np.int32)
     out = {k: np.zeros(fid.shape, dtype=np.float64) for k in (
-        "depth_m", "sav_m_inv", "rho_p", "heat_kj", "eff_min", "m_ext", "burn_dur_min"
+        "depth_m", "sav_m_inv", "rho_p", "heat_kj", "tot_min", "eff_min", "m_ext", "burn_dur_min"
     )}
     for k, p in m2_physics.FUEL_TABLE.items():
         m = fid == k
@@ -56,6 +56,7 @@ def _fuel_arrays(fuel_id: np.ndarray) -> dict[str, np.ndarray]:
             out["sav_m_inv"][m] = p.surface_area_volume_m_inv
             out["rho_p"][m] = p.particle_density_kg_m3
             out["heat_kj"][m] = p.low_heat_content_kj_kg
+            out["tot_min"][m] = p.total_mineral_fraction
             out["eff_min"][m] = p.effective_mineral_fraction
             out["m_ext"][m] = p.moisture_extinction_fraction
             out["burn_dur_min"][m] = p.burn_duration_min
@@ -106,7 +107,8 @@ def vectorized_head_spread(
     mr = moist / m_ext_safe
     m_damp = np.maximum(0.0, 1.0 - 2.59 * mr + 5.11 * (mr ** 2) - 3.52 * (mr ** 3))
     min_damp = 0.174 * (eff_min_safe ** -0.19)
-    net_load = w0 / (1.0 + moist)
+    # Rothermel (1972) Eq. 24: net fuel loading excludes total inorganic mineral content S_T.
+    net_load = w0 * (1.0 - np.where(valid, fp["tot_min"], 0.055))
     rxn_int = reaction_vel * net_load * heat_safe * m_damp * min_damp
     prop_flux = np.exp((0.792 + 0.681 * np.sqrt(sigma_safe)) * (beta + 0.1)) / (192.0 + 0.2595 * sigma_safe)
     eff_heat = np.exp(-138.0 / sigma_safe)

@@ -135,6 +135,9 @@ def run_pipeline(
             dst_origin_xy=(grid.origin_x, grid.origin_y),
         )
         estimates.append(fill_nan_nearest(c_rg, fallback=float(np.mean(cleaned_land["elevation_m"]))))
+    # Avoid silent trust=1.0 (sigma=0.0) when no independent coarse DEM is present.
+    if len(estimates) < 2:
+        imp_penalty = np.maximum(imp_penalty, 0.5)
     cleaned_land["trust"] = compute_trust_map(estimates, missing_or_imputed_penalty=imp_penalty)
 
     # 4. Load & clean weather (prefer raw_weather.csv if present, else Weather.npz)

@@ -71,6 +71,17 @@ provisional until the code table is reviewed:
 | Ensemble perturbation normal | `ensemble_perturbation` | 10, 11 |
 | Observation noise normal | `observation_noise` | 20, 21 |
 | Filter resampling | `filter_resampling` | 30 |
+| Rust filter resampling | `STREAM_RESAMPLE` | `0x4d32_4600` (1295140352) |
+| Track B truth wind speed | `STREAM_TRUTH_SPEED` | `0x4d32_5401` (1295143937) |
+| Track B truth wind direction | `STREAM_TRUTH_DIRECTION` | `0x4d32_5402` (1295143938) |
+| Track B prior wind speed | `STREAM_PRIOR_SPEED` | `0x4d32_5001` (1295142913) |
+| Track B prior wind direction | `STREAM_PRIOR_DIRECTION` | `0x4d32_5002` (1295142914) |
+| Track B cloud gap | `STREAM_CLOUD_GAP` | `0x4d32_4301` (1295139585) |
+| Planner member shuffle | `STREAM_MEMBER` | `0x4d32_5000` (1295142912) |
+| Planner wind speed normal | `STREAM_WIND_SPEED` | `0x4d32_5010, 0x4d32_5011` |
+| Planner wind direction normal | `STREAM_WIND_DIRECTION` | `0x4d32_5020, 0x4d32_5021` |
+| Planner moisture normal | `STREAM_MOISTURE` | `0x4d32_5030, 0x4d32_5031` |
+| Planner ROS lognormal | `STREAM_ROS` | `0x4d32_5040, 0x4d32_5041` |
 
 Normal/lognormal transforms use their listed pair of IDs. No stream may be
 renumbered after vectors or traces are published; additions must use unused

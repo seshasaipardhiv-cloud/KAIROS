@@ -100,7 +100,8 @@ def head_spread(
         - 3.52 * moisture_ratio**3,
     )
     mineral_damping = 0.174 * mineral_effective**-0.19
-    net_load = w0 / (1.0 + moisture)
+    # Rothermel (1972) Eq. 24: net fuel loading excludes total inorganic mineral content S_T.
+    net_load = w0 * (1.0 - fuel.total_mineral_fraction)
     reaction_intensity = reaction_velocity * net_load * heat * moisture_damping * mineral_damping
     propagating_flux = math.exp(
         (0.792 + 0.681 * math.sqrt(sigma)) * (beta + 0.1)

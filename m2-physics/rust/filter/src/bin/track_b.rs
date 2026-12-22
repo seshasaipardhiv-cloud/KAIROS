@@ -492,7 +492,8 @@ fn make_observations<O: Operator>(
             .get(&(time.round() as i64))
             .ok_or_else(|| "truth mask missing for scheduled acquisition".to_owned())?;
         let observation = operator.observe(mask, config.rows, config.cols, time, sensor)?;
-        let dropped = uniform(seed, frame as u64, coarse_block as u64, STREAM_CLOUD_GAP)
+        // Decouple cloud-gap RNG from coarse_block so missingness is strictly paired (CRN) across resolutions.
+        let dropped = uniform(seed, frame as u64, 0, STREAM_CLOUD_GAP)
             < cloud_gap_probability;
         let mut observation = observation;
         if dropped {

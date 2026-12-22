@@ -146,10 +146,13 @@ fn delayed_observation_uses_acquisition_snapshot_after_resampling() {
     .unwrap();
 
     assert_eq!(output.delivery_times_min, vec![10.0, 12.0]);
-    assert_eq!(output.resampled, vec![1, 1]);
+    // After true systematic resampling replaces the ~0-weight particle at t=10,
+    // both surviving clones match identically at t=12 (ESS = 2.0), so no second resample fires.
+    assert_eq!(output.resampled, vec![1, 0]);
     assert!(output.weights[0] > output.weights[1]);
     assert!(output.burn_prob[0] < 1e-5);
-    assert!(output.burn_prob[1] > 1.0 - 1e-5);
+    // Both clones are `first` (which turned inactive at t=5), so burn_prob stays 0.0 at t=12.
+    assert!(output.burn_prob[1] < 1e-5);
 }
 
 #[test]

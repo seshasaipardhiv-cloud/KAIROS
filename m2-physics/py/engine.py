@@ -153,6 +153,12 @@ def init(
         "valid_mask",
         "water_mask",
     )}
+    if "road_mask" in landscape:
+        _check_shape(landscape, "road_mask", shape)
+        landscape_values["road_mask"] = _numbers(landscape, "road_mask")
+        for idx, val in enumerate(landscape_values["road_mask"]):
+            if val not in (0, 1):
+                raise ValueError("road_mask values must be 0 or 1")
     n_cells = rows * cols
     states: list[int] = []
     loads: list[float] = []
@@ -164,7 +170,8 @@ def init(
         fuel_id = landscape_values["fuel_id"][index]
         valid = bool(landscape_values["valid_mask"][index])
         water = bool(landscape_values["water_mask"][index])
-        if not valid or water or load == 0.0:
+        road = bool(landscape_values["road_mask"][index]) if "road_mask" in landscape_values else False
+        if not valid or water or road or load == 0.0:
             states.append(NON_BURNABLE)
         else:
             if isinstance(fuel_id, bool) or not isinstance(fuel_id, int) or fuel_id not in FUEL_TABLE:
@@ -369,6 +376,8 @@ def _spot(
     tick: int,
     start_time: float,
     events: list[dict[str, Any]],
+    wind_speed: float = 0.0,
+    wind_to: float = 0.0,
 ) -> None:
     config = state.scenario.get("config", {}).get("spotting", {})
     if not config.get("enabled", False):
@@ -376,12 +385,13 @@ def _spot(
     probability = float(config["probability_per_cell_tick"])
     max_distance = float(config["max_distance_m"])
     seed = state.scenario.get("seed", 0)
-    sources = [cell for cell, code in enumerate(state.state) if code == BURNING]
+    sources = [cell for cell, code in enumerate(state.state) if code == BURNING and state.suppression[cell] < 1.0]
     for source in sources:
         if uniform(seed, source, tick, 1) >= probability:
             continue
         distance = state.cell_m + uniform(seed, source, tick, 2) * (max_distance - state.cell_m)
-        bearing = uniform(seed, source, tick, 3) * 360.0
+        u_dir = uniform(seed, source, tick, 3)
+        bearing = ((wind_to + (u_dir - 0.5) * 90.0) % 360.0) if wind_speed > 0.0 else (u_dir * 360.0)
         row, col = divmod(source, state.cols)
         target_row = round(row - distance * math.cos(math.radians(bearing)) / state.cell_m)
         target_col = round(col + distance * math.sin(math.radians(bearing)) / state.cell_m)
@@ -423,12 +433,34 @@ def step(
     end_time = start_time + state.dt_min
     wind_speed = float(state.weather["wind_speed_ms"][tick])
     wind_to = float(state.weather["wind_to_deg"][tick])
+    # Expire burnouts due at or before start_time before launching spotting embers.
+    for cell, code in enumerate(state.state):
+        if code == BURNING and state.burnout_min[cell] <= start_time:
+            state.state[cell] = BURNED
+            state.fuel_remaining[cell] = 0.0
+            events.append({"kind": "burnout", "cell": cell, "t_min": start_time})
+    _spot(state, tick, start_time, events, wind_speed=wind_speed, wind_to=wind_to)
+    # Include scheduled ignitions and newly spotted cells in CFL maximum head rate.
     maximum = _maximum_head_rate(state, wind_speed, wind_to)
+    idx_ig = state.ignition_index
+    while idx_ig < len(state.ignitions) and state.ignitions[idx_ig]["t_min"] <= end_time:
+        cell = state.ignitions[idx_ig]["index"]
+        if state.state[cell] == UNBURNED and state.suppression[cell] < 1.0:
+            rate, _ = head_spread(
+                int(state.landscape["fuel_id"][cell]),
+                float(state.landscape["fuel_load_kgm2"][cell]),
+                float(state.landscape["m_dead"][cell]) + state.moist_boost[cell],
+                wind_speed,
+                wind_to,
+                float(state.landscape["slope_rad"][cell]),
+                float(state.landscape["aspect_rad"][cell]),
+            )
+            maximum = max(maximum, rate)
+        idx_ig += 1
     substeps = max(5, math.ceil(maximum * state.dt_min / (0.5 * state.cell_m)))
     sub_dt = state.dt_min / substeps
     fire_config = state.scenario.get("config", {}).get("fire", {})
     ellipse_lbr = float(fire_config.get("ellipse_lbr", 2.0))
-    _spot(state, tick, start_time, events)
 
     for substep in range(substeps):
         sub_start = start_time + substep * sub_dt

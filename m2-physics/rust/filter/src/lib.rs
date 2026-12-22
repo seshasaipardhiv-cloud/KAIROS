@@ -1,4 +1,4 @@
-use std::collections::{BTreeMap, HashMap};
+use std::collections::BTreeMap;
 use std::path::Path;
 
 use m2_engine::{NpyArray, uniform, write_npz};
@@ -163,27 +163,6 @@ pub struct FilterOutput {
 struct Particle<M> {
     model: M,
     acquisition_masks: Vec<Option<Vec<bool>>>,
-}
-
-impl<M: FireModel> Particle<M> {
-    fn diversity_signature(&self) -> Vec<u8> {
-        let mut signature = Vec::new();
-        for mask in &self.acquisition_masks {
-            match mask {
-                Some(mask) => {
-                    signature.push(1);
-                    signature.extend_from_slice(&(mask.len() as u64).to_le_bytes());
-                    signature.extend(mask.iter().map(|active| u8::from(*active)));
-                }
-                None => signature.push(0),
-            }
-        }
-        let current_mask = self.model.fine_active_mask();
-        signature.push(2);
-        signature.extend_from_slice(&(current_mask.len() as u64).to_le_bytes());
-        signature.extend(current_mask.iter().map(|active| u8::from(*active)));
-        signature
-    }
 }
 
 pub fn run_filter<M: FireModel, O: Operator>(
@@ -533,39 +512,8 @@ fn systematic_resample<M: FireModel>(
         selected.push(source);
     }
 
-    let signatures: Vec<Vec<u8>> = particles
-        .iter()
-        .map(Particle::diversity_signature)
-        .collect();
-    let mut selected_counts = HashMap::<Vec<u8>, usize>::new();
-    for &index in &selected {
-        *selected_counts.entry(signatures[index].clone()).or_default() += 1;
-    }
-    let mut representatives = BTreeMap::<Vec<u8>, usize>::new();
-    let mut preference: Vec<usize> = (0..count).collect();
-    preference.sort_by(|left, right| {
-        weights[*right]
-            .total_cmp(&weights[*left])
-            .then_with(|| left.cmp(right))
-    });
-    for index in preference {
-        representatives.entry(signatures[index].clone()).or_insert(index);
-    }
-    for (signature, representative) in representatives {
-        if selected_counts.contains_key(&signature) {
-            continue;
-        }
-        let replacement = selected
-            .iter()
-            .position(|index| selected_counts.get(&signatures[*index]).copied().unwrap_or(0) > 1)
-            .ok_or_else(|| "diversity safeguard cannot preserve all unique signatures".to_owned())?;
-        let replaced_signature = signatures[selected[replacement]].clone();
-        *selected_counts
-            .get_mut(&replaced_signature)
-            .ok_or_else(|| "resampling signature count is missing".to_owned())? -= 1;
-        selected[replacement] = representative;
-        *selected_counts.entry(signature).or_default() += 1;
-    }
+    // Standard systematic resampling strictly proportional to importance weights.
+    // (Removed diversity override that revived near-zero-weight particles and reset them to 1/M.)
     Ok(selected
         .into_iter()
         .map(|index| particles[index].clone())
@@ -749,7 +697,7 @@ mod tests {
     }
 
     #[test]
-    fn diversity_guard_preserves_each_distinct_mask_history_deterministically() {
+    fn systematic_resample_respects_weights_deterministically() {
         let particles = vec![
             Particle {
                 model: FixedMask(vec![false]),
@@ -764,9 +712,9 @@ mod tests {
         let second = systematic_resample(&particles, &[0.999, 0.001], 4, 1).unwrap();
 
         assert_eq!(first[0].model.fine_active_mask(), second[0].model.fine_active_mask());
-        assert_ne!(
-            first[0].model.fine_active_mask(),
-            first[1].model.fine_active_mask()
-        );
+        assert_eq!(first[1].model.fine_active_mask(), second[1].model.fine_active_mask());
+        // With weights [0.999, 0.001], resampling must not forcibly revive the 0.001 particle.
+        assert_eq!(first[0].model.fine_active_mask(), &[false]);
+        assert_eq!(first[1].model.fine_active_mask(), &[false]);
     }
 }
