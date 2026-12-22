@@ -8,7 +8,7 @@
 - **Full policy (`O-full`) mean J:** `1991.701958` (median `1933.757627`, worst-10% p90 `2650.993654`)
 - **Paired Δ (`O-full - B0`):** `-1706.127575` (95% bootstrap CI `[-1879.642325, -1543.996785]`, Cohen's `d_z=-5.500791`, Holm-adjusted `p=0.00390625`)
 - **Containment (right-censored at `100.0` min):** `O-full` fraction contained `0.027778`, censoring rate `0.972222`, RMST `98.333333` min
-- **Optimism gap (`plan_on_posterior - plan_on_truth`):** `495.021896` (95% CI `[305.756064, 741.18942]`)
+- **Optimism gap (`plan_on_posterior - plan_on_truth`):** `187.514343` (95% CI `[102.500973, 279.7778]`)
 
 ## Evidence Artifacts
 

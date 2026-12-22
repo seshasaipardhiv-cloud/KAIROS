@@ -40,10 +40,14 @@ def test_experiments_suite_structure_and_determinism() -> None:
 
     og = res["optimism_gap"]
     assert "mean_gap" in og and "ci95_low" in og and "ci95_high" in og
+    assert og["ci95_low"] <= og["mean_gap"] <= og["ci95_high"]
 
     rm = res["robustness_map"]
+    assert rm["n_scenarios"] == 3
     assert len(rm["cells"]) == (
         len(rm["axes"]["spread_bias"])
         * len(rm["axes"]["unit_effectiveness"])
         * len(rm["axes"]["obs_delay_min"])
     )
+    for cell in rm["cells"]:
+        assert cell["ci95_low"] <= cell["delta_J"] <= cell["ci95_high"]

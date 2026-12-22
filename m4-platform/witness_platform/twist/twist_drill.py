@@ -35,28 +35,36 @@ def run_twist_drills(
             for k, v in cfg.items()
             if k in ("n_units", "blocked_roads", "wind_from_deg", "wind_speed_ms", "obs_delay_min")
         }
-        res = simulate_mock_run(scenario_id=f"twist_{name}", strategy="O-full", seed=seed, grid=g, **sim_kwargs)
+        # Shared scenario_id preserves true counterfactual CRN across all twists
+        res = simulate_mock_run(scenario_id="twist_base", strategy="O-full", seed=seed, grid=g, **sim_kwargs)
         metrics = dict(res["metrics"])
-        obs = dict(res["observation"])
+        obs = json.loads(json.dumps(res["observation"]))
 
         if name == "new_schema":
             obs["extra_meta_v2"] = {"note": cfg["extra_field"]}
             assert validate_observation(obs) == [], "Observation schema must allow forward-compatible extra fields"
         if name == "partial_observability":
-            # Mask half of cells strictly as unobserved (mask=0)
+            # Mask half of cells strictly as unobserved (mask=0, values=null)
             for r in range(len(obs["mask"])):
                 for c in range(0, len(obs["mask"][r]), 2):
                     obs["mask"][r][c] = 0
+                    obs["values"][r][c] = None
                     obs["quality"][r][c] = 0.0
             assert validate_observation(obs) == []
         if name == "new_objective_weights":
-            w = cfg["objective_weights"]
+            base_w = res["bundle"]["scenario"]["config"]["objective"]
+            w = {**base_w, **cfg["objective_weights"]}
             metrics["J"] = round(
-                w["w_burned_ha"] * metrics["burned_ha"] + w["w_assets_lost"] * metrics["assets_lost"], 6
+                w["w_burned_ha"] * metrics["burned_ha"]
+                + w["w_assets_lost"] * metrics["assets_lost"]
+                + w["w_water"] * metrics["water_units"]
+                + w["w_line_cells"] * metrics["line_cells"]
+                + w["w_travel_km"] * metrics["travel_km"],
+                6,
             )
 
         digest = hashlib.sha256(
-            json.dumps({"run_hash": metrics["run_hash"], "J": metrics["J"]}, sort_keys=True).encode("utf-8")
+            json.dumps({"run_hash": metrics["run_hash"], "J": metrics["J"]}, sort_keys=True, separators=(",", ":")).encode("utf-8")
         ).hexdigest()
         report["drills"][name] = {
             "config": cfg,
@@ -75,12 +83,16 @@ def run_twist_drills(
 def compare_golden(report: Mapping[str, Any], golden_path: Path) -> list[str]:
     golden = json.loads(golden_path.read_text(encoding="utf-8"))
     diffs: list[str] = []
-    for name, info in golden.get("drills", {}).items():
-        if name not in report.get("drills", {}):
+    golden_drills = golden.get("drills", {})
+    report_drills = report.get("drills", {})
+    for name, info in golden_drills.items():
+        if name not in report_drills:
             diffs.append(f"missing drill '{name}'")
             continue
-        got = report["drills"][name]["golden_digest"]
+        got = report_drills[name]["golden_digest"]
         exp = info["golden_digest"]
         if got != exp:
             diffs.append(f"drill '{name}' digest mismatch: got={got} expected={exp}")
+    for name in sorted(set(report_drills.keys()) - set(golden_drills.keys())):
+        diffs.append(f"extra unexpected drill '{name}'")
     return diffs

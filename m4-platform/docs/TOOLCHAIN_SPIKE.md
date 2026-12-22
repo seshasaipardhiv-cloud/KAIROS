@@ -8,7 +8,7 @@
 
 | Tool | Status | Measured Version / Path |
 | --- | --- | --- |
-| Python | Available | `3.11.9` (`C:\Users\sesha\AppData\Local\Programs\Python\Python311\python.exe`) |
+| Python | Available | `3.11.9` (`python.exe` — host-specific path omitted) |
 | `numpy` | Available | `2.4.6` |
 | `scipy` | Available | `1.17.1` |
 | `matplotlib` | Available | `3.11.2` |
@@ -17,7 +17,7 @@
 | `pandas` | Available | `3.0.6` |
 | `pytest` | Available | `9.1.1` |
 | `PyYAML` | Available | `6.0.3` |
-| Node.js | Available | `v26.4.0` (`C:\Program Files\nodejs\node.exe`) |
+| Node.js | Available | `v26.4.0` (`node.exe` — host-specific path omitted) |
 | npm | Available | `11.17.0` |
 | `cargo` / `rustc` | **MISSING** | Not installed on this host |
 | `julia` | **MISSING** | Not installed on this host |

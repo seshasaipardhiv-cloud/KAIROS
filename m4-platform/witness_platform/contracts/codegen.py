@@ -111,7 +111,7 @@ class Observation:
     latency_min: float
     footprint_m: float
     mask: list[list[int]]
-    values: list[list[float]]
+    values: list[list[Optional[float]]]
     quality: list[list[float]]
 
 
@@ -172,8 +172,8 @@ pub enum ActionKind {{
 pub struct GridConfig {{
     pub rows: usize,
     pub cols: usize,
-    pub cell_m: f32,
-    pub dt_min: f32,
+    pub cell_m: f64,
+    pub dt_min: f64,
 }}
 
 #[derive(Clone, Debug)]
@@ -238,6 +238,17 @@ pub struct TraceMeta {{
 }}
 
 #[derive(Clone, Debug)]
+pub struct Observation {{
+    pub sensor: String,
+    pub t_min_acquired: f64,
+    pub latency_min: f64,
+    pub footprint_m: f64,
+    pub mask: Vec<Vec<u8>>,
+    pub values: Vec<Vec<Option<f32>>>,
+    pub quality: Vec<Vec<f32>>,
+}}
+
+#[derive(Clone, Debug)]
 pub struct ArrivalFields {{
     pub p20_min: Vec<f32>,
     pub p50_min: Vec<f32>,
@@ -254,7 +265,8 @@ pub struct Metrics {{
     pub line_cells: i64,
     pub travel_km: f64,
     pub assets_lost: f64,
-    pub j: f64,
+    #[allow(non_snake_case)]
+    pub J: f64,
     pub run_hash: String,
 }}
 '''
@@ -267,8 +279,8 @@ module WitnessContract
 struct GridConfig
     rows::Int
     cols::Int
-    cell_m::Float32
-    dt_min::Float32
+    cell_m::Float64
+    dt_min::Float64
 end
 
 struct LayerMeta
@@ -324,6 +336,16 @@ struct TraceMeta
     seed::UInt64
     config_hash::String
     run_hash::String
+end
+
+struct Observation
+    sensor::String
+    t_min_acquired::Float64
+    latency_min::Float64
+    footprint_m::Float64
+    mask::Vector{{Vector{{UInt8}}}}
+    values::Vector{{Vector{{Union{{Float32, Nothing}}}}}}
+    quality::Vector{{Vector{{Float32}}}}
 end
 
 struct ArrivalFields
@@ -432,7 +454,7 @@ export interface Observation {{
   latency_min: number;
   footprint_m: number;
   mask: number[][];
-  values: number[][];
+  values: Array<Array<number | null>>;
   quality: number[][];
 }}
 

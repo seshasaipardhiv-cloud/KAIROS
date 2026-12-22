@@ -29,7 +29,9 @@
 | `spotting_on` | 2789.473 | 1146.668 | -1642.805 | [-1946.598, -1320.694] |
 | `spotting_off` | 2426.625 | 958.783 | -1467.843 | [-1566.155, -1363.731] |
 
-## Leave-One-Unit-Out Credit
+## Leave-One-Unit-Out Credit (Mock Weight Proxy)
+
+> Note: `method=mock_weight_proxy` applies synthetic per-unit effectiveness weights pending M2/M3 integration.
 
 | Unit | Role | Mean Credit (J) | 95% CI |
 | ---: | --- | ---: | --- |
@@ -38,10 +40,11 @@
 | 2 | crew | 547.948 | [421.914, 682.458] |
 | 3 | air | 642.730 | [495.110, 811.738] |
 
-## Optimism Gap (Plan-on-Posterior vs Plan-on-Truth)
+## Optimism Gap (Mock Delay Proxy)
 
-- Plan-on-truth mean J: `867.070`
-- Plan-on-posterior mean J: `1362.092`
-- Mean optimism gap: `495.022` (95% CI `[305.756, 741.189]`)
+> Definition: J(O-full, obs_delay_min=10) - J(O-full, obs_delay_min=0) at equal base effect_size [mock proxy; lower J is better]
+- Zero-delay mean J: `1174.578`
+- Delayed-observation mean J: `1362.092`
+- Mean optimism gap: `187.514` (95% CI `[102.501, 279.778]`)
 
-## Robustness Map Cells: `27` combinations
+## Robustness Map Cells: `27` combinations (`n_scenarios=3`, `seeds=[101, 102]`)

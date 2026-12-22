@@ -72,7 +72,7 @@ export interface Observation {
   latency_min: number;
   footprint_m: number;
   mask: number[][];
-  values: number[][];
+  values: Array<Array<number | null>>;
   quality: number[][];
 }
 

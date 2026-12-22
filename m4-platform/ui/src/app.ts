@@ -9,6 +9,15 @@ declare global {
   }
 }
 
+function escapeHtml(raw: unknown): string {
+  return String(raw)
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;")
+    .replace(/'/g, "&#39;");
+}
+
 function downloadBlob(filename: string, content: string, mime: string): void {
   const blob = new Blob([content], { type: mime });
   const url = URL.createObjectURL(blob);
@@ -55,7 +64,8 @@ export async function bootWitnessUI(): Promise<void> {
   let timer: number | null = null;
   let windOverride = trace.wind_speed_ms[0] ?? 7.5;
   let moistureScale = 1.0;
-  let unitLimit = trace.optimised_units[0]?.length ?? 4;
+  const maxUnits = Math.max(1, trace.optimised_units[0]?.length ?? 1);
+  let unitLimit = trace.optimised_units[0]?.length ?? 0;
   const killedUnits = new Set<number>();
   const extraIgnitions: Array<[number, number]> = [];
   const activeLayers: Record<string, boolean> = {};
@@ -65,9 +75,9 @@ export async function bootWitnessUI(): Promise<void> {
     <header class="topbar">
       <div>
         <h1>WITNESS — Offline Evidence-Scoped Digital Twin</h1>
-        <span class="badge badge-sim">PROVENANCE: ${payload.provenance.toUpperCase()}</span>
-        <span class="badge badge-ok">ENGINE: ${bridge.backend}</span>
-        <span class="badge">GRID: ${rows}×${cols} (${trace.grid.cell_m}m, dt=${trace.grid.dt_min}m)</span>
+        <span class="badge badge-sim">PROVENANCE: ${escapeHtml(payload.provenance.toUpperCase())}</span>
+        <span class="badge badge-ok">ENGINE: ${escapeHtml(bridge.backend)}</span>
+        <span class="badge">GRID: ${escapeHtml(rows)}×${escapeHtml(cols)} (${escapeHtml(trace.grid.cell_m)}m, dt=${escapeHtml(trace.grid.dt_min)}m)</span>
       </div>
       <div class="exports">
         <button id="btn-exp-png">Export PNG</button>
@@ -83,28 +93,29 @@ export async function bootWitnessUI(): Promise<void> {
         <label>Scenario: <select id="sel-scenario"></select></label>
         <label>Baseline: <select id="sel-base"></select></label>
         <label>Optimised: <select id="sel-opt"></select></label>
-        <label>Wind (m/s): <span id="lbl-wind">${windOverride.toFixed(1)}</span>
-          <input id="rng-wind" type="range" min="1" max="20" step="0.5" value="${windOverride}" />
+        <p id="trace-notice" class="hint"></p>
+        <label>Wind (m/s, visual arrow overlay): <span id="lbl-wind">${escapeHtml(windOverride.toFixed(1))}</span>
+          <input id="rng-wind" type="range" min="1" max="20" step="0.5" value="${escapeHtml(windOverride)}" />
         </label>
-        <label>Moisture ×: <span id="lbl-moist">${moistureScale.toFixed(2)}</span>
-          <input id="rng-moist" type="range" min="0.4" max="1.8" step="0.05" value="${moistureScale}" />
+        <label>Moisture × (visual overlay): <span id="lbl-moist">${escapeHtml(moistureScale.toFixed(2))}</span>
+          <input id="rng-moist" type="range" min="0.4" max="1.8" step="0.05" value="${escapeHtml(moistureScale)}" />
         </label>
-        <label>Units active: <span id="lbl-units">${unitLimit}</span>
-          <input id="rng-units" type="range" min="1" max="${unitLimit}" step="1" value="${unitLimit}" />
+        <label>Units active: <span id="lbl-units">${escapeHtml(unitLimit)}</span>
+          <input id="rng-units" type="range" min="${unitLimit > 0 ? 1 : 0}" max="${maxUnits}" step="1" value="${escapeHtml(unitLimit)}" />
         </label>
         <button id="btn-kill-unit">Kill Next Unit</button>
         <button id="btn-reset-edits">Reset Ignitions / Units</button>
-        <p class="hint">Click either canvas to ignite a cell locally (mock interactive overlay).</p>
+        <p class="hint">Click either canvas to mark an extra ignition cell locally (visual overlay only; precomputed metrics unchanged).</p>
       </aside>
       <section class="canvases">
         <div class="canvas-grid">
           <div class="card">
-            <div class="card-title">Baseline: <strong id="t-base-name">${trace.baseline_name}</strong> (seed ${trace.seed}) <span class="badge badge-sim">simulated</span></div>
+            <div class="card-title">Baseline: <strong id="t-base-name">${escapeHtml(trace.baseline_name)}</strong> (seed ${escapeHtml(trace.seed)}) <span class="badge badge-sim">simulated</span></div>
             <canvas id="cv-base" width="480" height="360"></canvas>
             <div id="m-base" class="mini-metrics"></div>
           </div>
           <div class="card">
-            <div class="card-title">Optimised: <strong id="t-opt-name">${trace.optimised_name}</strong> (seed ${trace.seed}) <span class="badge badge-sim">simulated</span></div>
+            <div class="card-title">Optimised: <strong id="t-opt-name">${escapeHtml(trace.optimised_name)}</strong> (seed ${escapeHtml(trace.seed)}) <span class="badge badge-sim">simulated</span></div>
             <canvas id="cv-opt" width="480" height="360"></canvas>
             <div id="m-opt" class="mini-metrics"></div>
           </div>
@@ -145,7 +156,7 @@ export async function bootWitnessUI(): Promise<void> {
   for (const l of UI_LAYERS) {
     const row = document.createElement("label");
     row.className = "layer-row";
-    row.innerHTML = `<input type="checkbox" checked data-layer="${l.key}" /> ${l.label} <span class="badge badge-${l.tag}">${l.tag}</span>`;
+    row.innerHTML = `<input type="checkbox" checked data-layer="${escapeHtml(l.key)}" /> ${escapeHtml(l.label)} <span class="badge badge-${escapeHtml(l.tag)}">${escapeHtml(l.tag)}</span>`;
     row.querySelector("input")!.addEventListener("change", (e) => {
       activeLayers[l.key] = (e.target as HTMLInputElement).checked;
       draw();
@@ -158,7 +169,7 @@ export async function bootWitnessUI(): Promise<void> {
   const loo = (payload.experiments as { loo_unit_credit?: Array<{ unit_id: number; role: string; mean_credit: number; ci95_low: number; ci95_high: number }> }).loo_unit_credit ?? [];
   creditBox.innerHTML = loo.length
     ? `<table><tr><th>Unit</th><th>Role</th><th>Mean Credit (J)</th><th>95% CI</th></tr>` +
-      loo.map((u) => `<tr><td>${u.unit_id}</td><td>${u.role}</td><td>${u.mean_credit.toFixed(3)}</td><td>[${u.ci95_low.toFixed(3)}, ${u.ci95_high.toFixed(3)}]</td></tr>`).join("") +
+      loo.map((u) => `<tr><td>${escapeHtml(u.unit_id)}</td><td>${escapeHtml(u.role)}</td><td>${escapeHtml(u.mean_credit.toFixed(3))}</td><td>[${escapeHtml(u.ci95_low.toFixed(3))}, ${escapeHtml(u.ci95_high.toFixed(3))}]</td></tr>`).join("") +
       `</table>`
     : `<p>No LOO credit data embedded.</p>`;
 
@@ -189,14 +200,14 @@ export async function bootWitnessUI(): Promise<void> {
       ctx: cvBase.getContext("2d")!, width: cvBase.width, height: cvBase.height,
       rows, cols, stateGrid: baseGrid, unitsTick: baseUnitsHist[tick] ?? [], unitsHistory: baseUnitsHist,
       elevation: trace.elevation, fuelLoad: trace.fuel_load, mDead: moist,
-      trust: trace.trust, burnProb: trace.burn_prob, windSpeedMs: windOverride, windToDeg: wDeg,
+      trust: trace.trust, roadMask: trace.road_mask, waterMask: trace.water_mask, burnProb: trace.burn_prob, windSpeedMs: windOverride, windToDeg: wDeg,
       activeLayers, killedUnits,
     });
     renderFireCanvas({
       ctx: cvOpt.getContext("2d")!, width: cvOpt.width, height: cvOpt.height,
       rows, cols, stateGrid: optGrid, unitsTick: optUnitsHist[tick] ?? [], unitsHistory: optUnitsHist,
       elevation: trace.elevation, fuelLoad: trace.fuel_load, mDead: moist,
-      trust: trace.trust, burnProb: trace.burn_prob, windSpeedMs: windOverride, windToDeg: wDeg,
+      trust: trace.trust, roadMask: trace.road_mask, waterMask: trace.water_mask, burnProb: trace.burn_prob, windSpeedMs: windOverride, windToDeg: wDeg,
       activeLayers, killedUnits,
     });
 
@@ -294,11 +305,22 @@ export async function bootWitnessUI(): Promise<void> {
     extraIgnitions.length = 0;
     draw();
   });
+  const updateTraceNotice = () => {
+    const notice = document.getElementById("trace-notice")!;
+    if (selScn.value !== trace.scenario_id || selBase.value !== trace.baseline_name || selOpt.value !== trace.optimised_name) {
+      notice.textContent = `Embedded single trace only: showing ${trace.scenario_id} (${trace.baseline_name} vs ${trace.optimised_name}). Re-run replay builder to bundle another pair.`;
+    } else {
+      notice.textContent = "";
+    }
+  };
+  selScn.addEventListener("change", updateTraceNotice);
   selBase.addEventListener("change", () => {
-    document.getElementById("t-base-name")!.textContent = selBase.value;
+    document.getElementById("t-base-name")!.textContent = `${selBase.value} (displaying ${trace.baseline_name})`;
+    updateTraceNotice();
   });
   selOpt.addEventListener("change", () => {
-    document.getElementById("t-opt-name")!.textContent = selOpt.value;
+    document.getElementById("t-opt-name")!.textContent = `${selOpt.value} (displaying ${trace.optimised_name})`;
+    updateTraceNotice();
   });
 
   // Exports
@@ -312,15 +334,26 @@ export async function bootWitnessUI(): Promise<void> {
   document.getElementById("btn-exp-json")!.addEventListener("click", () => {
     downloadBlob(
       "witness_state.json",
-      JSON.stringify({ tick, scenario_id: trace.scenario_id, killed_units: [...killedUnits], extra_ignitions: extraIgnitions, baseline_metrics: trace.baseline_metrics, optimised_metrics: trace.optimised_metrics }, null, 2),
+      JSON.stringify({
+        tick,
+        scenario_id: trace.scenario_id,
+        killed_units: [...killedUnits],
+        extra_ignitions: extraIgnitions,
+        wind_override_ms: windOverride,
+        moisture_scale: moistureScale,
+        unit_limit: unitLimit,
+        active_layers: activeLayers,
+        baseline_metrics: trace.baseline_metrics,
+        optimised_metrics: trace.optimised_metrics,
+      }, null, 2),
       "application/json",
     );
   });
   document.getElementById("btn-exp-csv")!.addEventListener("click", () => {
     const lines = ["tick,t_min,base_burning,base_burned,opt_burning,opt_burned"];
     for (let t = 0; t < T; t++) {
-      const bc = countBurning(trace.baseline_state_t[t]);
-      const oc = countBurning(trace.optimised_state_t[t]);
+      const bc = countBurning(withExtras(trace.baseline_state_t[t]));
+      const oc = countBurning(withExtras(trace.optimised_state_t[t]));
       lines.push(`${t},${t * trace.grid.dt_min},${bc.burning},${bc.burned},${oc.burning},${oc.burned}`);
     }
     downloadBlob("witness_timeline.csv", lines.join("\n") + "\n", "text/csv");

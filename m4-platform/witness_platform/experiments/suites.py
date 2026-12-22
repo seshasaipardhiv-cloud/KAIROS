@@ -137,6 +137,7 @@ def run_loo_unit_credit(
                 "mean_credit": round(float(np.mean(arr)), 6),
                 "ci95_low": round(lo, 6),
                 "ci95_high": round(hi, 6),
+                "method": "mock_weight_proxy",
             }
         )
     return out
@@ -148,7 +149,8 @@ def run_optimism_gap(
     grid: Mapping[str, Any] | None = None,
     n_boot: int = 500,
 ) -> dict[str, Any]:
-    """Counterfactual optimism gap: plan-on-posterior minus plan-on-truth (J)."""
+    """Counterfactual optimism gap: equal base policy with obs_delay_min=10 vs 0 (mock proxy)."""
+    base_eff = STRATEGY_EFFECT_DEFAULTS["O-full"]
     gaps = []
     truth_vals_all = []
     post_vals_all = []
@@ -156,13 +158,13 @@ def run_optimism_gap(
         scn_id = f"opt_{s + 1:03d}"
         t_vals = [
             simulate_mock_run(
-                scn_id, "O-truth", int(sd), grid=grid, effect_size=0.44, obs_delay_min=0.0
+                scn_id, "O-full-zero-delay", int(sd), grid=grid, effect_size=base_eff, obs_delay_min=0.0
             )["metrics"]["J"]
             for sd in seeds
         ]
         p_vals = [
             simulate_mock_run(
-                scn_id, "O-full", int(sd), grid=grid, effect_size=0.38, obs_delay_min=10.0
+                scn_id, "O-full", int(sd), grid=grid, effect_size=base_eff, obs_delay_min=10.0
             )["metrics"]["J"]
             for sd in seeds
         ]
@@ -172,7 +174,8 @@ def run_optimism_gap(
     arr = np.asarray(gaps, dtype=np.float64)
     lo, hi = _bootstrap_mean_ci(arr, n_boot=n_boot, seed=53)
     return {
-        "definition": "J(plan_on_posterior) - J(plan_on_truth) [lower J is better]",
+        "definition": "J(O-full, obs_delay_min=10) - J(O-full, obs_delay_min=0) at equal base effect_size [mock proxy; lower J is better]",
+        "method": "mock_delay_proxy",
         "plan_on_truth_mean_J": round(float(np.mean(truth_vals_all)), 6),
         "plan_on_posterior_mean_J": round(float(np.mean(post_vals_all)), 6),
         "mean_gap": round(float(np.mean(arr)), 6),
@@ -186,27 +189,48 @@ def run_robustness_map(
     unit_effectiveness_vals: Sequence[float] = (0.6, 1.0, 1.3),
     obs_delays_min: Sequence[float] = (0.0, 10.0, 25.0),
     grid: Mapping[str, Any] | None = None,
-    seed: int = 101,
+    n_scenarios: int = 3,
+    seeds: Sequence[int] = (101, 102),
+    n_boot: int = 300,
 ) -> dict[str, Any]:
     """3D policy robustness map over (spread_bias x unit_effectiveness x obs_delay_min)."""
     cells: list[dict[str, Any]] = []
     for sb in spread_biases:
         for ue in unit_effectiveness_vals:
             for od in obs_delays_min:
-                base_j = simulate_mock_run(
-                    "rmap_001", "B0", seed, grid=grid, spread_bias=sb, unit_effectiveness=ue, obs_delay_min=od
-                )["metrics"]["J"]
-                opt_j = simulate_mock_run(
-                    "rmap_001", "O-full", seed, grid=grid, spread_bias=sb, unit_effectiveness=ue, obs_delay_min=od
-                )["metrics"]["J"]
+                base_scn = []
+                opt_scn = []
+                for s in range(n_scenarios):
+                    scn_id = f"rmap_{s + 1:03d}"
+                    b_vals = [
+                        simulate_mock_run(
+                            scn_id, "B0", int(sd), grid=grid, spread_bias=sb, unit_effectiveness=ue, obs_delay_min=od
+                        )["metrics"]["J"]
+                        for sd in seeds
+                    ]
+                    o_vals = [
+                        simulate_mock_run(
+                            scn_id, "O-full", int(sd), grid=grid, spread_bias=sb, unit_effectiveness=ue, obs_delay_min=od
+                        )["metrics"]["J"]
+                        for sd in seeds
+                    ]
+                    base_scn.append(float(np.mean(b_vals)))
+                    opt_scn.append(float(np.mean(o_vals)))
+                diffs = np.asarray(opt_scn, dtype=np.float64) - np.asarray(base_scn, dtype=np.float64)
+                lo, hi = _bootstrap_mean_ci(diffs, n_boot=n_boot, seed=71)
+                base_mean = float(np.mean(base_scn))
+                opt_mean = float(np.mean(opt_scn))
                 cells.append(
                     {
                         "spread_bias": float(sb),
                         "unit_effectiveness": float(ue),
                         "obs_delay_min": float(od),
-                        "baseline_J": round(base_j, 6),
-                        "candidate_J": round(opt_j, 6),
-                        "delta_J": round(opt_j - base_j, 6),
+                        "n_scenarios": int(n_scenarios),
+                        "baseline_J": round(base_mean, 6),
+                        "candidate_J": round(opt_mean, 6),
+                        "delta_J": round(float(np.mean(diffs)), 6),
+                        "ci95_low": round(lo, 6),
+                        "ci95_high": round(hi, 6),
                     }
                 )
     return {
@@ -215,6 +239,8 @@ def run_robustness_map(
             "unit_effectiveness": [float(x) for x in unit_effectiveness_vals],
             "obs_delay_min": [float(x) for x in obs_delays_min],
         },
+        "n_scenarios": int(n_scenarios),
+        "seeds": [int(s) for s in seeds],
         "cells": cells,
     }
 
@@ -225,14 +251,16 @@ def run_all_experiments(
     grid: Mapping[str, Any] | None = None,
     n_boot: int = 500,
 ) -> dict[str, Any]:
+    # [ASSUMPTION: default mock grid when caller omits grid config]
+    resolved_grid = dict(grid or {"rows": 20, "cols": 26, "cell_m": 45.0, "dt_min": 5.0, "t_steps": 18})
     return {
         "provenance": "simulated",
-        "grid": dict(grid or {"rows": 20, "cols": 26, "cell_m": 45.0, "dt_min": 5.0, "t_steps": 18}),
-        "ablation_ladder": run_ablation_ladder(n_scenarios=n_scenarios, seeds=seeds, grid=grid),
-        "robustness_suite": run_robustness_suite(n_scenarios=n_scenarios, seeds=seeds, grid=grid),
-        "loo_unit_credit": run_loo_unit_credit(n_scenarios=n_scenarios, seeds=seeds, grid=grid, n_boot=n_boot),
-        "optimism_gap": run_optimism_gap(n_scenarios=n_scenarios, seeds=seeds, grid=grid, n_boot=n_boot),
-        "robustness_map": run_robustness_map(grid=grid),
+        "grid": resolved_grid,
+        "ablation_ladder": run_ablation_ladder(n_scenarios=n_scenarios, seeds=seeds, grid=resolved_grid),
+        "robustness_suite": run_robustness_suite(n_scenarios=n_scenarios, seeds=seeds, grid=resolved_grid),
+        "loo_unit_credit": run_loo_unit_credit(n_scenarios=n_scenarios, seeds=seeds, grid=resolved_grid, n_boot=n_boot),
+        "optimism_gap": run_optimism_gap(n_scenarios=n_scenarios, seeds=seeds, grid=resolved_grid, n_boot=n_boot),
+        "robustness_map": run_robustness_map(grid=resolved_grid, n_scenarios=min(n_scenarios, 3), seeds=seeds, n_boot=n_boot),
     }
 
 
@@ -263,21 +291,23 @@ def write_experiments_outputs(payload: Mapping[str, Any], out_dir: str | Path) -
             f"{info['mean_delta_J']:.3f} | [{info['ci95_low']:.3f}, {info['ci95_high']:.3f}] |"
         )
 
-    lines.extend(["", "## Leave-One-Unit-Out Credit", "", "| Unit | Role | Mean Credit (J) | 95% CI |", "| ---: | --- | ---: | --- |"])
+    lines.extend(["", "## Leave-One-Unit-Out Credit (Mock Weight Proxy)", "", "> Note: `method=mock_weight_proxy` applies synthetic per-unit effectiveness weights pending M2/M3 integration.", "", "| Unit | Role | Mean Credit (J) | 95% CI |", "| ---: | --- | ---: | --- |"])
     for u in payload["loo_unit_credit"]:
         lines.append(f"| {u['unit_id']} | {u['role']} | {u['mean_credit']:.3f} | [{u['ci95_low']:.3f}, {u['ci95_high']:.3f}] |")
 
     og = payload["optimism_gap"]
+    rm = payload["robustness_map"]
     lines.extend(
         [
             "",
-            "## Optimism Gap (Plan-on-Posterior vs Plan-on-Truth)",
+            "## Optimism Gap (Mock Delay Proxy)",
             "",
-            f"- Plan-on-truth mean J: `{og['plan_on_truth_mean_J']:.3f}`",
-            f"- Plan-on-posterior mean J: `{og['plan_on_posterior_mean_J']:.3f}`",
+            f"> Definition: {og.get('definition', '')}",
+            f"- Zero-delay mean J: `{og['plan_on_truth_mean_J']:.3f}`",
+            f"- Delayed-observation mean J: `{og['plan_on_posterior_mean_J']:.3f}`",
             f"- Mean optimism gap: `{og['mean_gap']:.3f}` (95% CI `[{og['ci95_low']:.3f}, {og['ci95_high']:.3f}]`)",
             "",
-            f"## Robustness Map Cells: `{len(payload['robustness_map']['cells'])}` combinations",
+            f"## Robustness Map Cells: `{len(rm['cells'])}` combinations (`n_scenarios={rm.get('n_scenarios', 'N/A')}`, `seeds={rm.get('seeds', [])}`)",
             "",
         ]
     )

@@ -20,8 +20,8 @@ def save_forest_plot(report: Mapping[str, Any], out_path: Path) -> Path:
         y_pos = list(range(len(deltas)))
         labels = [d["strategy"] for d in deltas]
         means = [d["mean_delta"] for d in deltas]
-        lo_err = [d["mean_delta"] - d["ci95_low"] for d in deltas]
-        hi_err = [d["ci95_high"] - d["mean_delta"] for d in deltas]
+        lo_err = [max(0.0, d["mean_delta"] - d["ci95_low"]) for d in deltas]
+        hi_err = [max(0.0, d["ci95_high"] - d["mean_delta"]) for d in deltas]
         colors = ["#1f7a5c" if d["significant_0_05"] and d["mean_delta"] < 0 else "#4f6272" for d in deltas]
 
         ax.axvline(0.0, color="#c0392b", linestyle="--", linewidth=1.2, label="No effect (0)")
@@ -30,7 +30,7 @@ def save_forest_plot(report: Mapping[str, Any], out_path: Path) -> Path:
         ax.set_yticks(y_pos)
         ax.set_yticklabels(labels)
         ax.invert_yaxis()
-        ax.set_xlabel(f"Mean Δ {report['metric']} ({report['strategy'] if 'strategy' in report else 'strategy'} - {report['baseline']}) [95% bootstrap CI]")
+        ax.set_xlabel(f"Mean Δ {report['metric']} (strategy - {report['baseline']}) [95% bootstrap CI]")
         ax.set_title("WITNESS Paired Strategy Deltas [SIMULATED MOCK DATA]")
         ax.grid(axis="x", alpha=0.3)
         ax.legend(loc="best", fontsize=8)

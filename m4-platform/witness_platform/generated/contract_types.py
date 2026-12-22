@@ -90,7 +90,7 @@ class Observation:
     latency_min: float
     footprint_m: float
     mask: list[list[int]]
-    values: list[list[float]]
+    values: list[list[Optional[float]]]
     quality: list[list[float]]
 
 

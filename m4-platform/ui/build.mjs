@@ -18,7 +18,9 @@ function stripModuleSyntax(code) {
   } else {
     throw new Error("Node version does not support stripTypeScriptTypes (requires Node 22.6+)");
   }
-  out = out.replace(/^\s*import\s+[^;]+;\s*$/gm, "");
+  // Handle multi-line named/default imports and side-effect imports
+  out = out.replace(/^\s*import\s+(?:type\s+)?[\s\S]*?\s+from\s+["'][^"']+["']\s*;?\s*$/gm, "");
+  out = out.replace(/^\s*import\s+["'][^"']+["']\s*;?\s*$/gm, "");
   out = out.replace(/\bexport\s+(?=(?:async\s+)?(?:function|class|const|let|var)\b)/g, "");
   return out;
 }

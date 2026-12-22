@@ -123,3 +123,29 @@ def test_holm_and_censoring_stats() -> None:
     assert c["censoring_rate"] == pytest.approx(0.5)
     assert c["fraction_contained"] == pytest.approx(0.5)
     assert c["restricted_mean_min"] == pytest.approx((20.0 + 100.0 + 40.0 + 100.0) / 4.0)
+
+    # Reject NaN / out-of-range p-values
+    with pytest.raises(ValueError):
+        holm_correction([0.05, float("nan")])
+    with pytest.raises(ValueError):
+        holm_correction([0.05, 1.2])
+
+    # Reject missing common scenarios and missing horizon_min
+    m_base = {"burned_ha": 1.0, "t_contain_min": 10.0, "water_units": 0.0, "line_cells": 0, "travel_km": 0.0, "assets_lost": 0.0, "J": 1.0, "run_hash": "a" * 64}
+    with pytest.raises(ValueError, match="common scenarios"):
+        evaluate_paired_runs([
+            {"scenario_id": "s1", "strategy": "B0", "seed": 1, "horizon_min": 50.0, "metrics": m_base},
+            {"scenario_id": "s2", "strategy": "O1", "seed": 1, "horizon_min": 50.0, "metrics": m_base},
+        ])
+    with pytest.raises(ValueError, match="horizon_min"):
+        evaluate_paired_runs([
+            {"scenario_id": "s1", "strategy": "B0", "seed": 1, "metrics": m_base},
+        ])
+
+    # Scenario-level aggregation for burned_ha (s1 has 2 seeds, s2 has 1 seed)
+    r_agg = evaluate_paired_runs([
+        {"scenario_id": "s1", "strategy": "B0", "seed": 1, "horizon_min": 50.0, "metrics": dict(m_base, burned_ha=1.0, J=1.0)},
+        {"scenario_id": "s1", "strategy": "B0", "seed": 2, "horizon_min": 50.0, "metrics": dict(m_base, burned_ha=3.0, J=3.0)},
+        {"scenario_id": "s2", "strategy": "B0", "seed": 1, "horizon_min": 50.0, "metrics": dict(m_base, burned_ha=10.0, J=10.0)},
+    ])
+    assert r_agg["summary"][0]["mean_burned_ha"] == pytest.approx(6.0)

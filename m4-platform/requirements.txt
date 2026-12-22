@@ -4,6 +4,7 @@ scipy==1.17.1
 matplotlib==3.11.2
 jsonschema==4.26.0
 pyarrow==25.0.1
-pandas==3.0.6
 pytest==9.1.1
-PyYAML==6.0.3
+# Optional (not directly imported in m4-platform runtime/tests):
+# pandas==3.0.6
+# PyYAML==6.0.3

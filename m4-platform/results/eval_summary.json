@@ -148,7 +148,8 @@
       "worst10_delta_p90": -44.89039,
       "p_raw": 0.00048828,
       "p_holm": 0.00390625,
-      "significant_0_05": true
+      "significant_0_05": true,
+      "wilcoxon_note": null
     },
     {
       "strategy": "B2",
@@ -164,7 +165,8 @@
       "worst10_delta_p90": -90.297305,
       "p_raw": 0.00048828,
       "p_holm": 0.00390625,
-      "significant_0_05": true
+      "significant_0_05": true,
+      "wilcoxon_note": null
     },
     {
       "strategy": "O-full",
@@ -180,7 +182,8 @@
       "worst10_delta_p90": -1416.847193,
       "p_raw": 0.00048828,
       "p_holm": 0.00390625,
-      "significant_0_05": true
+      "significant_0_05": true,
+      "wilcoxon_note": null
     },
     {
       "strategy": "O1",
@@ -196,7 +199,8 @@
       "worst10_delta_p90": -258.814215,
       "p_raw": 0.00048828,
       "p_holm": 0.00390625,
-      "significant_0_05": true
+      "significant_0_05": true,
+      "wilcoxon_note": null
     },
     {
       "strategy": "O2",
@@ -212,7 +216,8 @@
       "worst10_delta_p90": -410.851799,
       "p_raw": 0.00048828,
       "p_holm": 0.00390625,
-      "significant_0_05": true
+      "significant_0_05": true,
+      "wilcoxon_note": null
     },
     {
       "strategy": "O3",
@@ -228,7 +233,8 @@
       "worst10_delta_p90": -538.745572,
       "p_raw": 0.00048828,
       "p_holm": 0.00390625,
-      "significant_0_05": true
+      "significant_0_05": true,
+      "wilcoxon_note": null
     },
     {
       "strategy": "O4",
@@ -244,7 +250,8 @@
       "worst10_delta_p90": -711.748024,
       "p_raw": 0.00048828,
       "p_holm": 0.00390625,
-      "significant_0_05": true
+      "significant_0_05": true,
+      "wilcoxon_note": null
     },
     {
       "strategy": "O5",
@@ -260,7 +267,8 @@
       "worst10_delta_p90": -1006.668864,
       "p_raw": 0.00048828,
       "p_holm": 0.00390625,
-      "significant_0_05": true
+      "significant_0_05": true,
+      "wilcoxon_note": null
     }
   ]
 }

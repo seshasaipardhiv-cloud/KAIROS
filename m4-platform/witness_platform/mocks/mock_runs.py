@@ -98,7 +98,8 @@ def _make_scenario_bundle(
     )
     gy, gx = np.gradient(elevation, cell_m)
     slope = np.ascontiguousarray(np.arctan(np.hypot(gx, gy)), dtype=np.float32)
-    aspect = np.ascontiguousarray((np.degrees(np.arctan2(-gx, gy)) % 360.0) * (np.pi / 180.0), dtype=np.float32)
+    aspect = (np.degrees(np.arctan2(-gx, gy)) % 360.0) * (np.pi / 180.0)
+    aspect = np.ascontiguousarray(np.where(aspect.astype(np.float64) >= 2.0 * np.pi, 0.0, aspect), dtype=np.float32)
 
     fuel_id = np.ascontiguousarray(rng.integers(1, 5, size=(rows, cols), dtype=np.int16))
     fuel_load = np.ascontiguousarray(0.6 + 0.5 * fuel_id.astype(np.float32) + rng.uniform(-0.1, 0.2, (rows, cols)).astype(np.float32))
@@ -168,9 +169,10 @@ def _make_scenario_bundle(
         ignitions.append({"row": ir, "col": ic, "t_min": float(k * dt_min)})
 
     units_spec = [
-        {"type": "crew", "count": max(1, n_units - 1), "start_rc": [max(0, rows // 2), max(0, 1)]},
-        {"type": "air", "count": 1 if n_units >= 2 else 0, "start_rc": [max(0, 1), max(0, cols - 2)]},
+        {"type": "crew", "count": max(1, n_units - (1 if n_units >= 2 else 0)), "start_rc": [max(0, rows // 2), max(0, 1)]},
     ]
+    if n_units >= 2:
+        units_spec.append({"type": "air", "count": 1, "start_rc": [max(0, 1), max(0, cols - 2)]})
 
     scenario = {
         "id": scenario_id,
@@ -256,8 +258,18 @@ def simulate_mock_run(
     state_t = np.zeros((t_steps, rows, cols), dtype=np.int8)
     total_units = max(1, n_units)
     units_arr = np.zeros((t_steps, total_units, 5), dtype=np.float32)
-    # Initialize unit positions
-    unit_rc = np.array([[min(rows - 1, 2 + 2 * i), min(cols - 1, 2)] for i in range(total_units)], dtype=np.float32)
+    # Initialize unit positions on non-water cells
+    passable_pts = np.argwhere(landscape["water_mask"] == 0)
+    unit_rc = np.zeros((total_units, 2), dtype=np.float32)
+    for i in range(total_units):
+        ur, uc = min(rows - 1, 2 + 2 * i), min(cols - 1, 2)
+        if landscape["water_mask"][ur, uc] > 0 and passable_pts.size > 0:
+            dists = (passable_pts[:, 0] - ur) ** 2 + (passable_pts[:, 1] - uc) ** 2
+            best = passable_pts[int(np.argmin(dists))]
+            ur, uc = int(best[0]), int(best[1])
+        unit_rc[i, 0] = float(ur)
+        unit_rc[i, 1] = float(uc)
+    unit_water = np.full((total_units,), 10.0, dtype=np.float32)
 
     road_bonus = 1.0 - 0.1 * landscape["road_mask"].astype(np.float32)
     water_units = 0.0
@@ -265,6 +277,7 @@ def simulate_mock_run(
     travel_km = 0.0
     t_contain_min: float | None = None
     had_fire = False
+    max_ign_t_min = max((float(ign["t_min"]) for ign in scenario["ignitions"]), default=0.0)
 
     # Base seed combines scenario_id and seed so CRN holds across strategies for same (scenario, seed)
     crn_seed = (seed ^ hash_str(scenario_id)) & MASK64
@@ -297,8 +310,10 @@ def simulate_mock_run(
                 if state[rr, cc] == 0 and eff_adj > 0.05:
                     suppression[rr, cc] = min(1.0, suppression[rr, cc] + 0.5 + 0.6 * eff_adj)
                     line_cells += 1
-                elif state[rr, cc] == 1 and eff_adj > 0.05:
-                    water_units += float(0.4 + 0.8 * eff_adj)
+                elif state[rr, cc] == 1 and eff_adj > 0.05 and unit_water[u] > 0.0:
+                    spend = float(min(unit_water[u], 0.4 + 0.8 * eff_adj))
+                    unit_water[u] = max(0.0, float(unit_water[u]) - spend)
+                    water_units += spend
                     suppression[rr, cc] = 1.0
                     state[rr, cc] = 3
         elif burning_pts.size > 0:
@@ -310,7 +325,7 @@ def simulate_mock_run(
             units_arr[t, u, 0] = unit_rc[u, 0]
             units_arr[t, u, 1] = unit_rc[u, 1]
             units_arr[t, u, 2] = 1.0 if (eff_adj > 0.0 and burning_pts.size > 0) else 0.0
-            units_arr[t, u, 3] = max(0.0, 10.0 - water_units / total_units)
+            units_arr[t, u, 3] = float(unit_water[u])
             units_arr[t, u, 4] = 0.0
 
         state_t[t] = state
@@ -362,14 +377,18 @@ def simulate_mock_run(
                             arrival_min[sr, sc] = float((t + 1) * dt_min)
 
         state = next_state
-        if had_fire and t_contain_min is None and not np.any(state == 1):
+        if np.any(state == 1):
+            t_contain_min = None
+        elif had_fire and cur_t_min >= max_ign_t_min and t_contain_min is None:
             t_contain_min = float((t + 1) * dt_min)
 
     state_t = np.ascontiguousarray(state_t, dtype=np.int8)
     arrival_min = np.ascontiguousarray(arrival_min, dtype=np.float32)
     units_arr = np.ascontiguousarray(units_arr, dtype=np.float32)
     run_hash = compute_run_hash(state_t, arrival_min)
-    cfg_hash = hashlib.sha256(json.dumps(scenario["config"], sort_keys=True).encode("utf-8")).hexdigest()
+    cfg_hash = hashlib.sha256(
+        json.dumps(scenario["config"], sort_keys=True, separators=(",", ":")).encode("utf-8")
+    ).hexdigest()
 
     burned_mask = np.isin(state_t[-1], [1, 2, 3])
     burned_ha = float(np.sum(burned_mask) * (cell_m * cell_m) / 10_000.0)
@@ -402,11 +421,11 @@ def simulate_mock_run(
         "tag": "simulated",
     }
 
-    # Build sparse mock Observation.json (explicitly masked; mask=0 is NEVER no-fire)
+    # Build sparse mock Observation.json (explicitly masked; mask=0 MUST have value=null, never no-fire)
     rc = max(2, rows // 2)
     cc = max(2, cols // 2)
     obs_mask = np.ones((rc, cc), dtype=np.uint8)
-    obs_values = np.zeros((rc, cc), dtype=np.float32)
+    obs_values: list[list[float | None]] = [[None for _ in range(cc)] for _ in range(rc)]
     obs_quality = np.full((rc, cc), 0.85, dtype=np.float32)
     mid_t = min(t_steps - 1, t_steps // 2)
     for r in range(rc):
@@ -414,25 +433,27 @@ def simulate_mock_run(
             if _u01(crn_seed, r * cc + c, mid_t, stream_id=3) < 0.25:
                 obs_mask[r, c] = 0
                 obs_quality[r, c] = 0.0
+                obs_values[r][c] = None
             else:
                 patch = state_t[mid_t, 2 * r:2 * r + 2, 2 * c:2 * c + 2]
-                obs_values[r, c] = float(np.mean(patch == 1)) if patch.size else 0.0
+                obs_values[r][c] = round(float(np.mean(patch == 1)) if patch.size else 0.0, 4)
     observation = {
         "sensor": "mock_coarse_ir",
         "t_min_acquired": float(mid_t * dt_min),
         "latency_min": float(dt_min),
         "footprint_m": float(cell_m * 2.0),
         "mask": obs_mask.tolist(),
-        "values": np.round(obs_values, 4).tolist(),
+        "values": obs_values,
         "quality": np.round(obs_quality, 4).tolist(),
     }
 
-    # ArrivalFields mock posterior around arrival_min
-    finite = np.isfinite(arrival_min)
+    # ArrivalFields mock posterior around arrival_min (water/invalid cells stay inf with burn_prob=0)
+    non_burnable = (landscape["water_mask"] > 0) | (landscape["valid_mask"] == 0)
+    finite = np.isfinite(arrival_min) & (~non_burnable)
     p20 = np.ascontiguousarray(np.where(finite, np.maximum(0.0, arrival_min * 0.82), np.inf), dtype=np.float32)
-    p50 = np.ascontiguousarray(arrival_min.copy(), dtype=np.float32)
+    p50 = np.ascontiguousarray(np.where(non_burnable, np.inf, arrival_min), dtype=np.float32)
     p80 = np.ascontiguousarray(np.where(finite, arrival_min * 1.18 + dt_min, np.inf), dtype=np.float32)
-    burn_prob = np.ascontiguousarray(np.where(finite, 0.78, 0.08), dtype=np.float32)
+    burn_prob = np.ascontiguousarray(np.where(non_burnable, 0.0, np.where(finite, 0.78, 0.08)), dtype=np.float32)
     arrival_fields = {"p20_min": p20, "p50_min": p50, "p80_min": p80, "burn_prob": burn_prob}
 
     return {

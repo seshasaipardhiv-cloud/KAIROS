@@ -7,7 +7,7 @@ export const UI_LAYERS: LayerMeta[] = [
   { key: "moisture", label: "Dead Moisture", tag: "simulated" },
   { key: "wind", label: "Wind Field (to)", tag: "forecast" },
   { key: "burn_prob", label: "Burn Prob / Vuln", tag: "derived" },
-  { key: "posterior_ghost", label: "Posterior Ghost Front", tag: "forecast" },
+  { key: "posterior_ghost", label: "Burn Prob Band [0.45–0.85] (proxy)", tag: "derived" },
   { key: "trust", label: "Trust Overlay", tag: "derived" },
   { key: "firelines", label: "Firelines / Suppressed", tag: "simulated" },
   { key: "units", label: "Units & Paths", tag: "simulated" },
@@ -26,6 +26,8 @@ export interface RenderInput {
   fuelLoad: number[][];
   mDead: number[][];
   trust: number[][];
+  roadMask?: number[][];
+  waterMask?: number[][];
   burnProb: number[][];
   windSpeedMs: number;
   windToDeg: number;
@@ -46,12 +48,29 @@ export function renderFireCanvas(inp: RenderInput): void {
     for (let c = 0; c < cols; c++) {
       let fill = "#20262e";
       if (inp.activeLayers.hillshade && inp.elevation[r]) {
+        // Simple NW-illuminated gradient hillshade (sun azimuth 315 deg)
         const e = inp.elevation[r][c];
-        const shade = Math.max(20, Math.min(200, Math.round(40 + (e - 100) * 0.45)));
-        fill = `rgb(${shade - 10}, ${shade}, ${shade - 5})`;
+        const eL = inp.elevation[r][Math.max(0, c - 1)] ?? e;
+        const eR = inp.elevation[r][Math.min(cols - 1, c + 1)] ?? e;
+        const eU = inp.elevation[Math.max(0, r - 1)]?.[c] ?? e;
+        const eD = inp.elevation[Math.min(rows - 1, r + 1)]?.[c] ?? e;
+        const dzdx = (eR - eL) * 0.5;
+        const dzdy = (eD - eU) * 0.5;
+        const slopeShade = (dzdx * -0.7071 + dzdy * -0.7071) * 0.8;
+        const shade = Math.max(25, Math.min(220, Math.round(80 + (e - 100) * 0.28 + slopeShade * 8)));
+        fill = `rgb(${Math.max(0, shade - 8)}, ${shade}, ${Math.max(0, shade - 4)})`;
       }
       ctx.fillStyle = fill;
       ctx.fillRect(c * cw, r * ch, cw + 0.5, ch + 0.5);
+
+      if (inp.roadMask?.[r]?.[c]) {
+        ctx.fillStyle = "rgba(180, 185, 195, 0.55)";
+        ctx.fillRect(c * cw, r * ch, cw + 0.5, ch + 0.5);
+      }
+      if (inp.waterMask?.[r]?.[c]) {
+        ctx.fillStyle = "rgba(41, 128, 185, 0.65)";
+        ctx.fillRect(c * cw, r * ch, cw + 0.5, ch + 0.5);
+      }
 
       if (inp.activeLayers.fuel && inp.fuelLoad[r]) {
         const v = Math.min(1, inp.fuelLoad[r][c] / 3.0);

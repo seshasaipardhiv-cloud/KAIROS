@@ -11,56 +11,56 @@
   "drills": {
     "baseline": {
       "config": {},
-      "run_hash": "de77bb4ea4dffc2f53273104b94c0da6fc2bad569f429c7df8a219bdf4e5eef7",
-      "J": 377.796487,
-      "golden_digest": "17b143da0bf20c74dec7207b36235f6572a5f27e4d2370dda2a6f2630d18ec80",
-      "unobserved_cells": 17
+      "run_hash": "ed5ae4203ffcc5920ab3136af08663039d5fabc3ee5c349c783aeacb98a1e638",
+      "J": 239.554033,
+      "golden_digest": "e47b51df36cd5a936dc9202e2091cf594bc48d84566b0069667da34b8bdecc5b",
+      "unobserved_cells": 21
     },
     "new_schema": {
       "config": {
         "extra_field": "sensor_calibration_v2"
       },
-      "run_hash": "c9d09754eec7838121907b0c4c6a93ca79e4746934a010d453571cd524cefe5f",
-      "J": 87.466929,
-      "golden_digest": "ac7501ecb7c314d11614126296a659a16af2a94343a7ff3bea0af97e7b72bdd8",
-      "unobserved_cells": 23
+      "run_hash": "ed5ae4203ffcc5920ab3136af08663039d5fabc3ee5c349c783aeacb98a1e638",
+      "J": 239.554033,
+      "golden_digest": "e47b51df36cd5a936dc9202e2091cf594bc48d84566b0069667da34b8bdecc5b",
+      "unobserved_cells": 21
     },
     "fewer_units": {
       "config": {
         "n_units": 2
       },
-      "run_hash": "bf7c6c43e8a7d7d7bba9cd552353f7792fdca16509df617cc05b6362d4d292cd",
-      "J": 801.003977,
-      "golden_digest": "93e7a58120a399e43b109b0299f48f39c3c19f201413dec62e5cd39414244c4b",
-      "unobserved_cells": 24
+      "run_hash": "4a8e51091443261db1b181db7b525b968f3f99c6b63085bf176aa6d6b3502a5f",
+      "J": 648.019196,
+      "golden_digest": "14c5436194833c461305df45bafe01ca74a1fdaad56071d2066630e6f7d394d5",
+      "unobserved_cells": 21
     },
     "blocked_roads": {
       "config": {
         "blocked_roads": true
       },
-      "run_hash": "e5ba42fa6659d53ece7666d687d6426122e3015b95827d909b4aa0b0aaca786e",
-      "J": 915.223252,
-      "golden_digest": "be7700ff52bd0f3fdb87118c06cb676f4cb7c1d31959a628b8938459eda2802d",
-      "unobserved_cells": 22
+      "run_hash": "b56c7784a6832476c50e2276158fad712e78c4519bd128178f01749f624adf0b",
+      "J": 527.95558,
+      "golden_digest": "c0d61acd319b7f2b2e7201093872681ea2f6f26433e422262e48312e2a350e97",
+      "unobserved_cells": 21
     },
     "wind_shift": {
       "config": {
         "wind_from_deg": 325.0,
         "wind_speed_ms": 10.5
       },
-      "run_hash": "5f77d14cf6a77c518e8234e9d0b2df65117a790f839fb8ef4d79149bde3bbd7f",
-      "J": 551.145146,
-      "golden_digest": "54cd3120e4eaa3cd2e8133f9a9c5b600182b73620d90ac72868771bdd8e34dc9",
-      "unobserved_cells": 18
+      "run_hash": "97c660603fce6bd2a2bb82e5b3f6214eb095bb557b1958f4b81da848d8eec2fe",
+      "J": 364.384978,
+      "golden_digest": "14a374241ad1ef207c208d58a1ceb8b1632e31c2869b6238f10ea6059bfb3245",
+      "unobserved_cells": 21
     },
     "partial_observability": {
       "config": {
         "obs_delay_min": 20.0
       },
-      "run_hash": "857a30b5b0374b0ad19cb210ab1d3bcf7af51b20feccafde94410d62ca3d152c",
-      "J": 829.83183,
-      "golden_digest": "674d113205d65bbcace5dbaeb74094d7bf53e5a51e6607f4eb230f40755d2055",
-      "unobserved_cells": 47
+      "run_hash": "2aea947f4f830450e242aecb02f159965c93b6bcdf40d44562a9a2d92b7b3604",
+      "J": 527.950108,
+      "golden_digest": "ef7c15b7ebc6a679186601d6017dce5264ee04f0cccd4737ea51ed2278d0f695",
+      "unobserved_cells": 50
     },
     "new_objective_weights": {
       "config": {
@@ -69,10 +69,10 @@
           "w_assets_lost": 12.0
         }
       },
-      "run_hash": "bed5bc8b41749710e2c8a24aeb24e16d385bdc804c23bdc167f28dab2e31dbd9",
-      "J": 28.126896,
-      "golden_digest": "f37f9557d4a34d5f9d4c5f9ba319629a2ef3435a68ff187c3bb0df563139e9d4",
-      "unobserved_cells": 20
+      "run_hash": "ed5ae4203ffcc5920ab3136af08663039d5fabc3ee5c349c783aeacb98a1e638",
+      "J": 478.38996,
+      "golden_digest": "1e23243e0b42416ad1201d5e013820ec1d5e9ca51ddd226872865b1edb4530e1",
+      "unobserved_cells": 21
     }
   }
 }
