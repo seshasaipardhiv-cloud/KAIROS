@@ -102,8 +102,19 @@ def _sample_era5_window(wx_json: dict[str, Any], t0: datetime, t1: datetime, n_s
             return np.full(len(times_s), fill, dtype=np.float64)
         return np.interp(t_arr, t_arr[good], arr[good])
 
+    def _col_deg(k: str, fill: float) -> np.ndarray:
+        vals = hr.get(k) or [fill] * len(times_s)
+        arr = np.array([float(v) if v is not None else np.nan for v in vals], dtype=np.float64)
+        good = np.isfinite(arr)
+        if not good.any():
+            return np.full(len(times_s), fill, dtype=np.float64)
+        rad = np.radians(arr[good])
+        s = np.interp(t_arr, t_arr[good], np.sin(rad))
+        c = np.interp(t_arr, t_arr[good], np.cos(rad))
+        return np.degrees(np.arctan2(s, c)) % 360.0
+
     ws = _col("wind_speed_10m", 4.0)
-    wfrom = _col("wind_direction_10m", 0.0)
+    wfrom = _col_deg("wind_direction_10m", 0.0)
     # Meteorological "from" -> CONTRACT_v0.1 "toward" ONCE at load: to = (from + 180) mod 360!
     wto_rad = np.radians((wfrom + 180.0) % 360.0)
     u = ws * np.sin(wto_rad)
@@ -233,7 +244,7 @@ def _run_m2_from_init_mask(
     if len(rr) > 120:
         pick = np.linspace(0, len(rr) - 1, 120).round().astype(int)
         rr, cc = rr[pick], cc[pick]
-    ign_list = [{"row": int(r), "col": int(c), "t_min": 0.0} for r, c in zip(rr.tolist(), cc.tolist())]
+    ign_list = [{"row": int(r), "col": int(c), "t_min": 0.0} for r, c in zip(rr.tolist(), cc.tolist(), strict=True)]
 
     ls_npy = {
         "elevation_m": _to_npy(np.full((H, W), 200.0, np.float32), "<f4"),
@@ -265,7 +276,7 @@ def _run_m2_from_init_mask(
     st = m2_engine.init(ls_npy, wx_npy, sc)
     # Mark interior cells of P_0 as already BURNED so spread originates cleanly at the perimeter!
     ir_l, ic_l = np.where(interior)
-    for r, c in zip(ir_l.tolist(), ic_l.tolist()):
+    for r, c in zip(ir_l.tolist(), ic_l.tolist(), strict=True):
         idx = r * W + c
         st.state[idx] = m2_engine.BURNED
         st.arrival_min[idx] = 0.0

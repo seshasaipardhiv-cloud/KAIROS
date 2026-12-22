@@ -51,7 +51,7 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with:
-          python-version: '3.13'
+          python-version: '3.12'
       - name: Install m1-data Python dependencies
         run: python3 -m pip install --disable-pip-version-check -r m1-data/requirements.txt
       - name: Run m1-data tests (offline)
@@ -63,7 +63,7 @@ jobs:
       - name: Install m1-data/ml CPU dependencies
         run: |
           python3 -m pip install --disable-pip-version-check --index-url https://download.pytorch.org/whl/cpu "torch<2.15"
-          python3 -m pip install --disable-pip-version-check matplotlib
+          python3 -m pip install --disable-pip-version-check -r m1-data/ml/requirements.txt
       - name: Run m1-data/ml tests (offline)
         run: make -C m1-data/ml test
       - name: Run m1-data/ml conformance (offline)
@@ -78,7 +78,7 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with:
-          python-version: '3.11'
+          python-version: '3.12'
       - name: Run m2-physics tests (offline)
         run: make -C m2-physics test
       - name: Run m2-physics conformance (offline)
@@ -101,7 +101,7 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with:
-          python-version: '3.11'
+          python-version: '3.12'
       - uses: dtolnay/rust-toolchain@stable
       - uses: Swatinem/rust-cache@v2
         with:
@@ -109,8 +109,8 @@ jobs:
       - name: Build and test Rust witness-cut solver
         working-directory: m3-decision/rust
         run: |
-          cargo test
-          cargo build --release
+          cargo test --offline --locked
+          cargo build --release --offline --locked
       - name: Install m3-decision core Python dependencies
         run: python3 -m pip install --disable-pip-version-check -r m3-decision/requirements.txt pytest
       - name: Run m3-decision tests (offline)
@@ -137,7 +137,7 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with:
-          python-version: '3.11'
+          python-version: '3.12'
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
@@ -156,7 +156,7 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with:
-          python-version: '3.11'
+          python-version: '3.12'
       - name: Install integration dependencies
         run: python3 -m pip install --disable-pip-version-check -r m4-platform/requirements.txt -r m3-decision/requirements.txt
       - name: Compile Python sources
@@ -222,7 +222,10 @@ jobs:
           ]
           files = subprocess.check_output(["git", "ls-files"], text=True).splitlines()
           # Third-party vendored proptest regex test fixtures (click_1 / raven_0), not secrets.
-          allowlist = {"m2-physics/vendor/proptest-1.12.0/src/regex-contrib/crates_regex.rs"}
+          allowlist = {
+              "m2-physics/vendor/proptest-1.12.0/src/regex-contrib/crates_regex.rs",
+              "m3-decision/rust/vendor/proptest-1.12.0/src/regex-contrib/crates_regex.rs",
+          }
           hits = []
           for f in files:
               if f in allowlist:
@@ -239,3 +242,27 @@ jobs:
           assert not hits, f"Secret pattern hits: {hits}"
           print(f"SECRET SCAN OK ({len(files)} tracked files)")
           PY
+
+  extended-suites:
+    name: extended suites (phase5*, phase6, rigor, kairos_app, integration)
+    needs: changes
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Install extended test dependencies
+        run: |
+          python3 -m pip install --disable-pip-version-check --index-url https://download.pytorch.org/whl/cpu torch
+          python3 -m pip install --disable-pip-version-check pytest numpy scipy pandas pyarrow scikit-learn lightgbm fastapi uvicorn httpx PyYAML
+      - name: Run kairos_app tests
+        run: PYTHONPATH=. pytest -q kairos_app/tests
+      - name: Run phase5*, phase6, rigor, and unified integration tests
+        run: |
+          PYTHONPATH=. pytest -q kairos_phase5/tests kairos_phase5_1/tests kairos_phase5_2/tests kairos_phase6/tests rigor/tests tests/integration/test_unified_integration.py
+      - name: Run browser engine node tests
+        run: node m4-platform/tests/test_app_engine.js

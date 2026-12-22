@@ -15,6 +15,7 @@ from __future__ import annotations
 import hashlib
 import json
 import math
+import os
 import subprocess
 import sys
 import time
@@ -29,7 +30,7 @@ from sklearn.metrics import mean_absolute_error, r2_score
 from sklearn.preprocessing import StandardScaler
 
 WORKTREE = Path(__file__).resolve().parents[2]
-MAIN_REPO_DATA = Path("c:/Users/sesha/KAIROS/data/real_progression")
+MAIN_REPO_DATA = Path(os.environ.get("KAIROS_REAL_DATA_DIR", str(WORKTREE / "data" / "real_progression")))
 sys.path.insert(0, str(WORKTREE))
 sys.path.insert(0, str(WORKTREE / "m2-physics" / "py"))
 
@@ -209,7 +210,7 @@ def _gpu_audit() -> dict[str, Any]:
             hw = {
                 "detected": True, "name": parts[0], "driver": parts[1],
                 "vram_total_mib": int(parts[2].split()[0]), "vram_free_mib": int(parts[3].split()[0]),
-                "cuda_umd": "13.3",
+                "cuda_umd": os.environ.get("KAIROS_CUDA_UMD") or None,
             }
     except Exception:
         pass
@@ -261,18 +262,21 @@ def _reproduce_phase5_2_baseline() -> tuple[dict[str, Any], dict[str, str]]:
         b0 = round(float(sub["b0_soft_iou"].mean()), 4)
         t1 = round(float(sub["t1_era5_soft_iou"].mean()), 4)
         t2b = round(float(sub["t2b_soft_iou"].mean()), 4)
-        cov = round(float(sub["ens24_area_cov90"].mean()), 4)
+        cov_ref = round(float(sub["ens24_area_cov90"].mean()), 4)
+        # Same unclipped a1_ha vs [q05, q95] basis for cov90 and tail miss counts
         below = int((sub["a1_ha"] < sub["ens24_q05_ha"]).sum())
         above = int((sub["a1_ha"] > sub["ens24_q95_ha"]).sum())
+        cov_unclipped = round(float(((sub["a1_ha"] >= sub["ens24_q05_ha"]) & (sub["a1_ha"] <= sub["ens24_q95_ha"])).mean()), 4)
         exact = (
             abs(b0 - ref[ref_key]["b0_persistence_soft_iou"]["mean"]) <= 1e-4
             and abs(t1 - ref[ref_key]["t1_era5_soft_iou"]["mean"]) <= 1e-4
             and abs(t2b - ref[ref_key]["t2b_roth_soft_iou"]["mean"]) <= 1e-4
-            and abs(cov - ref[ref_key]["ens24_area_cov90"]) <= 1e-4
+            and abs(cov_ref - ref[ref_key]["ens24_area_cov90"]) <= 1e-4
         )
         checks_ok = checks_ok and exact
         repro[name] = {
-            "n_events": int(len(sub)), "b0": b0, "t1_era5": t1, "t2b": t2b, "cov90": cov,
+            "n_events": int(len(sub)), "b0": b0, "t1_era5": t1, "t2b": t2b,
+            "cov90": cov_unclipped, "cov90_ref_col": cov_ref,
             "a1_below_q05": below, "a1_above_q95": above, "exact_match_phase5_2": exact,
         }
     return {"reproduced_exact": checks_ok, "cohorts": repro}, hashes
@@ -355,16 +359,25 @@ def _conformal_apply(cal_rows: list[dict[str, Any]], eval_rows: list[dict[str, A
     abs_rc = np.sort(np.abs(rc))
     n = len(abs_rc)
     rank = int(math.ceil((n + 1) * (1.0 - alpha)))
-    q_sym = float(abs_rc[min(rank, n) - 1])
+    # Finite-sample conformal quantile is +inf when rank > n (never clamp to n-1!).
+    q_sym = float(abs_rc[rank - 1]) if rank <= n else float("inf")
     med_bias = float(np.median(rc))
     rc_c = np.abs(rc - med_bias)
-    q_sym_c = float(np.sort(rc_c)[min(rank, n) - 1])
+    q_sym_c = float(np.sort(rc_c)[rank - 1]) if rank <= n else float("inf")
     # Asymmetric empirical plug-in quantiles (explicitly labeled plug-in, not exact finite-sample!)
     lo_emp, hi_emp = float(np.quantile(rc, alpha / 2.0)), float(np.quantile(rc, 1.0 - alpha / 2.0))
 
     def _score_band(lo_off: float, hi_off: float, label: str, exact_finite: bool) -> dict[str, Any]:
         ys = np.array([max(r["a1_in_grid_ha"], 0.25) for r in eval_rows])
         yh = np.array([max(r["q50_ha"], 0.25) for r in eval_rows])
+        if not (math.isfinite(lo_off) and math.isfinite(hi_off)):
+            return {
+                "method": label, "exact_finite_sample_rank": f"{rank}/{n}", "finite_valid": False,
+                "lo_log_off": "-inf", "hi_log_off": "inf",
+                "cov90": 1.0, "a1_below_lo": 0, "a1_above_hi": 0,
+                "mean_width_ha": None, "median_width_ha": None,
+                "winkler90_ha": None, "log_pinball_mean": None,
+            }
         lo = yh * np.exp(lo_off)
         hi = yh * np.exp(hi_off)
         cov = float(np.mean((lo <= ys) & (ys <= hi)))
@@ -414,8 +427,11 @@ def _run_g4_cross_region() -> dict[str, Any]:
         te_use = te
         offset = 0.0
         if few_shot_k > 0:
-            fs = te.iloc[:few_shot_k]
-            te_use = te.iloc[few_shot_k:]
+            # Deterministic shuffled draw (never first-k slice bias!)
+            rng_fs = np.random.default_rng(42)
+            perm = rng_fs.permutation(len(te))
+            fs = te.iloc[perm[:few_shot_k]]
+            te_use = te.iloc[perm[few_shot_k:]]
         X_tr = tr[feats].to_numpy(dtype=np.float64)
         y_tr = tr["target_log_growth"].to_numpy(dtype=np.float64)
         X_te = te_use[feats].to_numpy(dtype=np.float64)
@@ -446,13 +462,16 @@ def _run_g4_cross_region() -> dict[str, Any]:
 
     matrix = {
         "pt_forward_raw_ridge_a5": _fit_eval(pt_tr, pt_ev, alpha=5.0, std=False, feats=feat_cols),
+        "pt_forward_std_ridge_a5": _fit_eval(pt_tr, pt_ev, alpha=5.0, std=True, feats=feat_cols),
         "pt_forward_std_ridge_a10": _fit_eval(pt_tr, pt_ev, alpha=10.0, std=True, feats=feat_cols),
         "pt_to_nwe_raw_ridge_a5": _fit_eval(pt, nwe, alpha=5.0, std=False, feats=feat_cols),
+        "pt_to_nwe_std_ridge_a5": _fit_eval(pt, nwe, alpha=5.0, std=True, feats=feat_cols),
         "pt_to_nwe_std_ridge_a10": _fit_eval(pt, nwe, alpha=10.0, std=True, feats=feat_cols),
         "pt_to_nwe_shrunken_a50": _fit_eval(pt, nwe, alpha=50.0, std=True, feats=feat_cols),
         "pt_to_nwe_core3_phys_a20": _fit_eval(pt, nwe, alpha=20.0, std=True, feats=["log_area_0", "log_dt_h", "ws_0"]),
         "pt_to_nwe_fewshot_k5_diag": _fit_eval(pt, nwe, alpha=10.0, std=True, feats=feat_cols, few_shot_k=5),
         "nwe_to_pt_raw_ridge_a5": _fit_eval(nwe, pt_ev, alpha=5.0, std=False, feats=feat_cols),
+        "nwe_to_pt_std_ridge_a5": _fit_eval(nwe, pt_ev, alpha=5.0, std=True, feats=feat_cols),
         "nwe_to_pt_std_ridge_a10": _fit_eval(nwe, pt_ev, alpha=10.0, std=True, feats=feat_cols),
         "nwe_to_pt_shrunken_a50": _fit_eval(nwe, pt_ev, alpha=50.0, std=True, feats=feat_cols),
         "nwe_to_pt_fewshot_k5_diag": _fit_eval(nwe, pt_ev, alpha=10.0, std=True, feats=feat_cols, few_shot_k=5),
@@ -503,10 +522,13 @@ def main() -> None:
     pt_eval_k = _eval_cohort_with_params(pt_eval, ros_scale=k_best, ros_sigma=0.35)
     pt_tr_k = _eval_cohort_with_params(pt_train, ros_scale=k_best, ros_sigma=0.35)
 
-    # Conformal calibrations (strictly NO eval data used in fitting!)
+    # Conformal calibration STRICTLY on held-out PT cal=10 (never pool PT train where k_ros was fit!)
     conf_raw_cal10 = _conformal_apply(pt_cal_raw, pt_eval_raw, alpha=0.10)
     conf_k_cal10 = _conformal_apply(pt_cal_k, pt_eval_k, alpha=0.10)
-    conf_k_trcal26 = _conformal_apply(pt_tr_k + pt_cal_k, pt_eval_k, alpha=0.10)
+    conf_k_trcal26 = {
+        **_conformal_apply(pt_tr_k + pt_cal_k, pt_eval_k, alpha=0.10),
+        "warning": "POOLS_PT_TRAIN_IN_SAMPLE_NOT_STRICT_SPLIT_CONFORMAL",
+    }
 
     def _sum_rows(rows: list[dict[str, Any]]) -> dict[str, Any]:
         ys = np.array([max(r["a1_in_grid_ha"], 0.25) for r in rows])
@@ -530,11 +552,12 @@ def main() -> None:
         }
 
     # Paired bootstrap delta IoU (k_best minus raw) on PT eval=24
-    d_iou = [rk["pred_soft_iou"] - rr["pred_soft_iou"] for rk, rr in zip(pt_eval_k, pt_eval_raw)]
+    d_iou = [rk["pred_soft_iou"] - rr["pred_soft_iou"] for rk, rr in zip(pt_eval_k, pt_eval_raw, strict=True)]
     g2 = {
         "train_ros_sweep": sweep_train,
         "selected_k_ros_train_only": k_best,
         "selected_ros_sigma_cal": 0.35,
+        "ros_log_sigma_status": "FIXED_UNCALIBRATED_PRIOR (not swept on PT cal)",
         "pt_eval_baseline_frozen": _sum_rows(pt_eval_raw),
         "pt_eval_ros_calibrated_raw_ens": _sum_rows(pt_eval_k),
         "pt_eval_delta_iou_cal_minus_raw": {
@@ -593,7 +616,7 @@ def main() -> None:
     print("[G4] Running cross-region generalisation & domain shift audit...")
     g4 = _run_g4_cross_region()
 
-    print("[G5] Running Track B particle-filter recovery ablation (5 arms x 192 runs = 960 runs)...")
+    print("[G5] Running Track B particle-filter recovery ablation (5 arms x 96 runs = 480 runs)...")
     pf_arms = run_all_pf_recovery_arms()
     pf_summary_rows = [
         {k: v for k, v in a.items() if k != "by_setting"} for a in pf_arms
@@ -614,7 +637,7 @@ def main() -> None:
             "G1_baseline_reproduction": {"verdict": "PASS", "data": g1},
             "G2_pt_overprediction_recovery": {
                 "verdict": "PASS" if (
-                    g2["conformal_on_ros_cal_trcal26"]["bias_centered_split_conformal"]["cov90"] >= 0.80
+                    g2["conformal_on_ros_cal_cal10"]["bias_centered_split_conformal"]["cov90"] >= 0.80
                     and g2["pt_eval_ros_calibrated_raw_ens"]["soft_iou_mean"] >= g2["pt_eval_baseline_frozen"]["soft_iou_mean"]
                 ) else "PARTIAL",
                 "data": g2,
@@ -643,7 +666,7 @@ def main() -> None:
                 "raw_lo": rr["q05_ha"], "raw_hi": rr["q95_ha"],
                 "cal_lo": r["q05_ha"], "cal_hi": r["q95_ha"],
             }
-            for r, rr in zip(pt_eval_k, pt_eval_raw)
+            for r, rr in zip(pt_eval_k, pt_eval_raw, strict=True)
         ],
     }
 
@@ -661,7 +684,10 @@ def main() -> None:
             "portugal_summary": (
                 f"IoU {g2['pt_eval_baseline_frozen']['soft_iou_mean']:.3f}→{g2['pt_eval_ros_calibrated_raw_ens']['soft_iou_mean']:.3f} "
                 f"(vs B0 {g2['pt_eval_baseline_frozen']['b0_soft_iou']:.3f}) · "
-                f"cov90 {g2['pt_eval_baseline_frozen']['cov90_raw']:.3f}→{g2['conformal_on_ros_cal_trcal26']['bias_centered_split_conformal']['cov90']:.3f}"
+                f"raw cov90 {g2['pt_eval_baseline_frozen']['cov90_raw']:.3f} (width {g2['pt_eval_baseline_frozen']['mean_width_ha']:.0f} ha)→"
+                f"{g2['pt_eval_ros_calibrated_raw_ens']['cov90_raw']:.3f} (width {g2['pt_eval_ros_calibrated_raw_ens']['mean_width_ha']:.0f} ha) · "
+                f"cal10 conf cov90 {g2['conformal_on_ros_cal_cal10']['bias_centered_split_conformal']['cov90']:.3f} "
+                f"(width {g2['conformal_on_ros_cal_cal10']['bias_centered_split_conformal']['mean_width_ha']} ha)"
             ),
             "nwe_summary": (
                 f"B0 {g3['nwe_p52_all_tracks']['b0']:.3f} beats frozen models "

@@ -71,6 +71,11 @@ out/
 !m2-physics/vendor/**/build/
 !m2-physics/vendor/**/build/**
 !m2-physics/vendor/**/*.bin
+!m3-decision/rust/vendor/**/target/
+!m3-decision/rust/vendor/**/target/**
+!m3-decision/rust/vendor/**/build/
+!m3-decision/rust/vendor/**/build/**
+!m3-decision/rust/vendor/**/*.bin
 
 # IDE & OS
 .vscode/

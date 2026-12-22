@@ -1,5 +1,6 @@
 # KAIROS monorepo code ownership
-# TODO: Replace placeholder handles with real GitHub @usernames before enabling branch protection.
+# TODO: Replace placeholder @m*-owner handles with real GitHub @usernames once
+# repository team/individual handles are finalized and branch protection is enabled.
 
 # Frozen contract — changes require PR approval from ALL 4 members.
 /contracts/    @m1-owner @m2-owner @m3-owner @m4-owner

@@ -13,6 +13,7 @@ from __future__ import annotations
 import hashlib
 import json
 import math
+import os
 import sys
 import time
 from pathlib import Path
@@ -47,10 +48,13 @@ except Exception:
     _TORCH_VER = None
     _CUDA_AVAIL = False
 
+_cors_env = os.environ.get("KAIROS_CORS_ORIGINS", "http://127.0.0.1:8000,http://localhost:8000")
+_cors_origins = [o.strip() for o in _cors_env.split(",") if o.strip()]
+
 app = FastAPI(title="KAIROS Wildfire Intelligence API", version="6.1.0")
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["http://127.0.0.1:8000", "http://localhost:8000"],
+    allow_origins=_cors_origins,
     allow_methods=["GET", "POST"],
     allow_headers=["*"],
 )
@@ -115,8 +119,6 @@ def _run_rothermel_ens(
 
     nbr_dist = np.array([cell_m * math.hypot(dr, dc) for dr, dc in NEIGHBORS_16], dtype=np.float64)
     nbr_brg = np.array([math.degrees(math.atan2(dc, -dr)) % 360.0 for dr, dc in NEIGHBORS_16], dtype=np.float64)
-    sub_n = 2
-    sub_dt = dt_min / sub_n
     max_byram = 0.0
     ctrl_rate = 0.0
     ctrl_heading = None
@@ -136,6 +138,9 @@ def _run_rothermel_ens(
         asp = np.full(M, float(asp_rad), dtype=np.float64)
         rate, hdg, has_hdg = vectorized_head_spread(fid, fl, moist, ws, wto, slp, asp)
         rate = rate * r_mult
+        max_rate_tick = float(np.max(rate)) if rate.size else 0.0
+        sub_n = max(5, math.ceil(max_rate_tick * dt_min / (0.5 * cell_m)))
+        sub_dt = dt_min / sub_n
         ctrl_rate = float(rate[0])
         ctrl_heading = float(hdg[0]) if bool(has_hdg[0]) else None
         max_byram = max(max_byram, float(np.max(fuel.low_heat_content_kj_kg * fl * (rate / 60.0))))
@@ -185,8 +190,10 @@ def _run_rothermel_ens(
     p80 = arr_sorted[min(M - 1, int(0.80 * (M - 1)))]
 
     h = hashlib.sha256()
-    h.update(state[0].tobytes())
-    h.update(arr[0].tobytes())
+    h.update(state.tobytes())
+    h.update(arr.tobytes())
+    for st in state_hist_ctrl:
+        h.update(bytes(st))
 
     return {
         "rows": rows,
@@ -233,8 +240,8 @@ class ForecastReq(BaseModel):
 
 
 class ScenarioReq(BaseModel):
-    rows: int = Field(default=32, ge=12, le=48)
-    cols: int = Field(default=32, ge=12, le=48)
+    rows: int = Field(default=32, ge=10, le=48)
+    cols: int = Field(default=32, ge=10, le=48)
     cell_m: float = Field(default=100.0, ge=25.0, le=500.0)
     dt_min: float = Field(default=10.0, ge=2.0, le=30.0)
     n_steps: int = Field(default=10, ge=2, le=24)
@@ -252,8 +259,8 @@ class ScenarioReq(BaseModel):
 
 
 class PlannerReq(BaseModel):
-    rows: int = Field(default=24, ge=10, le=36)
-    cols: int = Field(default=24, ge=10, le=36)
+    rows: int = Field(default=24, ge=10, le=48)
+    cols: int = Field(default=24, ge=10, le=48)
     burning_cells: list[list[int]]
     assets: list[list[int]]
     arr_p20: list[float | None] | None = None
@@ -388,22 +395,44 @@ def api_forecast_run(req: ForecastReq) -> dict[str, Any]:
         }
 
     k_ros, sigma = (0.40, 0.35) if req.model_id == "rothermel_ens24_pt_cal_k040" else (1.00, 0.18)
+    dt_min = 20.0
     w_rows = wx_obj["rows"]
     # Align weather window to the ACTUAL initial observation UTC timestamp (never blind index slice!)
     ts0 = (s0.get("t_utc") or next((st.get("t_utc") for st in geo["steps"] if st.get("t_utc")), None) or "")[:13]
     start_idx = next((i for i, rw in enumerate(w_rows) if str(rw[0])[:13] == ts0), max(0, len(w_rows) // 2))
-    wx_steps = [
-        {
-            "ws_ms": float(w_rows[min(len(w_rows) - 1, start_idx + k)][1] or 3.5),
-            "wto_deg": float(w_rows[min(len(w_rows) - 1, start_idx + k)][3] or 90.0),
-            "temp_c": float(w_rows[min(len(w_rows) - 1, start_idx + k)][4] or 24.0),
-            "rh_pct": float(w_rows[min(len(w_rows) - 1, start_idx + k)][5] or 40.0),
-            "precip_mm": float(w_rows[min(len(w_rows) - 1, start_idx + k)][6] or 0.0),
-        }
-        for k in range(req.n_steps)
-    ]
+
+    def _wx_val(row: list[Any], idx: int, default: float) -> float:
+        val = row[idx] if idx < len(row) else None
+        return float(val) if val is not None else default
+
+    def _lerp_deg(a: float, b: float, f: float) -> float:
+        ra, rb = math.radians(a), math.radians(b)
+        s = math.sin(ra) + (math.sin(rb) - math.sin(ra)) * f
+        c = math.cos(ra) + (math.cos(rb) - math.cos(ra)) * f
+        return math.degrees(math.atan2(s, c)) % 360.0
+
+    # ERA5 rows are hourly; interpolate smoothly at step k * dt_min minutes.
+    wx_steps = []
+    for k in range(req.n_steps):
+        hr_pos = start_idx + (k * dt_min) / 60.0
+        i0 = min(len(w_rows) - 1, int(math.floor(hr_pos)))
+        i1 = min(len(w_rows) - 1, i0 + 1)
+        frac = hr_pos - math.floor(hr_pos)
+        r0, r1 = w_rows[i0], w_rows[i1]
+        ws0 = _wx_val(r0, 1, 3.5)
+        wd0 = _wx_val(r0, 3, 90.0)
+        t0 = _wx_val(r0, 4, 24.0)
+        rh0 = _wx_val(r0, 5, 40.0)
+        p0 = _wx_val(r0, 6, 0.0)
+        wx_steps.append({
+            "ws_ms": ws0 + (_wx_val(r1, 1, ws0) - ws0) * frac,
+            "wto_deg": _lerp_deg(wd0, _wx_val(r1, 3, wd0), frac),
+            "temp_c": t0 + (_wx_val(r1, 4, t0) - t0) * frac,
+            "rh_pct": rh0 + (_wx_val(r1, 5, rh0) - rh0) * frac,
+            "precip_mm": p0 + (_wx_val(r1, 6, p0) - p0) * frac,
+        })
     res = _run_rothermel_ens(
-        rows=rows, cols=cols, cell_m=cell_m, dt_min=20.0, n_steps=req.n_steps,
+        rows=rows, cols=cols, cell_m=cell_m, dt_min=dt_min, n_steps=req.n_steps,
         init_mask=init_mask, weather_steps=wx_steps, fuel_id_val=2, fuel_load_val=0.85,
         slope_rad=0.05, asp_rad=0.0, ros_scale_mean=k_ros, ros_log_sigma=sigma,
         n_members=req.n_members, seed=req.seed,
@@ -443,6 +472,22 @@ def api_scenario_run(req: ScenarioReq) -> dict[str, Any]:
     return res
 
 
+def _required_action_minutes(
+    r: int,
+    c: int,
+    assets: set[tuple[int, int]],
+    cell_m: float,
+    crew_speed_m_min: float = 80.0,
+    build_rate_m_min: float = 15.0,
+    egress_min: float = 5.0,
+) -> float:
+    """Travel (from nearest asset staging) + line-build + egress minutes."""
+    min_cells = min((math.hypot(r - ar, c - ac) for ar, ac in assets), default=5.0)
+    travel_min = (min_cells * cell_m) / crew_speed_m_min
+    build_min = cell_m / build_rate_m_min
+    return travel_min + build_min + egress_min
+
+
 @app.post("/api/planner/run")
 def api_planner_run(req: PlannerReq) -> dict[str, Any]:
     t0 = time.perf_counter()
@@ -466,7 +511,8 @@ def api_planner_run(req: PlannerReq) -> dict[str, Any]:
                 row_i += [u_in, u_out]; col_i += [u_out, T]; data_i += [INF, INF]
             else:
                 p20 = req.arr_p20[i] if (req.arr_p20 and i < len(req.arr_p20) and req.arr_p20[i] is not None) else 9999.0
-                feas = p20 >= 10.0 * (1.0 + req.safety_margin_frac)
+                req_min = _required_action_minutes(r, c, assets, req.cell_m)
+                feas = p20 >= req_min * (1.0 + req.safety_margin_frac)
                 row_i.append(u_in); col_i.append(u_out); data_i.append(1 if feas else 40)
             for dr, dc in ((-1, 0), (1, 0), (0, -1), (0, 1)):
                 nr, nc = r + dr, c + dc
@@ -496,7 +542,11 @@ def api_planner_run(req: PlannerReq) -> dict[str, Any]:
             i = r * W + c
             if vis[2 * i] and not vis[2 * i + 1] and (r, c) not in burning and (r, c) not in assets:
                 p20 = req.arr_p20[i] if (req.arr_p20 and i < len(req.arr_p20)) else None
-                cut_cells.append({"r": r, "c": c, "p20_min": p20, "feasible": p20 is None or p20 >= 10.0 * (1.0 + req.safety_margin_frac)})
+                req_min = round(_required_action_minutes(r, c, assets, req.cell_m), 1)
+                cut_cells.append({
+                    "r": r, "c": c, "p20_min": p20, "req_min": req_min,
+                    "feasible": p20 is None or p20 >= req_min * (1.0 + req.safety_margin_frac),
+                })
     cut_cells.sort(key=lambda x: x["p20_min"] if x["p20_min"] is not None else 999.0)
 
     regime = "low" if req.max_byram_kw_m < 346.0 else ("moderate" if req.max_byram_kw_m < 1730.0 else "extreme")
@@ -510,40 +560,52 @@ def api_planner_run(req: PlannerReq) -> dict[str, Any]:
     for u in range(req.n_crews):
         ch = alloc[ptr : ptr + req.crew_capacity]
         ptr += len(ch)
-        anc = ch[0] if ch else {"r": max(0, H // 5), "c": min(W - 1, (4 * W) // 5)}
+        anc = ch[0] if ch else {"r": max(0, H // 5), "c": min(W - 1, (4 * W) // 5), "feasible": True}
+        all_feas = all(x["feasible"] for x in ch)
+        action = ("indirect_line" if regime == "extreme" else "build_line") if ch else "hold"
+        safety_ok = True if action == "hold" else (regime != "extreme" and all_feas)
         units.append({
-            "unit_id": f"C{u + 1}", "unit_type": "Hand Crew", "action": "build_line" if ch else "hold",
+            "unit_id": f"C{u + 1}", "unit_type": "Hand Crew", "action": action,
             "start_rc": [min(H - 1, anc["r"] + 2), max(0, anc["c"] - 2)],
             "target_rc": [anc["r"], anc["c"]],
             "cells": [[x["r"], x["c"]] for x in ch],
-            "safety_ok": regime != "extreme",
-            "rationale": f"SciPy dual min-cut: {len(ch)} bottleneck cells (Byram={regime})" if ch else "Reserve (budget filled)",
+            "safety_ok": safety_ok,
+            "rationale": f"SciPy primal vertex-cut: {len(ch)} cells (Byram={regime}{'' if safety_ok else ', SAFETY GATED'})" if ch else "Reserve (budget filled)",
         })
     for e in range(req.n_engines):
-        tgt = cut_cells[min(max(0, len(cut_cells) - 1), e * 3)] if cut_cells else {"r": H // 2, "c": W // 2}
+        tgt = cut_cells[min(max(0, len(cut_cells) - 1), e * 3)] if cut_cells else {"r": H // 2, "c": W // 2, "feasible": True}
+        eng_safe = (regime != "extreme") and bool(tgt["feasible"])
         units.append({
             "unit_id": f"E{e + 1}", "unit_type": "Engine", "action": "direct_attack" if regime == "low" else "observe",
             "start_rc": [max(0, tgt["r"] - 3), min(W - 1, tgt["c"] + 2)],
             "target_rc": [tgt["r"], tgt["c"]],
             "cells": [[tgt["r"], tgt["c"]]],
-            "safety_ok": True,
-            "rationale": "Direct attack allowed (<346 kW/m [VERIFY])" if regime == "low" else f"Byram {regime}: direct attack gated off",
+            "safety_ok": eng_safe,
+            "rationale": (
+                "Direct attack allowed (<346 kW/m [VERIFY])" if regime == "low"
+                else (f"Byram extreme ({req.max_byram_kw_m:.0f} kW/m): direct attack gated off; standoff/override required"
+                      if regime == "extreme" else f"Byram {regime}: direct attack gated off")
+            ),
         })
     for a in range(req.n_air_drops):
-        hot = cut_cells[0] if cut_cells else {"r": H // 2, "c": W // 2}
+        hot = cut_cells[0] if cut_cells else {"r": H // 2, "c": W // 2, "feasible": True}
+        drop_safe = (regime != "extreme") and bool(hot["feasible"])
         units.append({
             "unit_id": f"A{a + 1}", "unit_type": "Aerial Drop", "action": "drop",
             "start_rc": [1, min(W - 2, hot["c"])],
             "target_rc": [hot["r"], hot["c"]],
             "cells": [[hot["r"], hot["c"]]],
-            "safety_ok": True,
-            "rationale": "Aerial retardant/water drop on earliest-arrival bottleneck",
+            "safety_ok": drop_safe,
+            "rationale": (
+                "Aerial retardant/water drop on earliest-arrival bottleneck" if drop_safe
+                else f"Byram {regime}: aerial drop requires incident commander override (turbulence/ineffective risk)"
+            ),
         })
 
     prot = len(assets) if gap == 0 else max(0.0, round(len(assets) * (len(alloc) / max(1, len(cut_cells))), 1))
     loss_j = round((len(assets) - prot) * 25.0 + len(cut_cells) * 0.4 + gap * 4.5, 2)
     return {
-        "solver": "scipy_csgraph_dual_mincut",
+        "solver": "scipy_csgraph_primal_vertex_cut",
         "provenance": "SIMULATED_PLANNING_NOT_LIVE_DISPATCH",
         "byram_regime": regime,
         "max_byram_kw_m": round(req.max_byram_kw_m, 1),

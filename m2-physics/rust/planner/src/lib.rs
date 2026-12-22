@@ -337,6 +337,14 @@ fn parse_grid(
         array_values(landscape, "water_mask", &shape)?,
         "water_mask",
     )?;
+    let road = if landscape.contains_key("road_mask") {
+        mask_values(
+            array_values(landscape, "road_mask", &shape)?,
+            "road_mask",
+        )?
+    } else {
+        vec![false; cells]
+    };
     let mut blocked = Vec::with_capacity(cells);
     for index in 0..cells {
         if !fuel_load[index].is_finite()
@@ -354,6 +362,7 @@ fn parse_grid(
         blocked.push(
             !valid[index]
                 || water[index]
+                || road[index]
                 || fuel_load[index] == 0.0
                 || blocked_mask.is_some_and(|mask| mask[index] == 1),
         );

@@ -108,8 +108,9 @@ fields:
   wind_to_deg:
     kind: "timeseries"
     canonical_unit: "deg_to"
-    candidates: ["wind_to_deg", "wind_dir_to", "wind_to", "wind_from_deg", "wind_dir_from", "wind_dir", "wdir", "wd"]
-    regexes: ["^w(ind)?_?dir(_from|_to|_deg)?$", "^wind_(from|to)(_deg)?$"]
+    # Bare wind_dir/wdir/wd intentionally excluded: convention (FROM vs TO) must be explicit.
+    candidates: ["wind_to_deg", "wind_dir_to", "wind_to", "wind_from_deg", "wind_dir_from"]
+    regexes: ["^w(ind)?_?dir_(from|to)(_deg)?$", "^wind_(from|to)(_deg)?$"]
     unit_rules:
       from_deg: {kind: "from_to_deg"}
       to_deg: {scale: 1.0, offset: 0.0}

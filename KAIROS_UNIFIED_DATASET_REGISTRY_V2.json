@@ -108,11 +108,20 @@
       "sha256": "B346CFC1871CFAF230E2DFD124F802E40C8498F2894AB1B70039D8C5F47A2045",
       "extracted_files": 1330,
       "crs": "EPSG:32629",
-      "bbox_wgs84": [-9.44106, 37.16466, -6.38608, 42.03739],
+      "bbox_wgs84": [
+        -9.44106,
+        37.16466,
+        -6.38608,
+        42.03739
+      ],
       "events": 155,
       "l2_polygons": 3118,
       "l3_periods": 465,
-      "splits_forward_time": {"train": 80, "cal": 10, "eval": 65},
+      "splits_forward_time": {
+        "train": 80,
+        "cal": 10,
+        "eval": 65
+      },
       "era5_evaluated_pairs": 50,
       "events_with_airborne_or_geo_sources": 102,
       "defects": {
@@ -151,7 +160,12 @@
         }
       ],
       "crs": "EPSG:4326",
-      "bbox_wgs84": [-10.336, 49.1913, 11.145, 58.56591],
+      "bbox_wgs84": [
+        -10.336,
+        49.1913,
+        11.145,
+        58.56591
+      ],
       "events": 206,
       "multi_step_events_ge2_polys": 197,
       "valid_polygons": 3501,
@@ -206,6 +220,20 @@
       "numeric_training_allowed": false,
       "scientific_ground_truth_allowed": false,
       "status": "AUDITED_SEGREGATED_TEXT_ONLY"
+    },
+    {
+      "name": "Open-Meteo ERA5 Reanalysis Hourly Weather Bundle (74 Aligned Events)",
+      "provenance": "FORECAST_RETROSPECTIVE_ERA5",
+      "artifact_path": "m4-platform/dist/app_data/era5_weather.json",
+      "present_on_disk": true,
+      "wind_convention": "wind_to_deg = (wind_from_deg + 180) mod 360",
+      "id": "era5_weather"
     }
-  ]
+  ],
+  "phase6_updated": {
+    "updated_utc": "2026-12-22T16:32:20.087984+00:00",
+    "ros_log_sigma_note": "0.35 fixed uncalibrated prior; not swept on PT cal.",
+    "conformal_note": "cal=10 strict held-out split-conformal; trcal=26 pools PT train in-sample.",
+    "results_artifact": "experiments/phase6/metrics/phase6_results.json"
+  }
 }

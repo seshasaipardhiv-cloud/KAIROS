@@ -125,6 +125,7 @@ def generate_single_event(
     ign_r = int(rng.integers(11, 21))
     ign_c = int(rng.integers(11, 21))
     water[max(0, ign_r - 1) : ign_r + 2, max(0, ign_c - 1) : ign_c + 2] = 0
+    road[max(0, ign_r - 1) : ign_r + 2, max(0, ign_c - 1) : ign_c + 2] = 0
     assets = np.zeros((GRID_R, GRID_C), dtype=np.float32)
     for _ in range(int(rng.integers(4, 8))):
         ar, ac = int(rng.integers(2, GRID_R - 2)), int(rng.integers(2, GRID_C - 2))
@@ -212,7 +213,7 @@ def generate_single_event(
         sample_mask = rng.random((GRID_R, GRID_C)) < obs_prob
         # Guarantee slightly higher detection density on burning/recent front (realistic IR hotspot)
         rr_s, cc_s = np.where(sample_mask)
-        for r, c in zip(rr_s.tolist(), cc_s.tolist()):
+        for r, c in zip(rr_s.tolist(), cc_s.tolist(), strict=True):
             src = str(SOURCES[int(rng.integers(0, len(SOURCES)))])
             rel_base = SOURCE_RELIABILITY[src]
             # Sensor thermal signature mimicking Blackout statistics (burn ~0.78, cooled ~0.27, unburned ~0.18)

@@ -60,7 +60,7 @@
         <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 3a9 9 0 0 0 0 18z" fill="currentColor"/></svg>
         <span class="nav-lbl">THE BLACKOUT</span>
       </button>
-      <button class="nav-item" data-route="replay" title="Legacy Replay">
+      <button class="nav-item" data-route="replay" title="Legacy Replay (replay.html)">
         <svg viewBox="0 0 24 24"><polygon points="5 3 19 12 5 21 5 3"/></svg>
         <span class="nav-lbl">Legacy Replay</span>
       </button>
@@ -182,12 +182,13 @@
             <label class="layer-row"><input type="radio" name="basemap" value="flat_grid" /> <span class="txt">Metric Cell Grid (Offline)</span></label>
             <label class="layer-row"><input type="radio" name="basemap" value="esri_sat" /> <span class="txt">Satellite + 3D Terrain (Online*)</span></label>
             <label class="layer-row"><input type="radio" name="basemap" value="opentopo" /> <span class="txt">Topographic + 3D DEM (Online*)</span></label>
+            <label class="layer-row" style="margin-top:2px;"><input type="checkbox" id="chk-online-tiles" /> <span class="txt">Allow Online Tiles (Opt-in)</span></label>
             <div style="display:grid;gap:3px;margin-top:4px;">
               <div style="display:flex;justify-content:space-between;font-size:10px;color:var(--muted);"><span>Terrain Exaggeration</span><span id="exag-lbl">2.2×</span></div>
               <input type="range" id="terrain-exag" min="1.0" max="4.0" step="0.2" value="2.2" />
-              <div style="font-size:9.5px;color:var(--cyan);" id="dem-stats-lbl">Offline flat reference plane (0 external requests)</div>
+              <div style="font-size:9.5px;color:var(--cyan);" id="dem-stats-lbl">Visual Relief Only — Assumed/Flat Physics (0 external requests)</div>
             </div>
-            <div style="font-size:9.5px;color:var(--dim);">*Online tiles + AWS Terrarium DEM load ONLY when selected; graceful offline fallback.</div>
+            <div style="font-size:9.5px;color:var(--dim);">*Online tiles + AWS Terrarium DEM are Visual Relief Only — physics runs on flat/assumed slope. Graceful offline fallback.</div>
           </div>
           <div class="drawer-sec">
             <div class="layer-grp-head"><span>Fires &amp; Progression</span></div>

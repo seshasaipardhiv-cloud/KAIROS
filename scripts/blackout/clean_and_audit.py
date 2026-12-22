@@ -272,8 +272,10 @@ def _clean_weather_common(df: pd.DataFrame) -> pd.DataFrame:
         np.where(unit == "km/h", df["wind_speed"] * KMH_TO_MS, df["wind_speed"]),
     )
     df["wind_speed_ms_raw"] = ws_ms
+    max_valid_ws_ms = 45.0  # Physical upper bound for surface wildfire wind (excludes 55/95 m/s spikes)
     df["ws_is_negative"] = df["wind_speed_ms_raw"].notna() & (df["wind_speed_ms_raw"] < 0.0)
-    df["ws_is_valid"] = df["wind_speed_ms_raw"].notna() & ~df["ws_is_negative"]
+    df["ws_is_spike"] = df["wind_speed_ms_raw"].notna() & (df["wind_speed_ms_raw"] > max_valid_ws_ms)
+    df["ws_is_valid"] = df["wind_speed_ms_raw"].notna() & ~df["ws_is_negative"] & ~df["ws_is_spike"]
     df["wind_speed_ms"] = np.where(df["ws_is_valid"], df["wind_speed_ms_raw"], np.nan)
 
     # Meteorological wind_from_deg -> wind_to_deg = (from + 180) mod 360; NEVER silently wrap invalid angles

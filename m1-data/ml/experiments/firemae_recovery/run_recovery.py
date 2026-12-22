@@ -162,11 +162,17 @@ def _eval_downstream_probes(
     te: dict[str, np.ndarray],
     budgets: tuple[int, ...] = (32, 64, 128),
 ) -> dict[str, Any]:
+    # Prevent target leakage: zero out t=T-1 fire_active (ch6) before encoding/probing
+    # downstream burned/arrival targets.
+    tr_x = tr["tensors"].copy()
+    te_x = te["tensors"].copy()
+    tr_x[:, -1, 6, :, :] = 0.0
+    te_x[:, -1, 6, :, :] = 0.0
     with torch.no_grad():
-        z_tr_all = model(torch.from_numpy(tr["tensors"])).numpy()
-        z_te = model(torch.from_numpy(te["tensors"])).numpy()
-    raw_tr_all = tr["tensors"].mean(axis=(1, 3, 4))
-    raw_te = te["tensors"].mean(axis=(1, 3, 4))
+        z_tr_all = model(torch.from_numpy(tr_x)).numpy()
+        z_te = model(torch.from_numpy(te_x)).numpy()
+    raw_tr_all = tr_x.mean(axis=(1, 3, 4))
+    raw_te = te_x.mean(axis=(1, 3, 4))
 
     out: dict[str, Any] = {}
     for nb in budgets:
@@ -273,7 +279,7 @@ def _save_plots(
         ("arrival_mae_raw_base", "arrival_mae_v2", "Arrival-Time MAE (↓)"),
         ("regime_acc_raw_base", "regime_acc_v2", "Regime Acc (↑)"),
     ]
-    for ax, (kb, kv, ttl) in zip(axes, specs):
+    for ax, (kb, kv, ttl) in zip(axes, specs, strict=True):
         ax.plot(budgets, [probes[b][kb] for b in budgets], "o--", label="Raw summary", color="#7f8c8d")
         ax.plot(budgets, [probes[b][kv] for b in budgets], "o-", label="FireMAE v2", color="#1f7a5c")
         ax.set_title(ttl, fontsize=9)
@@ -410,7 +416,7 @@ def main() -> int:
     best_model: FireMAEV2 | None = None
     best_curves: dict[str, Any] = {}
     best_probes: dict[str, Any] = {}
-    best_phys = float("inf")
+    best_val_phys = float("inf")
     ch_accum = {nm: [] for nm in CH_NAMES}
     regime_accum: dict[str, list[float]] = {r["name"]: [] for r in REGIMES}
 
@@ -436,6 +442,7 @@ def main() -> int:
         probes = _eval_downstream_probes(m, tr, te, budgets=(32, 64, 128))
         per_seed.append({
             "seed": sd,
+            "val_phys_mse": info["val_phys_mse"],
             "test_phys_mse": round(phys_mse, 5),
             "test_phys_rmse": round(float(np.sqrt(phys_mse)), 5),
             "test_cont_mse": round(cont_mse, 5),
@@ -443,8 +450,9 @@ def main() -> int:
             "test_per_channel_mse": {k: round(v, 5) for k, v in pc.items()},
             "downstream_probes": probes,
         })
-        if phys_mse < best_phys:
-            best_phys = phys_mse
+        # Select checkpoint strictly by validation phys MSE (never test!)
+        if info["val_phys_mse"] < best_val_phys:
+            best_val_phys = info["val_phys_mse"]
             best_model = m
             best_curves = info
             best_probes = probes

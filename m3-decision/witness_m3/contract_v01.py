@@ -441,10 +441,10 @@ def export_contract_metrics(episode: EpisodeResult) -> dict[str, Any]:
     )
     travel_km = (float(m["total_travel_cells"]) * cell_m) / 1000.0
     assets_lost = float(m["asset_value_lost"])
-    water_units = float(m["cells_suppressed"])
+    water_units = float(m.get("water_used", m["cells_suppressed"]))
     line_cells = int(m["line_cells_built"])
-    # Composite objective J (matching tuning loss convention: 5*assets_lost + burned_cells)
-    j_val = float(5.0 * assets_lost + float(m["burned_cells"]))
+    # Composite objective J using contract burned_ha (not raw grid cell count).
+    j_val = float(5.0 * assets_lost + burned_ha)
 
     payload = {
         "burned_ha": burned_ha,

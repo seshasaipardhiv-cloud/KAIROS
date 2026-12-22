@@ -2,8 +2,8 @@
 
 **KAIROS** is an offline-capable, contract-governed research digital twin for uncertainty-aware wildfire state inference, audited physics-based propagation, risk-aware bottleneck planning, information-aware dispatch, and counterfactual accountability.
 
-> **Current Snapshot:** Branch `kairos/full-project-integration` (integrating all 13 repository branches through Phase 5.2, M2 Rust S5–S8 / Track B, M3 B-01..B-37, and M3 ML audit #1–#23).
-> **Unified Integration Report:** **[docs/integration/UNIFIED_INTEGRATION_REPORT.md](docs/integration/UNIFIED_INTEGRATION_REPORT.md)** · **Submission Bundle:** **[submission/](submission/README.md)**.
+> **Current Snapshot:** Branch `fix/full-audit-remediation` (from `main`, integrating Phase 5–6, M2 Rust S5–S8 / Track B, M3 B-01..B-37 + offline vendored `witness-cut`, and M3 ML `c9366cb` / `MANIFEST.json`).
+> **Unified Integration Report:** **[docs/integration/UNIFIED_INTEGRATION_REPORT.md](docs/integration/UNIFIED_INTEGRATION_REPORT.md)** · **Phase 6 Report:** **[docs/phase6/PHASE6_FINAL_GATE_REPORT.md](docs/phase6/PHASE6_FINAL_GATE_REPORT.md)** · **Submission Bundle:** **[submission/](submission/README.md)**.
 
 ## Problem Statement & Why KAIROS Is Different
 
@@ -39,8 +39,8 @@ See [submission/architecture/kairos_7layer_architecture.png](submission/architec
 | **P6 GEFS v12** (`361` cases, `3` seasons, `5` mem) | Real (NOAA PD, `eccodes`) | Verified real CRPS (`2t 2.24/2.06`, `2r 8.60/9.64`, `wind 1.17/1.24`) | Severe underdispersion (`s/s=0.13–0.35`); `2t` right-skewed cold bias |
 | **Phase 5 & 5.1 Multi-Event** (`42` M2 events, CRN) | Simulated | `T4 Hybrid` `Brier 0.0502` (`8/8` wins vs `T3 ConvLSTM`); `T2b Rothermel` `0.0588` | Phase 5 heuristic replaced (`0.211 → 0.059`); `OOF` mismatch collapses physics |
 | **Phase 5.2 Real Progression** (`361` EU events; `74` ERA5-eval) | Real (`PT RECONSTRUCTED`, `NWE OBSERVED`) | `PT eval 2023–24`: `T1=0.218`, `T2b=0.200` vs `B0=0.047` (`23/24` wins) | **`NWE`: `B0=0.500` beats all models**; `PT areaCov90=0.125`; cross-region `R²<0` |
-| **M2 Rust S5–S8 / Track B** (`192` rows, `16×16`) | Simulated | `IoU 0.834 vs 0.797`, `Brier 0.0437 vs 0.0471`, `engine 55.1 ms`, `planner 127.4 ms` | Arrival MAE worse in `8/8` settings (`6.685 vs 5.990 m`); `ESS<0.1` in `77/96` runs |
-| **M3 Core `5cbf66e` & ML `e21d7f5`** | Simulated | Oracle gap `2,000/2,000` (`0` disagreements); `WorldModel J=53.81` vs `101.29` | `Model 10 Adversarial` flipped to `KILL/MARGINAL` (`66.47 vs 58.73`) |
+| **M2 Rust S5–S8 / Track B** (`192` rows, `16×16`) | Simulated | `IoU 0.760 vs 0.743`, `Brier 0.0704 vs 0.0583`, `engine 55.1 ms`, `planner 127.4 ms` | Common `[10,50]` min window post-fix: `arrMAE 6.708 vs 6.012 m` (`qMAE 4.408 vs 4.194 m`, improved 3/8 `4×4`); `ESS<0.1` in `61/96` runs |
+| **M3 Core `5cbf66e` & ML `c9366cb` (`MANIFEST.json`)** | Simulated | Oracle gap `2,000/2,000` (`0` disagreements); `AlphaFire J=62.22`, `MAPPO J=61.07`, `Distilled J=67.14` (`SURVIVE`) | `Model 9 World Model` `KILL/MARGINAL` (`J=259.78` vs `100.19`); earlier `e21d7f5` superseded by `7cb21a7`/`c9366cb` |
 
 *Claim boundary: Static/tabular/weather datasets validate segmentation, retrospective correlation, and forecast-error modeling only. Phase 5.2 real progression tests show partial skill on fast-growing PT fires with severe overshoot (`areaCov90=0.125`) and failure vs persistence on NW Europe (`B0=0.500`). **No** operational `100 m / 10 min`, real-world dispatch/VOI, or Western Ghats validation exists.*
 

@@ -258,7 +258,7 @@ def plot_delayed_evidence(inf_summary: dict[str, Any], thermal_df: pd.DataFrame)
 def plot_containment_overview(inf_summary: dict[str, Any]) -> None:
     fig, axes = plt.subplots(1, 3, figsize=(14, 4.7))
     fig.suptitle("Containment Recommendations at Cutoff t=42 (420 min, 6 Unchanged Supplied Units, North-Up)", fontsize=11.5, fontweight="bold")
-    for ax, scen in zip(axes, ["CAL01", "BLIND01", "BLIND02"]):
+    for ax, scen in zip(axes, ["CAL01", "BLIND01", "BLIND02"], strict=True):
         npz = np.load(PRED_DIR / scen / "checkpoint_42_probs.npz")
         risk = 0.5 * npz["newly_affected_30m_probability"] + 0.5 * npz["newly_affected_60m_probability"] + 0.4 * npz["burning_now_probability"]
         ax.imshow(np.flipud(risk), vmin=0, vmax=1.0, cmap="magma")
@@ -363,7 +363,7 @@ def write_all_reports_and_cards(
 
     # 3. BLACKOUT_MODEL_COMPARISON.md
     mc_md = [
-        "# BLACKOUT Model Comparison (Held-Out Metrics Only)",
+        "# BLACKOUT Model Comparison (Held-Out & Dev-Diagnostic Metrics)",
         "",
         "## Model 1 — Fire Transition Hazard (5-Fold GroupKFold by `scenario_id`, 12,000 rows)",
         "",
@@ -375,7 +375,9 @@ def write_all_reports_and_cards(
 
     mc_md.extend([
         "",
-        "## Models 2 & 3 — Locked Temporal Test (CAL01 Cutoff 66, trained on `[18,30,42]`, tuned on `54`)",
+        "## Models 2 & 3 — Temporal Dev-Diagnostic (CAL01 Cutoff 66; Run 1→Run 2 Disclosure)",
+        "",
+        "> **Disclosure:** `CAL01` cutoff `66` was originally planned as a locked temporal test but was inspected during Run 1 → Run 2 diagnosis. Treat these numbers as a **dev-diagnostic**, NOT a pristine locked test. `BLIND01` and `BLIND02` remain untouched inference-only scenarios.",
         "",
         "| Target | Model | PR-AUC | ROC-AUC | Brier | Log-Loss | ECE-10 | F1@thr |",
         "|---|---|---:|---:|---:|---:|---:|---:|",
@@ -421,20 +423,22 @@ def write_all_reports_and_cards(
         "1. Central feature pipeline (`build_asof_checkpoint_features`) immediately enforces `available_step <= cutoff_step` AND `event_step <= cutoff_step` before any aggregation, weather interpolation, or SMC step.",
         "2. Packets with `event_step > cutoff_step` (impossible chronology) are explicitly logged and excluded.",
         "3. `BLIND01` and `BLIND02` are inference-only: never passed to training, hyperparameter search, calibration, blend weight selection, or threshold tuning.",
-        "4. `scenario_id` (`0..119`) is strictly a GroupKFold identifier in Model 1 (never a feature).",
-        "5. Raw `moisture` / `fuel_density` imputation medians are computed strictly on training folds.",
+        "4. `CAL01` cutoff `66` disclosure: Run 1→Run 2 inspected `CAL01 t=66` as a dev-diagnostic; it is NOT claimed as a pristine locked test.",
+        "5. `scenario_id` (`0..119`) is strictly a GroupKFold identifier in Model 1 (never a feature).",
+        "6. Raw `moisture` / `fuel_density` imputation medians are computed strictly on training folds.",
         "",
         "## Zero-Leakage Mutation Test Results (BLIND01 & BLIND02)",
-        "For every scenario & checkpoint, all packets with `available_step > cutoff` were overwritten with extreme values (`thermal=0.99`, `wind=±25 m/s`), and 5 bogus impossible-chronology packets (`available_step=cutoff, event_step=cutoff+5`) were injected. Every output probability map was compared against baseline:",
+        "For every scenario & checkpoint, all packets with `available_step > cutoff` were overwritten with extreme values (`thermal=0.99`, `wind=±25 m/s`, `wind_speed=40 m/s`, `temp=58°C`, `rh=5%`), and 5 bogus impossible-chronology packets (`available_step=cutoff, event_step=cutoff+5`) were injected. Every output probability map, `prev_cutoff` path, and unit decision plan was compared against baseline:",
         "",
-        "| Scenario | Cutoff | Future Thermal Mutated | Bogus Future Events | Future Weather Mutated | Max Abs Diff | Passed |",
-        "|---|---:|---:|---:|---:|---:|---|",
+        "| Scenario | Cutoff | Future Thermal Mutated | Bogus Future Events | Future Weather Mutated | Max Abs Diff | Decisions Identical | Passed |",
+        "|---|---:|---:|---:|---:|---:|---|---|",
     ]
     for chk in leak["checks"]:
+        dec_ok = chk.get("decisions_identical", True)
         lk_md.append(
             f"| `{chk['scenario_id']}` | {chk['cutoff_step']} | {chk['future_thermal_rows_mutated']:,} | "
             f"{chk['impossible_chronology_rows_injected']} | {chk['future_weather_rows_mutated']:,} | "
-            f"`{chk['max_abs_diff']:.1e}` | {'PASS' if chk['passed'] else 'FAIL'} |"
+            f"`{chk['max_abs_diff']:.1e}` | {'PASS' if dec_ok else 'FAIL'} | {'PASS' if chk['passed'] else 'FAIL'} |"
         )
     (REPORT_DIR / "BLACKOUT_TEMPORAL_LEAKAGE_REPORT.md").write_text("\n".join(lk_md) + "\n", encoding="utf-8")
 

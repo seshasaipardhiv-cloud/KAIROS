@@ -136,9 +136,10 @@ def inject_defect(layers: np.ndarray, kind_id: int, rng: np.random.Generator) ->
         sub = out[0, ::2, ::2]
         out[0] = np.repeat(np.repeat(sub, 2, axis=0), 2, axis=1)[:rows, :cols]
         mask[:, :] = 1.0
-    elif kind_id == 6:  # wind_flip (encoded in weather channel index 3 if present)
-        ch = min(3, out.shape[0] - 1)
-        out[ch] = (out[ch] + 180.0) % 360.0
+    elif kind_id == 6:  # wind_flip (negate wind_sin [ch4] and wind_cos [ch5] = 180 deg flip)
+        if out.shape[0] > 5:
+            out[4] = -out[4]
+            out[5] = -out[5]
         mask[:, :] = 1.0
     return out, mask
 

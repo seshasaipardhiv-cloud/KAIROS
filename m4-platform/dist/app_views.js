@@ -208,7 +208,13 @@
         </div>
       </div>
     </div>`;
-    el.querySelector("#ex-q").addEventListener("input", (e) => { app.evFilter.q = e.target.value; renderEvents(el, app); });
+    el.querySelector("#ex-q").addEventListener("input", (e) => {
+      app.evFilter.q = e.target.value;
+      const pos = e.target.selectionStart;
+      renderEvents(el, app);
+      const qEl = el.querySelector("#ex-q");
+      if (qEl) { qEl.focus(); qEl.setSelectionRange(pos, pos); }
+    });
     el.querySelector("#ex-reg").addEventListener("change", (e) => { app.evFilter.region = e.target.value; renderEvents(el, app); });
     el.querySelector("#ex-split").addEventListener("change", (e) => { app.evFilter.split = e.target.value; renderEvents(el, app); });
     el.querySelector("#ex-eval").addEventListener("change", (e) => { app.evFilter.evalOnly = e.target.checked; renderEvents(el, app); });
@@ -418,16 +424,24 @@
     mEl.addEventListener("input", () => { el.querySelector("#fc-mem-v").textContent = mEl.value; });
     el.querySelector("#fc-view-3d").addEventListener("click", () => app.navigate("dashboard"));
     const sp = el.querySelector("#fc-send-plan");
-    if (sp) sp.addEventListener("click", () => app.navigate("planner"));
+    if (sp) sp.addEventListener("click", () => { app.planSource = "forecast"; app.navigate("planner"); });
+    // Restore saved forecast parameters so running doesn't reset the form.
+    if (app.fcParams) {
+      if (app.fcParams.model_id && el.querySelector("#fc-model")) el.querySelector("#fc-model").value = app.fcParams.model_id;
+      if (app.fcParams.n_steps != null) { stEl.value = app.fcParams.n_steps; el.querySelector("#fc-steps-v").textContent = `${stEl.value} steps (${(stEl.value * 20 / 60).toFixed(1)} h)`; }
+      if (app.fcParams.n_members != null) { mEl.value = app.fcParams.n_members; el.querySelector("#fc-mem-v").textContent = mEl.value; }
+      if (app.fcParams.seed != null && el.querySelector("#fc-seed")) el.querySelector("#fc-seed").value = app.fcParams.seed;
+    }
     el.querySelector("#fc-run").addEventListener("click", async () => {
       const msg = el.querySelector("#fc-msg");
       msg.textContent = "Executing spread ensemble…";
-      await app.runForecast({
+      app.fcParams = {
         model_id: el.querySelector("#fc-model").value,
         n_steps: Number(stEl.value),
         n_members: Number(mEl.value),
-        seed: Number(el.querySelector("#fc-seed").value || 42),
-      });
+        seed: el.querySelector("#fc-seed").value === "" ? 42 : Number(el.querySelector("#fc-seed").value),
+      };
+      await app.runForecast(app.fcParams);
       renderForecast(el, app);
     });
     const cp = el.querySelector("#c-fc-prob");
@@ -509,7 +523,7 @@
       renderScenario(el, app);
     });
     el.querySelector("#sc-set-base").addEventListener("click", () => { if (app.scenModified) { app.scenBaseline = app.scenModified; renderScenario(el, app); } });
-    el.querySelector("#sc-to-plan").addEventListener("click", () => app.navigate("planner"));
+    el.querySelector("#sc-to-plan").addEventListener("click", () => { app.planSource = "scenario"; app.navigate("planner"); });
 
     if (baseR) drawSimCanvas(el.querySelector("#c-sc-base"), baseR.rows, baseR.cols, baseR.burn_prob, "prob", { ign: [p.ign_r, p.ign_c] });
     if (modR) drawSimCanvas(el.querySelector("#c-sc-mod"), modR.rows, modR.cols, modR.burn_prob, "prob", { ign: [p.ign_r, p.ign_c] });
@@ -523,10 +537,15 @@
   function renderPlanner(el, app) {
     const plan = app.lastPlan;
     const pl = app.planParams;
-    const srcInfo = app.lastForecast ? `Forecast (${app.lastForecast.event_id})` : app.scenModified ? `Scenario Lab (seed ${app.scenModified.seed})` : "Default 24×24 Demo Fire";
+    const useScenSrc = (app.planSource === "scenario" && app.scenModified) || (app.planSource !== "forecast" && !app.lastForecast && app.scenModified);
+    const srcInfo = useScenSrc
+      ? `Scenario Lab (seed ${app.scenModified.seed})`
+      : app.lastForecast
+        ? `Forecast (${app.lastForecast.event_id})`
+        : "Default 24×24 Demo Fire";
     el.innerHTML = `<div class="page-wrap">
       <div class="page-head">
-        <div><h2>Response Planner <span class="badge sim">RESEARCH SIMULATION — NOT LIVE DISPATCH</span></h2><div class="sub">Dual min-cut containment bottleneck solver + M3 Byram intensity safety gates + unit assignments</div></div>
+        <div><h2>Response Planner <span class="badge sim">RESEARCH SIMULATION — NOT LIVE DISPATCH</span></h2><div class="sub">Primal node-split s-t vertex-cut bottleneck solver + M3 Byram intensity safety gates + unit assignments</div></div>
         <span class="badge der">Source: ${esc(srcInfo)}</span>
       </div>
       <div class="note-box warn">All recommendations are <b>simulated research plans</b> using encoded M3 thresholds (<code>Byram [VERIFY] 346 / 1730 kW/m</code>). Never use for live emergency dispatch.</div>
@@ -540,7 +559,7 @@
             <div class="ctrl-field">Aerial Drops <span class="val" id="pv-air">${pl.n_air_drops}</span><input type="range" id="pl-air" min="0" max="4" value="${pl.n_air_drops}" /></div>
             <div class="ctrl-field">Safety Margin Fraction <span class="val" id="pv-sm">${Math.round(pl.safety_margin_frac * 100)}%</span><input type="range" id="pl-sm" min="0" max="75" value="${Math.round(pl.safety_margin_frac * 100)}" /></div>
             <button class="primary" id="pl-run">▶ EXECUTE MIN-CUT PLANNER</button>
-            <div style="font-size:10.5px;color:var(--muted);">Solver: ${app.apiMode ? "<code>scipy.sparse.csgraph.maximum_flow</code> (dual cut)" : "<code>app_engine.js</code> Dinic max-flow (dual cut)"} — <code>witness-cut.exe</code> requires Linux/cargo build.</div>
+            <div style="font-size:10.5px;color:var(--muted);">Solver: ${app.apiMode ? "<code>scipy.sparse.csgraph.maximum_flow</code> (primal s-t vertex-cut)" : "<code>app_engine.js</code> Dinic max-flow (primal s-t vertex-cut)"} — <code>witness-cut</code> requires Linux/cargo build.</div>
           </div>
         </div>
         <div style="display:grid;gap:14px;">
@@ -608,7 +627,7 @@
         <button class="teal-btn" id="mp-open-reports">Open Full Reports →</button>
       </div>
       <div class="grid-4" style="grid-template-columns:repeat(auto-fit,minmax(170px,1fr));">
-        ${Object.entries(p6.gates).map(([k, v]) => `<div class="kpi"><div class="k">${esc(k.replace(/_/g, " "))}</div><div class="v"><span class="badge ${v.verdict === "PASS" ? "ok" : "sim"}">${esc(v.verdict)}</span></div></div>`).join("")}
+        ${Object.entries(p6.gates).map(([k, v]) => `<div class="kpi"><div class="k">${esc(k.replace(/_/g, " "))}</div><div class="v"><span class="badge ${v.verdict === "PASS" ? "ok" : "warn"}">${esc(v.verdict)}</span></div></div>`).join("")}
       </div>
       <div class="note-box warn"><b>Negative Findings Preserved:</b> (1) NW Europe <code>B0 Persistence (0.5004)</code> beats every model overall. (2) Zero-shot cross-region transfer fails both ways (<code>PT→NWE R²=-2.49</code>, <code>NWE→PT R²=-1.20</code>). (3) PT eval <code>Δ Soft IoU=+0.0106</code> CI95 crosses 0. (4) <code>gpu_training_verified=false</code> (${esc(g6.execution_mode_label)}).</div>
       <div class="grid-2">
@@ -667,13 +686,19 @@
       { lbl: "T4 Hyb", v: t.t4, col: "#e28eb9" },
     ], 0.60, { v: t.b0, col: "#eab45b", lbl: "B0 wins overall" }, "T1 > B0 on growth > 1.5×");
     const tr = p6.g2_pt.conformal_on_ros_cal_trcal26;
+    const rawW = p6.g2_pt.pt_eval_baseline_frozen.mean_width_ha;
+    const calW = p6.g2_pt.pt_eval_ros_calibrated_raw_ens.mean_width_ha;
+    const symW = tr.symmetric_split_conformal.mean_width_ha;
+    const bcW = tr.bias_centered_split_conformal.mean_width_ha;
+    const piW = tr.empirical_asymmetric_plugin.mean_width_ha;
+    const fmtW = (obj, w) => (w != null ? `${Math.round(w)}ha` : (obj && obj.finite_valid === false ? "inf" : "n/a"));
     drawBars("#mp-unc", [
-      { lbl: "Raw\nk=1.0", v: p6.g2_pt.pt_eval_baseline_frozen.cov90_raw, col: "#ec5f54" },
-      { lbl: "Cal\nRaw Ens", v: p6.g2_pt.pt_eval_ros_calibrated_raw_ens.cov90_raw, col: "#eab45b" },
-      { lbl: "Sym Conf\n25/26", v: tr.symmetric_split_conformal.cov90, col: "#7ab3f2" },
-      { lbl: "Bias-Ctr\n25/26", v: tr.bias_centered_split_conformal.cov90, col: "#58c9b9" },
-      { lbl: "Plug-In*\n(diag)", v: tr.empirical_asymmetric_plugin.cov90, col: "#b898ee" },
-    ], 1.12, { v: 0.90, col: "#5dd18d", lbl: "90% target" }, "*Plug-in NOT finite-sample valid");
+      { lbl: `Raw\n${rawW != null ? Math.round(rawW) + "ha" : "—"}`, v: p6.g2_pt.pt_eval_baseline_frozen.cov90_raw, col: "#ec5f54" },
+      { lbl: `Cal Ens\n${calW != null ? Math.round(calW) + "ha" : "—"}`, v: p6.g2_pt.pt_eval_ros_calibrated_raw_ens.cov90_raw, col: "#eab45b" },
+      { lbl: `Sym†\n${fmtW(tr.symmetric_split_conformal, symW)}`, v: tr.symmetric_split_conformal.cov90, col: "#7ab3f2" },
+      { lbl: `Bias-Ctr†\n${fmtW(tr.bias_centered_split_conformal, bcW)}`, v: tr.bias_centered_split_conformal.cov90, col: "#58c9b9" },
+      { lbl: `Plug-In*\n${fmtW(tr.empirical_asymmetric_plugin, piW)}`, v: tr.empirical_asymmetric_plugin.cov90, col: "#b898ee" },
+    ], 1.12, { v: 0.90, col: "#5dd18d", lbl: "90% target" }, "†trcal=26 pools train · *Plug-in NOT valid");
     const xm = p6.g4_transfer.transfer_matrix;
     drawBars("#mp-xfer", [
       { lbl: "PT Fwd\nPersist", v: xm.pt_forward_std_ridge_a10.persistence_zero_mae, col: "#5c7080" },
@@ -688,6 +713,7 @@
   // -------------------- 8. Research & Validation -------------------- //
   async function renderResearch(el, app) {
     if (!app.reportsCatalog) { el.innerHTML = `<div class="page-wrap"><div class="empty-state">Reports catalog missing.</div></div>`; return; }
+    const reqSeq = (app._repSeq = (app._repSeq || 0) + 1);
     const cats = ["All", ...new Set(app.reportsCatalog.map((r) => r.category))];
     const curCat = app.repCat || "All";
     const list = curCat === "All" ? app.reportsCatalog : app.reportsCatalog.filter((r) => r.category === curCat);
@@ -704,6 +730,7 @@
         bodyMd = (app.reportsBody && app.reportsBody[curDoc]) || "";
       }
     }
+    if (app._repSeq !== reqSeq) return; // Discard stale async response
     el.innerHTML = `<div class="page-wrap">
       <div class="page-head">
         <div><h2>Research &amp; Validation Library</h2><div class="sub">${app.reportsCatalog.length} preserved Markdown research reports across 10 scientific categories (read-only)</div></div>
@@ -773,10 +800,19 @@
           <td style="font-size:10.5px;color:var(--muted);">${esc(m.note)}</td>
         </tr>`).join("")}</tbody>
       </table></div></div>
-      <div class="card"><div class="card-head"><h3>Preserved Unified Registry v2 Entries (${mc.registry_summary.preserved_v1_count} v1 + ${mc.registry_summary.phase5_count} P5 + ${mc.registry_summary.phase5_1_count} P5.1)</h3></div><div class="card-body" style="max-height:380px;overflow-y:auto;"><table>
+      ${(() => {
+        const fr = mc.full_registry || {};
+        const allModels = [
+          ...(fr.preserved_v1_models || []).map((m) => ({ id: m.id, subsystem: m.subsystem, type: m.component_type, verdict: m.verdict, prov: m.provenance, wp: m.weights_present ? "Local/tracked" : "No" })),
+          ...(fr.phase5_models || []).map((m) => ({ id: m.id || m.name, subsystem: "kairos_phase5", type: m.type || "temporal", verdict: m.verdict || "PRESERVED", prov: m.provenance || "simulated-trained", wp: m.weights_present ? "Local/tracked" : "No" })),
+          ...(fr.phase5_1_components || []).map((m) => ({ id: m.id || m.name, subsystem: "kairos_phase5_1", type: m.type || "component", verdict: m.verdict || "PRESERVED", prov: m.provenance || "simulated", wp: m.weights_present ? "Local/tracked" : "No" })),
+          ...((fr.phase6_scientific_recovery && fr.phase6_scientific_recovery.components) || []).map((m) => ({ id: m.id, subsystem: m.subsystem || "kairos_phase6", type: m.component_type || "calibrated", verdict: m.verdict || "PRESERVED", prov: m.provenance || "real_data", wp: "Formula/Config" })),
+        ];
+        return `<div class="card"><div class="card-head"><h3>Preserved Unified Registry v2 Entries (${allModels.length} total: ${mc.registry_summary.preserved_v1_count} v1 + ${mc.registry_summary.phase5_count} P5 + ${mc.registry_summary.phase5_1_count} P5.1 + P6)</h3></div><div class="card-body" style="max-height:380px;overflow-y:auto;"><table>
         <thead><tr><th>ID</th><th>Subsystem</th><th>Type</th><th>Verdict</th><th>Provenance</th><th>Weights Present</th></tr></thead>
-        <tbody>${(mc.full_registry.preserved_v1_models || []).map((m) => `<tr><td><code>${esc(m.id)}</code></td><td>${esc(m.subsystem)}</td><td>${esc(m.component_type)}</td><td><span class="badge ${String(m.verdict).includes("KEEP") || String(m.verdict).includes("KEPT") || String(m.verdict).includes("VALID") || String(m.verdict).includes("SURVIVE") ? "ok" : "sim"}">${esc(m.verdict)}</span></td><td>${esc(m.provenance)}</td><td>${m.weights_present ? "Local/tracked" : "No"}</td></tr>`).join("")}</tbody>
-      </table></div></div>
+        <tbody>${allModels.map((m) => `<tr><td><code>${esc(m.id)}</code></td><td>${esc(m.subsystem)}</td><td>${esc(m.type)}</td><td><span class="badge ${String(m.verdict).includes("KEEP") || String(m.verdict).includes("KEPT") || String(m.verdict).includes("VALID") || String(m.verdict).includes("SURVIVE") || String(m.verdict).includes("PASS") ? "ok" : "warn"}">${esc(m.verdict)}</span></td><td>${esc(m.prov)}</td><td>${esc(m.wp)}</td></tr>`).join("")}</tbody>
+      </table></div></div>`;
+      })()}
     </div>`;
   }
 
