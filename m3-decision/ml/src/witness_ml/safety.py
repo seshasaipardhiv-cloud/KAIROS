@@ -112,10 +112,15 @@ def build_candidate_segments(
                         }
                     )
         if move_cands:
-            keep_tac = max(1, max_candidates - 1 - min(len(move_cands), max(1, max_candidates // 3)))
-            candidates = candidates[:keep_tac] + move_cands[: max(1, max_candidates - 1 - keep_tac)]
+            max_non_hold = max(0, max_candidates - 1)
+            if max_non_hold <= 1:
+                candidates = move_cands[:max_non_hold]
+            else:
+                n_mv = min(len(move_cands), max(1, max_non_hold // 3))
+                keep_tac = max(1, max_non_hold - n_mv)
+                candidates = candidates[:keep_tac] + move_cands[: max_non_hold - keep_tac]
 
-    # Always include safe 'hold' option
+    # Always include safe 'hold' option (never sliced off)
     candidates.append(
         {
             "kind": "hold",
@@ -126,7 +131,9 @@ def build_candidate_segments(
             "priority": 0.0,
         }
     )
-    return candidates[:max_candidates]
+    if len(candidates) > max_candidates:
+        candidates = candidates[: max(0, max_candidates - 1)] + [candidates[-1]]
+    return candidates
 
 
 def action_feasibility_mask(
@@ -159,10 +166,10 @@ def action_feasibility_mask(
             if not (0 <= r < engine.rows and 0 <= c < engine.cols):
                 ok = False
                 break
-            if state.state[r, c] == NON_BURNABLE or engine.landscape["valid_mask"][r, c] == 0:
+            if engine.landscape["valid_mask"][r, c] == 0 or engine.landscape["water_mask"][r, c] == 1:
                 ok = False
                 break
-            if engine.landscape["water_mask"][r, c] == 1:
+            if kind != "move" and state.state[r, c] == NON_BURNABLE:
                 ok = False
                 break
             if kind == "build_line" and state.state[r, c] != UNBURNED:
@@ -171,12 +178,11 @@ def action_feasibility_mask(
             if kind == "direct_attack" and state.state[r, c] != BURNING:
                 ok = False
                 break
+            if kind != "observe" and float(np.hypot(r - u.row, c - u.col)) > float(engine.max_move_cells_per_step) + 1e-6:
+                ok = False
+                break
         if kind in ("drop", "direct_attack") and u.water < min_water_required(kind, float(cand.get("amount", 0.0))):
             ok = False
-        if kind != "observe" and cells:
-            cr0, cc0 = int(cells[0][0]), int(cells[0][1])
-            if float(np.hypot(cr0 - u.row, cc0 - u.col)) > float(engine.max_move_cells_per_step) + 1e-6:
-                ok = False
         mask[i] = ok
 
     if not np.any(mask):
@@ -222,13 +228,15 @@ def enforce_safety_gates(
                 if kind in ("drop", "direct_attack") and u.water < min_water_required(kind, float(act.get("amount", 0.0))):
                     ok = False
                 cells = act.get("cells", [])
-                if kind != "observe" and cells:
-                    cr0, cc0 = int(cells[0][0]), int(cells[0][1])
-                    if float(np.hypot(cr0 - u.row, cc0 - u.col)) > float(engine.max_move_cells_per_step) + 1e-6:
-                        ok = False
                 for rc in cells:
                     r, c = int(rc[0]), int(rc[1])
-                    if state.state[r, c] == NON_BURNABLE or engine.landscape["valid_mask"][r, c] == 0 or engine.landscape["water_mask"][r, c] == 1:
+                    if engine.landscape["valid_mask"][r, c] == 0 or engine.landscape["water_mask"][r, c] == 1:
+                        ok = False
+                        break
+                    if kind != "move" and state.state[r, c] == NON_BURNABLE:
+                        ok = False
+                        break
+                    if kind != "observe" and float(np.hypot(r - u.row, c - u.col)) > float(engine.max_move_cells_per_step) + 1e-6:
                         ok = False
                         break
                     if kind == "build_line" and state.state[r, c] != UNBURNED:

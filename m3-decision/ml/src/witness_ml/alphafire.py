@@ -174,7 +174,7 @@ def mcts_search_for_unit(
     n_simulations: int | None = None,
     j_scale: float | None = None,
 ) -> tuple[int, np.ndarray, float, list[dict[str, Any]]]:
-    """Progressive-widening PUCT MCTS over masked feasible candidates for one unit.
+    """1-ply progressive-widening PUCT search with heuristic rollout continuation over masked candidates.
 
     Returns (chosen_cand_idx, visit_target_probs (max_c,), root_cvar_val, candidates).
     """
@@ -316,27 +316,39 @@ def collect_warmstart_samples(
     """Collect imitation targets from the non-ML full-rollout planner + state summaries for OOD fitting."""
     max_c = int(cfg["scenario"]["max_candidates"])
     j_sc = float(cfg["scenario"]["j_scale"] if j_scale is None else j_scale)
+    rollout_depth = int(cfg["alphafire"]["rollout_depth"])
     samples: list[dict[str, Any]] = []
     summaries: list[np.ndarray] = []
 
-    for land, wea, scen, arr in scenarios:
+    for sc_idx, (land, wea, scen, arr) in enumerate(scenarios):
         eng = StubWildfireEngine(land, wea, scen, cfg)
         st = eng.init_state()
         for _ in range(min(max_steps_per_scenario, eng.horizon)):
             summaries.append(extract_summary_vector(eng, st, arr))
             cands = build_candidate_segments(eng, st, arr, max_candidates=max_c)
-            teacher_acts, _ = full_rollout_actions(eng, st, arr, max_candidates=max_c, rollout_depth=2)
-            s_next, _ = eng.step(st, teacher_acts, record_history=False)
-            ret = -float(eng.compute_metrics(s_next)["J"]) / max(j_sc, 1.0)
+            teacher_acts, _ = full_rollout_actions(eng, st, arr, max_candidates=max_c, rollout_depth=min(2, rollout_depth))
+            # Match value-target rollout horizon to MCTS leaf rollout_depth
+            s_val, _ = eng.step(st, teacher_acts, record_history=False)
+            for _d in range(max(0, rollout_depth - 1)):
+                if s_val.tick >= eng.horizon:
+                    break
+                h_acts, _ = tuned_heuristic_actions(eng, s_val, arr, max_candidates=max_c)
+                s_val, _ = eng.step(s_val, h_acts, record_history=False)
+            ret = -float(eng.compute_metrics(s_val)["J"]) / max(j_sc, 1.0)
             for ui, act in enumerate(teacher_acts):
                 feas = action_feasibility_mask(eng, st, ui, cands)
                 tok_pack = build_tokens(eng, st, arr, cands, active_unit_idx=ui)
-                # Map chosen teacher action back to candidate index
-                target_idx = len(cands) - 1
+                # Map chosen teacher action back to candidate index strictly
+                target_idx = None
                 for ci, c in enumerate(cands):
                     if c["kind"] == act["kind"] and c.get("cells", []) == act.get("cells", []):
                         target_idx = ci
                         break
+                if target_idx is None:
+                    if act["kind"] == "hold":
+                        target_idx = len(cands) - 1
+                    else:
+                        continue
                 pi = np.zeros(max_c, dtype=np.float32)
                 pi[target_idx] = 1.0
                 fm = np.zeros(max_c, dtype=np.float32)
@@ -348,6 +360,7 @@ def collect_warmstart_samples(
                         "feas_mask": fm,
                         "pi_target": pi,
                         "ret_target": np.float32(ret),
+                        "scenario_idx": int(sc_idx),
                     }
                 )
             st, _ = eng.step(st, teacher_acts, record_history=True)
@@ -366,6 +379,8 @@ def train_alphafire_on_samples(
 ) -> tuple[torch.optim.Optimizer, list[float]]:
     if not samples:
         raise ValueError("Cannot train AlphaFire on empty samples")
+    if int(batch_size) <= 0:
+        raise ValueError(f"batch_size must be positive, got {batch_size}")
     opt = optimizer if optimizer is not None else torch.optim.Adam(net.parameters(), lr=float(lr))
     rng = np.random.Generator(np.random.PCG64(int(seed)))
     net.to(device)
@@ -414,6 +429,7 @@ def run_expert_iteration(
     """AlphaFire expert iteration: MCTS search generates improved targets -> retrain network."""
     af = cfg["alphafire"]
     max_c = int(cfg["scenario"]["max_candidates"])
+    max_front = max(1, int(net.cand_start) - int(cfg["scenario"]["max_units"]))
     buffer = list(base_samples)
     iter_losses: list[float] = []
     opt: torch.optim.Optimizer | None = None
@@ -423,7 +439,8 @@ def run_expert_iteration(
         # Subsample a deterministic slice of scenarios per iteration for CPU tractability
         pick_n = min(len(scenarios), max(2, len(scenarios) // 2))
         for si in range(pick_n):
-            land, wea, scen, arr = scenarios[(si + it * pick_n) % len(scenarios)]
+            sc_idx = (si + it * pick_n) % len(scenarios)
+            land, wea, scen, arr = scenarios[sc_idx]
             eng = StubWildfireEngine(land, wea, scen, cfg)
             st = eng.init_state()
             for _step in range(min(max_steps_per_scenario, eng.horizon)):
@@ -433,7 +450,7 @@ def run_expert_iteration(
                         net, eng, st, arr, ui, prefix, cfg, device
                     )
                     feas = action_feasibility_mask(eng, st, ui, cands)
-                    tok_pack = build_tokens(eng, st, arr, cands, active_unit_idx=ui)
+                    tok_pack = build_tokens(eng, st, arr, cands, active_unit_idx=ui, max_front_tokens=max_front)
                     fm = np.zeros(max_c, dtype=np.float32)
                     fm[: len(feas)] = feas.astype(np.float32)
                     new_samples.append(
@@ -443,6 +460,7 @@ def run_expert_iteration(
                             "feas_mask": fm,
                             "pi_target": visit_pi.astype(np.float32),
                             "ret_target": np.float32(q_val),
+                            "scenario_idx": int(sc_idx),
                         }
                     )
                     prefix.append(candidate_to_action(u.unit_id, cands[idx]))

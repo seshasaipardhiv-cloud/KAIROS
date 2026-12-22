@@ -43,7 +43,7 @@ from witness_ml.distill import (
 from witness_ml.export_onnx import export_and_verify_onnx
 from witness_ml.mappo import build_mappo_from_cfg, mappo_actions, train_mappo
 from witness_ml.ood import OODDetector
-from witness_ml.representation import SUMMARY_DIM, TOKEN_DIM, build_tokens
+from witness_ml.representation import SUMMARY_DIM, TOKEN_DIM, build_tokens, extract_summary_vector
 from witness_ml.repro import (
     count_parameters,
     estimate_model_flops,
@@ -251,13 +251,19 @@ def main(argv: list[str] | None = None) -> int:
     max_c = int(cfg["scenario"]["max_candidates"])
     max_front = int(cfg["scenario"]["max_front_tokens"])
     eval_steps = min(int(cfg["eval"]["eval_steps"]), int(cfg["scenario"]["horizon_steps"]))
+    per_model_budget_s = float(cfg["eval"].get("per_model_budget_s", 90.0))
     parity_tol = float(cfg["eval"]["onnx_parity_tol"])
     n_tok = max_front + int(cfg["scenario"]["max_units"]) + max_c
     n_select_adv = int(cfg["adversarial"]["n_select"])
 
     sample_toks = torch.randn(1, n_tok, TOKEN_DIM)
+    # Exercise both active (1) and padded/masked (0) entries in ONNX parity tests
     sample_vm = torch.ones(1, n_tok)
+    if n_tok >= 4:
+        sample_vm[:, -2:] = 0.0
     sample_fm = torch.ones(1, max_c)
+    if max_c >= 3:
+        sample_fm[:, -1] = 0.0
     sample_summ = torch.randn(1, SUMMARY_DIM)
     sample_act = torch.randn(1, ACTION_FEAT_DIM)
 
@@ -285,13 +291,21 @@ def main(argv: list[str] | None = None) -> int:
         max_steps=eval_steps,
     )
 
-    # Collect warm-start imitation dataset + OOD summary statistics strictly on train split
+    # Collect warm-start imitation dataset + FULL-HORIZON OOD summaries strictly on train split
     t_ws0 = time.perf_counter()
-    warm_samples, train_summaries = collect_warmstart_samples(train_scens, cfg, max_steps_per_scenario=3)
+    warm_samples, warm_summaries = collect_warmstart_samples(train_scens, cfg, max_steps_per_scenario=3)
     val_samples, _ = collect_warmstart_samples(val_scens, cfg, max_steps_per_scenario=2)
-    ood = OODDetector.fit(train_summaries)
+    full_train_summaries = [warm_summaries]
+    for land, wea, scen, arr in train_scens:
+        eng = StubWildfireEngine(land, wea, scen, cfg)
+        st = eng.init_state()
+        for _ in range(min(eval_steps, eng.horizon)):
+            full_train_summaries.append(extract_summary_vector(eng, st, arr)[None, :])
+            h_acts, _ = tuned_heuristic_actions(eng, st, arr, max_c)
+            st, _ = eng.step(st, h_acts, record_history=False)
+    ood = OODDetector.fit(np.concatenate(full_train_summaries, axis=0))
     ws_collect_s = time.perf_counter() - t_ws0
-    print(f"[m3-ml] Collected {len(warm_samples)} warm-start samples in {ws_collect_s:.2f}s")
+    print(f"[m3-ml] Collected {len(warm_samples)} warm-start samples in {ws_collect_s:.2f}s (OOD fit on full {eval_steps}-step train horizon)")
 
     manifest_files: list[dict[str, Any]] = []
     survival_rows: list[dict[str, Any]] = []
@@ -321,6 +335,8 @@ def main(argv: list[str] | None = None) -> int:
         max_steps_per_scenario=2,
     )
     af_wall = time.perf_counter() - t0
+    if af_wall > per_model_budget_s:
+        print(f"[m3-ml][STOP-RULE] model_8_alphafire wall_time={af_wall:.1f}s > budget={per_model_budget_s:.1f}s", file=sys.stderr)
     af_ckpt = save_checkpoint(weights_root / "alphafire.pt", af_net, af_opt, epoch=len(ws_losses) + len(ex_losses), metrics={"last_loss": ex_losses[-1] if ex_losses else ws_losses[-1]}, seed=seed + 8, cfg_hash=cfg_h)
     af_onnx = export_and_verify_onnx(
         af_net,
@@ -359,22 +375,24 @@ def main(argv: list[str] | None = None) -> int:
         max_steps=eval_steps,
     )
 
-    # Data-size scaling curve (>=4 sizes)
+    # Data-size scaling curve (>=4 sizes, sliced strictly by scenario_idx)
     scale_sizes = [min(int(x), len(train_scens)) for x in cfg["eval"]["scaling_sizes"]]
     scale_vals = []
     for k_sz in scale_sizes:
-        sub_samples = warm_samples[: max(4, int(len(warm_samples) * (k_sz / max(len(train_scens), 1))))]
+        sub_samples = [s for s in warm_samples if int(s.get("scenario_idx", 0)) < k_sz]
+        if not sub_samples:
+            sub_samples = warm_samples[:4]
         set_deterministic(seed + 100 + k_sz)
         tmp_net = build_alphafire_from_cfg(cfg)
         train_alphafire_on_samples(tmp_net, sub_samples, epochs=6, batch_size=int(cfg["alphafire"]["batch_size"]), lr=float(cfg["alphafire"]["lr"]), device=device, seed=seed + k_sz)
-        ev = _eval_policy_on_scenarios(eval_scens[:3], cfg, lambda e, s, a, _n=tmp_net: (lambda r: (r[0], r[1], int(r[2])))(alphafire_actions(_n, e, s, a, cfg, device, n_simulations=4)), max_steps=5)
+        ev = _eval_policy_on_scenarios(eval_scens[:4], cfg, lambda e, s, a, _n=tmp_net: (lambda r: (r[0], r[1], int(r[2])))(alphafire_actions(_n, e, s, a, cfg, device, n_simulations=4)), max_steps=6)
         scale_vals.append(ev["mean_J"])
 
     # Search-budget scaling curve (S8)
     budget_sizes = [int(b) for b in cfg["eval"]["search_budget_curve"]]
     budget_vals = []
     for b in budget_sizes:
-        ev_b = _eval_policy_on_scenarios(eval_scens[:3], cfg, lambda e, s, a, _b=b: (lambda r: (r[0], r[1], int(r[2])))(alphafire_actions(af_net, e, s, a, cfg, device, n_simulations=_b)), max_steps=5)
+        ev_b = _eval_policy_on_scenarios(eval_scens[:4], cfg, lambda e, s, a, _b=b: (lambda r: (r[0], r[1], int(r[2])))(alphafire_actions(af_net, e, s, a, cfg, device, n_simulations=_b)), max_steps=6)
         budget_vals.append(ev_b["mean_J"])
 
     af_survives = (
@@ -443,6 +461,8 @@ def main(argv: list[str] | None = None) -> int:
         wm, tr_trajs, epochs=int(cfg["world_model"]["epochs"]), batch_size=int(cfg["world_model"]["batch_size"]), lr=float(cfg["world_model"]["lr"]), device=device, seed=seed + 9
     )
     wm_wall = time.perf_counter() - t0
+    if wm_wall > per_model_budget_s:
+        print(f"[m3-ml][STOP-RULE] model_9_world_model wall_time={wm_wall:.1f}s > budget={per_model_budget_s:.1f}s", file=sys.stderr)
     wm_ckpt = save_checkpoint(weights_root / "world_model.pt", wm, wm_opt, epoch=len(wm_losses), metrics={"loss": wm_losses[-1]}, seed=seed + 9, cfg_hash=cfg_h)
     wm_onnx = export_and_verify_onnx(
         wm, (sample_summ, sample_act), ["summary", "action_vec"], ["next_summary_pred", "reward_pred", "next_latent"], weights_root / "world_model.onnx", parity_tol=parity_tol
@@ -491,7 +511,7 @@ def main(argv: list[str] | None = None) -> int:
         out_root / "model_9_world_model",
         "Model 9: Latent World Model + CEM MPC",
         MODEL_TAG_SIMULATED,
-        {"model": "model_9_world_model", "tag": MODEL_TAG_SIMULATED, "compute_tier": tier, "device": str(device), "seed": seed + 9, "git_sha": git_sha, "config_hash": cfg_h, "params": count_parameters(wm), "flops": estimate_model_flops(wm, (sample_summ, sample_act)), "wall_time_s": round(wm_wall, 3), "onnx_parity": wm_onnx},
+        {"model": "model_9_world_model", "tag": MODEL_TAG_SIMULATED, "compute_tier": tier, "device": str(device), "seed": seed + 9, "git_sha": git_sha, "config_hash": cfg_h, "params": count_parameters(wm), "flops": estimate_model_flops(wm, (sample_summ, sample_act)), "wall_time_s": round(wm_wall, 3), "onnx_parity": wm_onnx, "ood_detector_ref": "MANIFEST.json#ood_detector"},
         wm_metrics,
         [
             {"variant": "persistence_h1", "h1_mse": h1_pers, "mean_J": heur_eval["mean_J"]},
@@ -511,21 +531,23 @@ def main(argv: list[str] | None = None) -> int:
     adv_net = build_alphafire_from_cfg(cfg)
     adv_net.load_state_dict(af_net.state_dict())
     adv_stress_before = _eval_policy_on_scenarios(
-        stress_list, cfg, lambda e, s, a: (lambda r: (r[0], r[1], int(r[2])))(alphafire_actions(af_net, e, s, a, cfg, device, n_simulations=6)), max_steps=eval_steps
+        stress_list, cfg, lambda e, s, a: (lambda r: (r[0], r[1], int(r[2])))(alphafire_actions(af_net, e, s, a, cfg, device, ood_detector=ood, n_simulations=6)), max_steps=eval_steps
     )
     adv_res = generate_adversarial_scenarios(
         cfg,
-        lambda eng, arr: eng.rollout_policy(lambda e, s: alphafire_actions(adv_net, e, s, arr, cfg, device, n_simulations=4)[0], max_steps=5)[1]["J"],
+        lambda eng, arr: eng.rollout_policy(lambda e, s: alphafire_actions(adv_net, e, s, arr, cfg, device, ood_detector=ood, n_simulations=4)[0], max_steps=5)[1]["J"],
         lambda eng, arr: eng.rollout_policy(lambda e, s: tuned_heuristic_actions(e, s, arr, max_c)[0], max_steps=5)[1]["J"],
         seed=seed + 10,
         n_candidates=int(cfg["adversarial"]["candidates_per_iter"]),
         n_select=n_select_adv,
     )
-    adv_samples, _ = collect_warmstart_samples(adv_res["selected"], cfg, max_steps_per_scenario=2)
+    adv_samples, _ = collect_warmstart_samples(adv_res["selected"], cfg, max_steps_per_scenario=4)
     adv_opt, _ = train_alphafire_on_samples(adv_net, warm_samples + adv_samples, epochs=int(cfg["adversarial"]["finetune_epochs"]), batch_size=int(cfg["alphafire"]["batch_size"]), lr=float(cfg["alphafire"]["lr"]), device=device, seed=seed + 10)
     adv_wall = time.perf_counter() - t0
+    if adv_wall > per_model_budget_s:
+        print(f"[m3-ml][STOP-RULE] model_10_adversarial wall_time={adv_wall:.1f}s > budget={per_model_budget_s:.1f}s", file=sys.stderr)
     adv_stress_after = _eval_policy_on_scenarios(
-        stress_list, cfg, lambda e, s, a: (lambda r: (r[0], r[1], int(r[2])))(alphafire_actions(adv_net, e, s, a, cfg, device, n_simulations=6)), max_steps=eval_steps
+        stress_list, cfg, lambda e, s, a: (lambda r: (r[0], r[1], int(r[2])))(alphafire_actions(adv_net, e, s, a, cfg, device, ood_detector=ood, n_simulations=6)), max_steps=eval_steps
     )
     adv_ckpt = save_checkpoint(weights_root / "alphafire_adversarial.pt", adv_net, adv_opt, epoch=int(cfg["adversarial"]["finetune_epochs"]), metrics={"stress_J": adv_stress_after["mean_J"]}, seed=seed + 10, cfg_hash=cfg_h)
     adv_onnx = export_and_verify_onnx(
@@ -561,7 +583,9 @@ def main(argv: list[str] | None = None) -> int:
     }
     adv_scale_vals = []
     for k_sz in scale_sizes:
-        sub_warm = warm_samples[: max(4, int(len(warm_samples) * (k_sz / max(len(train_scens), 1))))]
+        sub_warm = [s for s in warm_samples if int(s.get("scenario_idx", 0)) < k_sz]
+        if not sub_warm:
+            sub_warm = warm_samples[:4]
         set_deterministic(seed + 250 + k_sz)
         tmp_adv = build_alphafire_from_cfg(cfg)
         tmp_adv.load_state_dict(af_net.state_dict())
@@ -577,7 +601,7 @@ def main(argv: list[str] | None = None) -> int:
         ev_adv = _eval_policy_on_scenarios(
             stress_list,
             cfg,
-            lambda e, s, a, _n=tmp_adv: (lambda r: (r[0], r[1], int(r[2])))(alphafire_actions(_n, e, s, a, cfg, device, n_simulations=4)),
+            lambda e, s, a, _n=tmp_adv: (lambda r: (r[0], r[1], int(r[2])))(alphafire_actions(_n, e, s, a, cfg, device, ood_detector=ood, n_simulations=4)),
             max_steps=eval_steps,
         )
         adv_scale_vals.append(ev_adv["mean_J"])
@@ -607,6 +631,8 @@ def main(argv: list[str] | None = None) -> int:
     mp_net = build_mappo_from_cfg(cfg)
     mp_info = train_mappo(mp_net, train_scens, cfg, device, seed=seed + 11, max_steps=6)
     mp_wall = time.perf_counter() - t0
+    if mp_wall > per_model_budget_s:
+        print(f"[m3-ml][STOP-RULE] model_11_mappo wall_time={mp_wall:.1f}s > budget={per_model_budget_s:.1f}s", file=sys.stderr)
     mp_ckpt = save_checkpoint(weights_root / "mappo.pt", mp_net, mp_info["optimizer"], epoch=int(cfg["mappo"]["updates"]), metrics={"return_std": mp_info["return_std_across_updates"]}, seed=seed + 11, cfg_hash=cfg_h)
     mp_onnx = export_and_verify_onnx(
         mp_net, (sample_toks, sample_vm, sample_fm), ["tokens", "valid_mask", "feasible_mask"], ["policy_logits", "state_value"], weights_root / "mappo.onnx", parity_tol=parity_tol
@@ -624,7 +650,7 @@ def main(argv: list[str] | None = None) -> int:
         sub_cfg = dict(cfg)
         sub_cfg["mappo"] = {**cfg["mappo"], "updates": 4, "episodes_per_update": 2}
         train_mappo(tmp_mp, train_scens[: max(2, k_sz)], sub_cfg, device, seed=seed + k_sz, max_steps=4)
-        mp_scale_vals.append(_eval_policy_on_scenarios(eval_scens[:3], cfg, lambda e, s, a, _n=tmp_mp: (lambda r: (r[0], r[1], int(r[2])))(mappo_actions(_n, e, s, a, cfg, device)), max_steps=5)["mean_J"])
+        mp_scale_vals.append(_eval_policy_on_scenarios(eval_scens[:4], cfg, lambda e, s, a, _n=tmp_mp: (lambda r: (r[0], r[1], int(r[2])))(mappo_actions(_n, e, s, a, cfg, device)), max_steps=6)["mean_J"])
 
     mp_survives = mp_eval["gate_violations"] == 0 and mp_eval["mean_J"] <= heur_eval["mean_J"]
     mp_cal_x, mp_cal_y = _mappo_value_calibration_xy(mp_net, eval_scens, cfg, device, max_steps=eval_steps)
@@ -645,7 +671,7 @@ def main(argv: list[str] | None = None) -> int:
         out_root / "model_11_mappo",
         "Model 11: MAPPO (Comparison Baseline, NOT Novelty)",
         MODEL_TAG_SIMULATED,
-        {"model": "model_11_mappo", "tag": MODEL_TAG_SIMULATED, "compute_tier": tier, "device": str(device), "seed": seed + 11, "git_sha": git_sha, "config_hash": cfg_h, "params": count_parameters(mp_net), "flops": estimate_model_flops(mp_net, (sample_toks, sample_vm, sample_fm)), "wall_time_s": round(mp_wall, 3), "onnx_parity": mp_onnx},
+        {"model": "model_11_mappo", "tag": MODEL_TAG_SIMULATED, "compute_tier": tier, "device": str(device), "seed": seed + 11, "git_sha": git_sha, "config_hash": cfg_h, "params": count_parameters(mp_net), "flops": estimate_model_flops(mp_net, (sample_toks, sample_vm, sample_fm)), "wall_time_s": round(mp_wall, 3), "onnx_parity": mp_onnx, "ood_detector_ref": "MANIFEST.json#ood_detector"},
         mp_metrics,
         [
             {"variant": "tuned_heuristic_baseline", "mean_J": heur_eval["mean_J"], "return_std": 0.0},
@@ -667,6 +693,8 @@ def main(argv: list[str] | None = None) -> int:
         student, ex_buf, epochs=int(cfg["distill"]["epochs"]), batch_size=int(cfg["distill"]["batch_size"]), lr=float(cfg["distill"]["lr"]), device=device, seed=seed + 12
     )
     st_wall = time.perf_counter() - t0
+    if st_wall > per_model_budget_s:
+        print(f"[m3-ml][STOP-RULE] distilled_policy wall_time={st_wall:.1f}s > budget={per_model_budget_s:.1f}s", file=sys.stderr)
     st_ckpt = save_checkpoint(weights_root / "distilled_policy.pt", student, st_opt, epoch=len(st_losses), metrics={"loss": st_losses[-1]}, seed=seed + 12, cfg_hash=cfg_h)
     st_onnx = export_and_verify_onnx(
         student, (sample_toks, sample_vm, sample_fm), ["tokens", "valid_mask", "feasible_mask"], ["policy_logits"], weights_root / "distilled_policy.onnx", parity_tol=parity_tol
@@ -691,11 +719,13 @@ def main(argv: list[str] | None = None) -> int:
     )
     st_scale_vals = []
     for k_sz in scale_sizes:
-        sub_buf = ex_buf[: max(4, int(len(ex_buf) * (k_sz / max(len(train_scens), 1))))]
+        sub_buf = [s for s in ex_buf if int(s.get("scenario_idx", 0)) < k_sz]
+        if not sub_buf:
+            sub_buf = ex_buf[:4]
         set_deterministic(seed + 400 + k_sz)
         tmp_st = build_distilled_from_cfg(cfg)
         train_distilled_policy(tmp_st, sub_buf, epochs=8, batch_size=16, lr=float(cfg["distill"]["lr"]), device=device, seed=seed + k_sz)
-        st_scale_vals.append(_eval_policy_on_scenarios(eval_scens[:3], cfg, lambda e, s, a, _n=tmp_st: (lambda r: (r[0], r[1], int(r[2]["search_fallbacks"] > 0)))(distilled_actions_with_fallback(_n, af_net, e, s, a, cfg, device, confidence_threshold=0.0)), max_steps=5)["mean_J"])
+        st_scale_vals.append(_eval_policy_on_scenarios(eval_scens[:4], cfg, lambda e, s, a, _n=tmp_st: (lambda r: (r[0], r[1], int(r[2]["search_fallbacks"] > 0)))(distilled_actions_with_fallback(_n, af_net, e, s, a, cfg, device, confidence_threshold=0.0)), max_steps=6)["mean_J"])
 
     st_cal_x, st_cal_y = _distill_confidence_calibration_xy(student, af_net, val_samples, device)
     st_metrics = {
@@ -716,7 +746,7 @@ def main(argv: list[str] | None = None) -> int:
         out_root / "distilled_policy",
         "Distilled Fast Policy (AlphaFire Student + Search Fallback)",
         MODEL_TAG_SIMULATED,
-        {"model": "distilled_policy", "tag": MODEL_TAG_SIMULATED, "compute_tier": tier, "device": str(device), "seed": seed + 12, "git_sha": git_sha, "config_hash": cfg_h, "params": count_parameters(student), "flops": estimate_model_flops(student, (sample_toks, sample_vm, sample_fm)), "wall_time_s": round(st_wall, 3), "onnx_parity": st_onnx},
+        {"model": "distilled_policy", "tag": MODEL_TAG_SIMULATED, "compute_tier": tier, "device": str(device), "seed": seed + 12, "git_sha": git_sha, "config_hash": cfg_h, "params": count_parameters(student), "flops": estimate_model_flops(student, (sample_toks, sample_vm, sample_fm)), "wall_time_s": round(st_wall, 3), "onnx_parity": st_onnx, "ood_detector_ref": "MANIFEST.json#ood_detector"},
         st_metrics,
         [
             {"variant": "alphafire_teacher", "mean_J": af_eval_eq_budget["mean_J"], "p95_latency_ms": af_eval_eq_budget["p95_latency_ms"]},
@@ -762,6 +792,7 @@ def main(argv: list[str] | None = None) -> int:
         "tag": MODEL_TAG_SIMULATED,
         "weights_dir": str(weights_root.relative_to(ROOT).as_posix() if weights_root.is_relative_to(ROOT) else weights_root),
         "weights": manifest_files,
+        "ood_detector": ood.to_dict(),
         "baselines": {"tuned_heuristic": heur_eval, "full_rollout": roll_eval},
         "survival": survival_rows,
     }

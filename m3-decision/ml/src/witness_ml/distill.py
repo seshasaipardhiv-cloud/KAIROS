@@ -76,6 +76,8 @@ def train_distilled_policy(
 ) -> tuple[torch.optim.Optimizer, list[float]]:
     if not samples:
         raise ValueError("Cannot distill on empty samples")
+    if int(batch_size) <= 0:
+        raise ValueError(f"batch_size must be positive, got {batch_size}")
     opt = torch.optim.Adam(student.parameters(), lr=float(lr))
     rng = np.random.Generator(np.random.PCG64(int(seed)))
     student.to(device)

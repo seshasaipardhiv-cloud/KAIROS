@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import hashlib
+import os
 import random
 import subprocess
 from pathlib import Path
@@ -14,6 +15,7 @@ import torch.nn as nn
 
 
 def set_deterministic(seed: int) -> None:
+    os.environ.setdefault("CUBLAS_WORKSPACE_CONFIG", ":4096:8")
     s = int(seed)
     random.seed(s)
     np.random.seed(s & 0xFFFFFFFF)
@@ -42,6 +44,15 @@ def get_git_sha(repo_dir: str | Path | None = None) -> str:
         )
         sha = proc.stdout.strip()
         if sha:
+            st = subprocess.run(
+                ["git", "-C", str(base), "status", "--porcelain"],
+                capture_output=True,
+                text=True,
+                check=False,
+                timeout=2,
+            )
+            if st.returncode == 0 and st.stdout.strip():
+                return f"{sha}-dirty"
             return sha
     except Exception:
         pass
@@ -129,7 +140,9 @@ def save_checkpoint(
         "np_rng_state": np.random.get_state(),
         "py_rng_state": random.getstate(),
     }
-    torch.save(payload, out)
+    tmp = out.with_suffix(out.suffix + ".tmp")
+    torch.save(payload, tmp)
+    os.replace(tmp, out)
     return out
 
 

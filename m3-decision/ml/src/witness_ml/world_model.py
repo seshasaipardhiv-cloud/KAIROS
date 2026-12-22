@@ -13,6 +13,7 @@ import torch.nn.functional as F
 from .baselines import candidate_to_action, tuned_heuristic_actions
 from .ood import OODDetector
 from .representation import SUMMARY_DIM, extract_summary_vector
+from .repro import uniform01
 from .safety import action_feasibility_mask, build_candidate_segments, enforce_safety_gates
 from .stubs.stub_engine import StubState, StubWildfireEngine
 
@@ -134,8 +135,9 @@ def collect_world_model_transitions(
     cfg: dict[str, Any],
     max_steps: int = 8,
     j_scale: float | None = None,
+    eps_explore: float = 0.35,
 ) -> list[dict[str, Any]]:
-    """Collect deterministic transition trajectories using the heuristic planner + random safe probes."""
+    """Collect deterministic transition trajectories mixing heuristic planner with safe random probes."""
     max_c = int(cfg["scenario"]["max_candidates"])
     j_sc = float(cfg["scenario"]["j_scale"] if j_scale is None else j_scale)
     trajs: list[dict[str, Any]] = []
@@ -144,9 +146,22 @@ def collect_world_model_transitions(
         st = eng.init_state()
         s_list, a_list, r_list, ns_list = [], [], [], []
         prev_J = float(eng.compute_metrics(st)["J"])
-        for _ in range(min(max_steps, eng.horizon)):
+        for t in range(min(max_steps, eng.horizon)):
             s_vec = extract_summary_vector(eng, st, arr)
             acts, _ = tuned_heuristic_actions(eng, st, arr, max_candidates=max_c)
+            if eps_explore > 0.0 and st.units:
+                cands = build_candidate_segments(eng, st, arr, max_candidates=max_c)
+                probed: list[dict[str, Any]] = []
+                for ui, u in enumerate(st.units):
+                    if uniform01(eng.seed, u.unit_id, t, stream_id=801) < eps_explore:
+                        fm = action_feasibility_mask(eng, st, ui, cands)
+                        feas = [int(i) for i in np.argwhere(fm).ravel()]
+                        if feas:
+                            pick = feas[int(uniform01(eng.seed, u.unit_id, t, stream_id=802) * len(feas)) % len(feas)]
+                            probed.append(candidate_to_action(u.unit_id, cands[pick]))
+                            continue
+                    probed.append(acts[ui])
+                acts, _ = enforce_safety_gates(eng, st, probed)
             a_vec = encode_actions_vector(acts, eng.rows, eng.cols)
             nxt, _ = eng.step(st, acts, record_history=False)
             ns_vec = extract_summary_vector(eng, nxt, arr)
@@ -158,14 +173,15 @@ def collect_world_model_transitions(
             ns_list.append(ns_vec)
             prev_J = cur_J
             st = nxt
-        trajs.append(
-            {
-                "s": np.stack(s_list, axis=0),
-                "a": np.stack(a_list, axis=0),
-                "r": np.asarray(r_list, dtype=np.float32),
-                "ns": np.stack(ns_list, axis=0),
-            }
-        )
+        if s_list:
+            trajs.append(
+                {
+                    "s": np.stack(s_list, axis=0),
+                    "a": np.stack(a_list, axis=0),
+                    "r": np.asarray(r_list, dtype=np.float32),
+                    "ns": np.stack(ns_list, axis=0),
+                }
+            )
     return trajs
 
 
@@ -178,6 +194,12 @@ def train_world_model(
     device: torch.device,
     seed: int = 0,
 ) -> tuple[torch.optim.Optimizer, list[float]]:
+    if not trajs:
+        raise ValueError("Cannot train LatentWorldModel on empty trajectories")
+    if int(batch_size) <= 0:
+        raise ValueError(f"batch_size must be positive, got {batch_size}")
+    if int(epochs) <= 0:
+        raise ValueError(f"epochs must be positive, got {epochs}")
     s_all = np.concatenate([t["s"] for t in trajs], axis=0)
     a_all = np.concatenate([t["a"] for t in trajs], axis=0)
     r_all = np.concatenate([t["r"] for t in trajs], axis=0)

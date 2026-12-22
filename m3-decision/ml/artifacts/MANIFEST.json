@@ -1,89 +1,121 @@
 {
   "baselines": {
     "full_rollout": {
-      "cvar_025_J": 68.4828,
+      "cvar_025_J": 160.0228,
       "fallbacks": 0,
       "gate_violations": 0,
-      "mean_J": 23.0057,
-      "p50_latency_ms": 8.476,
-      "p95_latency_ms": 61.576,
+      "mean_J": 56.6552,
+      "p50_latency_ms": 2.162,
+      "p95_latency_ms": 20.003,
       "per_scenario_J": [
-        136.6833,
-        0.2589,
-        0.2822,
-        0.2756,
-        0.27,
-        0.2644
+        299.8366,
+        0.8989,
+        20.209,
+        8.3251,
+        0.91,
+        9.7516
       ],
-      "std_J": 50.8381,
-      "worst_J": 136.6833
+      "std_J": 108.9477,
+      "worst_J": 299.8366
     },
     "tuned_heuristic": {
-      "cvar_025_J": 248.4314,
+      "cvar_025_J": 242.5296,
       "fallbacks": 0,
       "gate_violations": 0,
-      "mean_J": 101.2908,
-      "p50_latency_ms": 0.744,
-      "p95_latency_ms": 3.827,
+      "mean_J": 100.0208,
+      "p50_latency_ms": 0.249,
+      "p95_latency_ms": 0.9,
       "per_scenario_J": [
-        366.6094,
-        0.2589,
-        0.2822,
-        130.2533,
-        1.076,
-        109.2651
+        304.7368,
+        0.8989,
+        20.3055,
+        92.145,
+        1.716,
+        180.3225
       ],
-      "std_J": 130.2239,
-      "worst_J": 366.6094
+      "std_J": 111.2524,
+      "worst_J": 304.7368
     }
   },
   "compute_tier": "T0",
-  "config_hash": "625d5302716e381c5aa0e16d500df222e52f48a6ce65e3bc1bad38c5cb641c20",
-  "git_sha": "8d3eff9",
+  "config_hash": "70989b6d49a5e376bb686acb3bca1878f5f8b78ee29f59c30053fe8f631ace80",
+  "git_sha": "e21d7f5-dirty",
+  "ood_detector": {
+    "max_z_threshold": 5.559406184050077,
+    "mean": [
+      0.0352957583963871,
+      0.05834263563156128,
+      0.0165550597012043,
+      0.7987351417541504,
+      0.234375,
+      0.703125,
+      0.2579001188278198,
+      0.07594788074493408,
+      0.027915513142943382,
+      0.344650536775589,
+      0.4684678614139557,
+      0.07306642085313797
+    ],
+    "mean_z2_threshold": 6.0,
+    "std": [
+      0.04768942669034004,
+      0.09620065987110138,
+      0.019594568759202957,
+      0.2175617665052414,
+      0.29349228739738464,
+      0.28254908323287964,
+      0.0834730714559555,
+      0.7260627150535583,
+      0.6828510761260986,
+      0.10085990279912949,
+      0.13618706166744232,
+      0.0907474085688591
+    ]
+  },
   "schema": "witness_m3_ml_manifest_v1",
   "survival": [
     {
       "baseline": "tuned_heuristic",
-      "baseline_J": 101.2908,
-      "cvar_025_J": 197.0823,
+      "baseline_J": 100.0208,
+      "cvar_025_J": 210.708,
       "gate_violations": 0,
-      "mean_J": 66.289,
+      "mean_J": 75.6831,
       "model": "Model 8: AlphaFire",
       "status": "SURVIVE"
     },
     {
       "baseline": "heuristic+persist",
-      "baseline_J": 101.2908,
-      "cvar_025_J": 160.642,
+      "baseline_J": 100.0208,
+      "cvar_025_J": 393.6227,
       "gate_violations": 0,
-      "mean_J": 53.8089,
+      "mean_J": 257.9428,
       "model": "Model 9: World Model",
-      "status": "SURVIVE"
-    },
-    {
-      "baseline": "uniform_alphafire",
-      "baseline_J": 58.7294,
-      "cvar_025_J": 197.3707,
-      "gate_violations": 0,
-      "mean_J": 66.4675,
-      "model": "Model 10: Adversarial",
       "status": "KILL/MARGINAL"
     },
     {
-      "baseline": "tuned_heuristic",
-      "baseline_J": 101.2908,
-      "cvar_025_J": 183.536,
+      "baseline": "uniform_alphafire",
+      "baseline_J": 279.0724,
+      "cvar_025_J": 425.4925,
       "gate_violations": 0,
-      "mean_J": 61.5411,
+      "mean_J": 262.3982,
+      "model": "Model 10: Adversarial",
+      "status": "SURVIVE"
+    },
+    {
+      "baseline": "tuned_heuristic",
+      "baseline_J": 100.0208,
+      "cvar_025_J": 168.3308,
+      "gate_violations": 0,
+      "mean_J": 59.7454,
       "model": "Model 11: MAPPO (cmp)",
       "status": "SURVIVE"
     },
     {
       "baseline": "alphafire_teacher",
-      "baseline_J": 66.289,
-      "cvar_025_J": 197.0823,
+      "baseline_J": 75.6831,
+      "cvar_025_J": 210.708,
       "gate_violations": 0,
-      "mean_J": 66.438,
+      "mean_J": 75.6831,
       "model": "S7: Distilled Policy",
       "status": "SURVIVE"
     }
@@ -92,43 +124,43 @@
   "weights": [
     {
       "path": "alphafire.pt",
-      "sha256": "a4cb551336182d0a5d75bbd58108f25af98804bd2f307ce5a6f6bb24fe5747ea"
+      "sha256": "3991a9320f5d25b4f37fa4978c2873ec87d570deb1893208aa7dfc7ec43fe8f3"
     },
     {
       "path": "alphafire.onnx",
-      "sha256": "5bb2fca11835136beb61b263356358296a46e7ea39e90f1ccfb617a16f5017e4"
+      "sha256": "c32f571305a59d8903ed39ec307973906a2031a0b2afe727641040f374244fcb"
     },
     {
       "path": "world_model.pt",
-      "sha256": "9bb3974a5ac8fcc80011e762ef4db0f1e3d92d891d62e3f4d722033119810b7f"
+      "sha256": "98699d5a6989ace069af8b3c8b857973950c7b0352053bc4bea0941d598acdea"
     },
     {
       "path": "world_model.onnx",
-      "sha256": "4169be8477a959e4d74d5132524225c4aa1d5e68fbf51ace018428d560a28007"
+      "sha256": "6d688f10bd9b143ec402bcc6747d6782b1e1a161d8f8e1e263dffb358007f8a9"
     },
     {
       "path": "alphafire_adversarial.pt",
-      "sha256": "b67c39e0f32179f9a5755fa89fa336a974fed9c2840f65f10356d51c59dfb1d2"
+      "sha256": "92ee89313251cb3da09d1fef12483f5659a304707e0a69af32beb04ed1d23ede"
     },
     {
       "path": "alphafire_adversarial.onnx",
-      "sha256": "3269d6edfecc752b605a83687aacd15baf5b7e35288a79d23a51f9b6e713d471"
+      "sha256": "868ad77592e04fa337cb2d87a918c9b7e231cb2ab1029295c288dc88a1f8c807"
     },
     {
       "path": "mappo.pt",
-      "sha256": "287b4ce3bf84c3ae1faec806a4863e8031a74f3ae8213122bbaa75709e47a72f"
+      "sha256": "318ba036418c516acc8dcde3b75c590c77f0435c77769baa8040985e0c79600a"
     },
     {
       "path": "mappo.onnx",
-      "sha256": "e266aa77b2288339090aa4a85af7ce6e777e8a9b6c345e0d636f3fa0d321c669"
+      "sha256": "aa05a30b4116dd498491bc6d3a484c399880b3949febd6dbc671c58c3ac10b89"
     },
     {
       "path": "distilled_policy.pt",
-      "sha256": "908347ae7ac6288e908342b0c8813465ee0a118622967b6c2cddeaa25f96a2ca"
+      "sha256": "3c42d2bfdb9843f35f3e6a8b7ed8bc3f2b8214b1313e12f258eb1f3e78193c3f"
     },
     {
       "path": "distilled_policy.onnx",
-      "sha256": "979d00fec9499618472d348bfaa5d65359781d7dc15dc08f5695da35fe1cfdba"
+      "sha256": "10743b5a9f1c12477087603ac78a6f54ad594f910a378680cadbfa0359e1f3eb"
     }
   ],
   "weights_dir": "work/weights"

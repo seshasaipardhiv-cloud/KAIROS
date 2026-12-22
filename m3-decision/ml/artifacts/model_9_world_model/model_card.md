@@ -2,10 +2,10 @@
 
 - **Provenance tag:** `simulated-trained`
 - **Compute tier:** `T0` (`device=cpu`)
-- **Git SHA:** `8d3eff9`
-- **Config hash:** `625d5302716e381c5aa0e16d500df222e52f48a6ce65e3bc1bad38c5cb641c20`
-- **Params:** `4045` | **Forward FLOPs:** `7744` | **Wall time (s):** `1.208`
-- **ONNX parity max abs diff:** `7.152557373046875e-07` (`runtime=onnxruntime_cpu`)
+- **Git SHA:** `e21d7f5-dirty`
+- **Config hash:** `70989b6d49a5e376bb686acb3bca1878f5f8b78ee29f59c30053fe8f631ace80`
+- **Params:** `4045` | **Forward FLOPs:** `7744` | **Wall time (s):** `1.038`
+- **ONNX parity max abs diff:** `9.5367431640625e-07` (`runtime=onnxruntime_cpu`)
 - **Safety gate bypass:** Never (all actions pass `safety.enforce_safety_gates`)
 - **OOD fallback:** Deterministic `tuned_heuristic_actions`
 
@@ -13,23 +13,23 @@
 
 | Metric | Value |
 | --- | --- |
-| `cvar_025_J` | `160.642` |
+| `cvar_025_J` | `393.6227` |
 | `drift_resync_triggered` | `True` |
 | `gate_violations` | `0` |
-| `heuristic_mean_J` | `101.2908` |
-| `horizon_1_mse` | `0.037386` |
-| `mean_J` | `53.8089` |
-| `p95_latency_ms` | `28.63` |
-| `persistence_h1_mse` | `0.061113` |
-| `survives_kill_criteria` | `True` |
+| `heuristic_mean_J` | `100.0208` |
+| `horizon_1_mse` | `0.041639` |
+| `mean_J` | `257.9428` |
+| `p95_latency_ms` | `19.608` |
+| `persistence_h1_mse` | `0.061104` |
+| `survives_kill_criteria` | `False` |
 | `tag` | `simulated-trained` |
 
 ## Ablation Table
 
 | variant | h1_mse | mean_J |
 | --- | --- | --- |
-| persistence_h1 | 0.061113 | 101.2908 |
-| world_model_cem_mpc | 0.037386 | 53.8089 |
+| persistence_h1 | 0.061104 | 100.0208 |
+| world_model_cem_mpc | 0.041639 | 257.9428 |
 
 ## Artifacts
 

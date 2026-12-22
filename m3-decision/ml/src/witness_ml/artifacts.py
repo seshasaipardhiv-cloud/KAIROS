@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import csv
 import json
+import textwrap
 from pathlib import Path
 from typing import Any
 
@@ -40,11 +41,11 @@ def save_calibration_plot(
             hi = lo + 1.0
         ax.plot([lo, hi], [lo, hi], "--", color="#718096", label="Ideal diagonal")
         ax.plot(xs, ys, "o-", color="#2b6cb0", label="Measured")
-    ax.set_title(title)
-    ax.set_xlabel(xlabel)
-    ax.set_ylabel(ylabel)
+    ax.set_title(textwrap.fill(title, width=48), fontsize=9)
+    ax.set_xlabel(xlabel, fontsize=9)
+    ax.set_ylabel(ylabel, fontsize=9)
     ax.grid(True, alpha=0.3)
-    ax.legend(loc="best")
+    ax.legend(loc="best", fontsize=8)
     fig.tight_layout()
     fig.savefig(out_path, dpi=120)
     plt.close(fig)
@@ -63,9 +64,9 @@ def save_scaling_plot(
     fig, ax = plt.subplots(figsize=(5.2, 3.8))
     if sizes and values:
         ax.plot(sizes, values, "s-", color="#2f855a", linewidth=2)
-    ax.set_title(title)
-    ax.set_xlabel(xlabel)
-    ax.set_ylabel(ylabel)
+    ax.set_title(textwrap.fill(title, width=48), fontsize=9)
+    ax.set_xlabel(xlabel, fontsize=9)
+    ax.set_ylabel(ylabel, fontsize=9)
     ax.grid(True, alpha=0.3)
     fig.tight_layout()
     fig.savefig(out_path, dpi=120)
@@ -148,16 +149,20 @@ def write_model_bundle(
     if ab_md_lines:
         lines.extend(["", "## Ablation Table", "", *ab_md_lines])
 
+    artifact_items = [
+        "- `train_manifest.json`",
+        "- `metrics.json`",
+        "- `calibration.png`",
+        "- `scaling_curve.json` & `scaling_curve.png`",
+    ]
+    if ablation_rows:
+        artifact_items.insert(3, "- `ablation.csv`")
     lines.extend(
         [
             "",
             "## Artifacts",
             "",
-            "- `train_manifest.json`",
-            "- `metrics.json`",
-            "- `calibration.png`",
-            "- `ablation.csv`",
-            "- `scaling_curve.json` & `scaling_curve.png`",
+            *artifact_items,
             "",
             "## Limitations & Assumptions",
             "",

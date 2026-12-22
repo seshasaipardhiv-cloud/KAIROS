@@ -22,12 +22,13 @@ class OODDetector:
         features: np.ndarray,
         quantile: float = 0.995,
         margin: float = 1.5,
+        min_std: float = 1e-3,
     ) -> "OODDetector":
         x = np.asarray(features, dtype=np.float64)
         if x.ndim == 1:
             x = x.reshape(1, -1)
         mu = np.mean(x, axis=0)
-        sd = np.maximum(np.std(x, axis=0), 1e-4)
+        sd = np.maximum(np.std(x, axis=0), max(float(min_std), 1e-6))
         z = np.abs((x - mu) / sd)
         max_z = np.max(z, axis=1)
         mean_z2 = np.mean(z ** 2, axis=1)

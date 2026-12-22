@@ -6,10 +6,10 @@
     16
   ],
   "values": [
-    0.175207,
-    0.101563,
-    0.044226,
-    0.037228
+    0.183276,
+    0.082061,
+    0.050489,
+    0.040937
   ],
   "xlabel": "Training trajectories",
   "ylabel": "Held-out horizon-1 MSE"

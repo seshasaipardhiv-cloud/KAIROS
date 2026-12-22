@@ -47,14 +47,21 @@ def load_tier_config(tier_or_path: str | Path = "T0") -> dict[str, Any]:
         cfg = yaml.safe_load(f)
     if not isinstance(cfg, dict) or "grid" not in cfg:
         raise ValueError(f"Invalid tier config at {path}")
-    # Assert scenario splits are strictly seed-disjoint
+    # Validate scenario splits, model dimensions, and positive numeric parameters
     sp = cfg.get("splits", {})
+    for req in ("train_seed_start", "train_count", "val_seed_start", "val_count", "eval_seed_start", "eval_count"):
+        if req not in sp:
+            raise ValueError(f"splits missing required key '{req}'")
+        if req.endswith("_count") and int(sp[req]) <= 0:
+            raise ValueError(f"splits.{req} must be positive, got {sp[req]!r}")
     ranges = [
         ("train", range(int(sp["train_seed_start"]), int(sp["train_seed_start"]) + int(sp["train_count"]))),
         ("val", range(int(sp["val_seed_start"]), int(sp["val_seed_start"]) + int(sp["val_count"]))),
         ("eval", range(int(sp["eval_seed_start"]), int(sp["eval_seed_start"]) + int(sp["eval_count"]))),
     ]
     if "stress_seed_start" in sp:
+        if "stress_count" not in sp:
+            raise ValueError("splits.stress_count is required when splits.stress_seed_start is set")
         s0 = int(sp["stress_seed_start"])
         s_cnt = int(sp["stress_count"])
         if s_cnt <= 0:
@@ -66,6 +73,22 @@ def load_tier_config(tier_or_path: str | Path = "T0") -> dict[str, Any]:
             n2, r2 = ranges[j]
             if set(r1) & set(r2):
                 raise ValueError(f"Split seed overlap detected between '{n1}' and '{n2}'")
+    sc = cfg.get("scenario", {})
+    for pos_key in ("horizon_steps", "max_units", "min_units", "max_candidates", "max_front_tokens", "j_scale", "max_move_cells_per_step"):
+        if pos_key in sc and float(sc[pos_key]) <= 0.0:
+            raise ValueError(f"scenario.{pos_key} must be positive, got {sc[pos_key]!r}")
+    mdl = cfg.get("model", {})
+    if "d_model" in mdl and "n_heads" in mdl:
+        if int(mdl["n_heads"]) <= 0 or int(mdl["d_model"]) % int(mdl["n_heads"]) != 0:
+            raise ValueError(f"model.d_model ({mdl['d_model']}) must be divisible by positive model.n_heads ({mdl['n_heads']})")
+    ev = cfg.get("eval", {})
+    if "eval_steps" in ev and int(ev["eval_steps"]) <= 0:
+        raise ValueError(f"eval.eval_steps must be positive, got {ev['eval_steps']!r}")
+    mp = cfg.get("mappo", {})
+    if "ppo_epochs" in mp and int(mp["ppo_epochs"]) <= 0:
+        raise ValueError(f"mappo.ppo_epochs must be positive, got {mp['ppo_epochs']!r}")
+    if "minibatch_size" in mp and int(mp["minibatch_size"]) <= 0:
+        raise ValueError(f"mappo.minibatch_size must be positive, got {mp['minibatch_size']!r}")
     return cfg
 
 

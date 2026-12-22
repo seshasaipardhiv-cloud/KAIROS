@@ -1,3 +1,3 @@
 variant,mean_J,p95_latency_ms
-alphafire_teacher,66.289,283.32
-distilled_with_fallback,66.438,233.762
+alphafire_teacher,75.6831,671.205
+distilled_with_fallback,75.6831,410.618
