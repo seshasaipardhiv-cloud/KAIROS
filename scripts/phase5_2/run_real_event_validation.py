@@ -244,7 +244,7 @@ def _run_m2_from_init_mask(
     if len(rr) > 120:
         pick = np.linspace(0, len(rr) - 1, 120).round().astype(int)
         rr, cc = rr[pick], cc[pick]
-    ign_list = [{"row": int(r), "col": int(c), "t_min": 0.0} for r, c in zip(rr.tolist(), cc.tolist())]
+    ign_list = [{"row": int(r), "col": int(c), "t_min": 0.0} for r, c in zip(rr.tolist(), cc.tolist(), strict=True)]
 
     ls_npy = {
         "elevation_m": _to_npy(np.full((H, W), 200.0, np.float32), "<f4"),
@@ -276,7 +276,7 @@ def _run_m2_from_init_mask(
     st = m2_engine.init(ls_npy, wx_npy, sc)
     # Mark interior cells of P_0 as already BURNED so spread originates cleanly at the perimeter!
     ir_l, ic_l = np.where(interior)
-    for r, c in zip(ir_l.tolist(), ic_l.tolist()):
+    for r, c in zip(ir_l.tolist(), ic_l.tolist(), strict=True):
         idx = r * W + c
         st.state[idx] = m2_engine.BURNED
         st.arrival_min[idx] = 0.0

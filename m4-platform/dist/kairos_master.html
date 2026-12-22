@@ -469,14 +469,14 @@
   </div>
   <section class="p51-grid">
     <div class="panel">
-      <div class="panel-head"><h2>M2 Rust Engine/Planner/Filter &amp; Track B S8 (0b62d78)</h2><span class="badge sim">SIMULATED</span></div>
+      <div class="panel-head"><h2>M2 Rust Engine/Planner/Filter &amp; Track B S8 (post-fix common window)</h2><span class="badge sim">SIMULATED</span></div>
       <div class="panel-body">
         <div class="sub" id="int-m2-meta">—</div>
         <table id="tbl-int-m2"><thead><tr><th>Metric (192 rows, 16×16)</th><th>Filter</th><th>No-Obs Base</th><th>Note</th></tr></thead><tbody></tbody></table>
       </div>
     </div>
     <div class="panel">
-      <div class="panel-head"><h2>M3 Audited Core (5cbf66e) &amp; ML T0 Regen (historical e21d7f5; superseded by c9366cb/MANIFEST.json)</h2><span class="badge sim">SIMULATED</span></div>
+      <div class="panel-head"><h2>M3 Audited Core (5cbf66e) &amp; ML T0 Regen (c9366cb / MANIFEST.json)</h2><span class="badge sim">SIMULATED</span></div>
       <div class="panel-body">
         <div class="sub" id="int-m3-meta">—</div>
         <table id="tbl-int-m3"><thead><tr><th>Model</th><th>Mean J</th><th>Base J</th><th>CVaR-25</th><th>Status</th></tr></thead><tbody></tbody></table>
@@ -1001,10 +1001,10 @@
       document.getElementById("int-m2-meta").textContent =
         `${m2.branch} @ ${m2.sha} (${m2.tags.join(", ")}) · Engine 64×64: ${m2.rust_engine_bench_ms} ms · Planner 32×32: ${m2.rust_planner_bench_ms} ms · Local Windows Cargo: ${m2.local_windows_cargo_available ? "YES" : "NO (Linux/CI)"}`;
       document.querySelector("#tbl-int-m2 tbody").innerHTML = [
-        ["Active IoU", m2.active_iou_filter_vs_base[0].toFixed(3), m2.active_iou_filter_vs_base[1].toFixed(3), "Improved"],
-        ["Brier Score (↓)", m2.brier_filter_vs_base[0].toFixed(4), m2.brier_filter_vs_base[1].toFixed(4), "Improved"],
-        ["10-bin ECE (↓)", m2.ece10_filter_vs_base[0].toFixed(4), m2.ece10_filter_vs_base[1].toFixed(4), "Improved"],
-        ["Arrival MAE (min, ↓)", m2.arrival_mae_min_filter_vs_base[0].toFixed(3), m2.arrival_mae_min_filter_vs_base[1].toFixed(3), "Worse 8/8 settings!"],
+        ["Active IoU", m2.active_iou_filter_vs_base[0].toFixed(3), m2.active_iou_filter_vs_base[1].toFixed(3), m2.active_iou_filter_vs_base[0] >= m2.active_iou_filter_vs_base[1] ? "Improved" : "Worse"],
+        ["Brier Score (↓)", m2.brier_filter_vs_base[0].toFixed(4), m2.brier_filter_vs_base[1].toFixed(4), m2.brier_filter_vs_base[0] <= m2.brier_filter_vs_base[1] ? "Improved" : "Worse (2×2 collapse)"],
+        ["10-bin ECE (↓)", m2.ece10_filter_vs_base[0].toFixed(4), m2.ece10_filter_vs_base[1].toFixed(4), m2.ece10_filter_vs_base[0] <= m2.ece10_filter_vs_base[1] ? "Improved" : "Worse (2×2 collapse)"],
+        ["Arrival MAE (min, ↓)", m2.arrival_mae_min_filter_vs_base[0].toFixed(3), m2.arrival_mae_min_filter_vs_base[1].toFixed(3), m2.arrival_mae_min_filter_vs_base[0] <= m2.arrival_mae_min_filter_vs_base[1] ? "Improved" : "Worse 8/8 settings!"],
         ["ESS < 0.1 warnings", m2.low_ess_runs_lt_0_1, "0/96", `${m2.resampling_events} resamplings`],
       ].map(([k, f, b, n]) => {
         const col = n.startsWith("Worse") ? "var(--red)" : (n === "Improved" ? "var(--green)" : "var(--amber)");

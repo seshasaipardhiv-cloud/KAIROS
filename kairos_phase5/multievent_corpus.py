@@ -213,7 +213,7 @@ def generate_single_event(
         sample_mask = rng.random((GRID_R, GRID_C)) < obs_prob
         # Guarantee slightly higher detection density on burning/recent front (realistic IR hotspot)
         rr_s, cc_s = np.where(sample_mask)
-        for r, c in zip(rr_s.tolist(), cc_s.tolist()):
+        for r, c in zip(rr_s.tolist(), cc_s.tolist(), strict=True):
             src = str(SOURCES[int(rng.integers(0, len(SOURCES)))])
             rel_base = SOURCE_RELIABILITY[src]
             # Sensor thermal signature mimicking Blackout statistics (burn ~0.78, cooled ~0.27, unburned ~0.18)

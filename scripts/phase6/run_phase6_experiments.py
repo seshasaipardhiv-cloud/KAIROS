@@ -552,7 +552,7 @@ def main() -> None:
         }
 
     # Paired bootstrap delta IoU (k_best minus raw) on PT eval=24
-    d_iou = [rk["pred_soft_iou"] - rr["pred_soft_iou"] for rk, rr in zip(pt_eval_k, pt_eval_raw)]
+    d_iou = [rk["pred_soft_iou"] - rr["pred_soft_iou"] for rk, rr in zip(pt_eval_k, pt_eval_raw, strict=True)]
     g2 = {
         "train_ros_sweep": sweep_train,
         "selected_k_ros_train_only": k_best,
@@ -666,7 +666,7 @@ def main() -> None:
                 "raw_lo": rr["q05_ha"], "raw_hi": rr["q95_ha"],
                 "cal_lo": r["q05_ha"], "cal_hi": r["q95_ha"],
             }
-            for r, rr in zip(pt_eval_k, pt_eval_raw)
+            for r, rr in zip(pt_eval_k, pt_eval_raw, strict=True)
         ],
     }
 

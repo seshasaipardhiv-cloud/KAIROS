@@ -154,7 +154,7 @@ def assign_units_hungarian(
 
     row_ind, col_ind = linear_sum_assignment(cost_mat)
     assignments: dict[str, DispatchTask] = {}
-    for r, c in zip(row_ind, col_ind):
+    for r, c in zip(row_ind, col_ind, strict=True):
         if int(c) < n_t and cost_mat[r, c] <= 0.0:
             assignments[units[int(r)].unit_id] = tasks[int(c)]
     return assignments

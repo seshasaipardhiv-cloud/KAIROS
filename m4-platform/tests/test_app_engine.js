@@ -81,10 +81,10 @@ const d10 = maxEastDist(r10);
 assert.ok(d10 > d6 + 1500, `expected 10 m/s (${d10}m) to spread meaningfully farther than 6 m/s (${d6}m)`);
 const expected6 = E.headSpread(2, 0.85, 0.08, 6.0, 90, 0, 0).rate * 120;
 const expected10 = E.headSpread(2, 0.85, 0.08, 10.0, 90, 0, 0).rate * 120;
-// Match M2 engine.py adaptive substep discrete propagation (3300m at 6 m/s, 5100m at 10 m/s)
-// instead of the old capped subN=2 result (1200m for both).
-assert.ok(Math.abs(d6 - 3300) <= 200, `6 m/s dist ${d6}m too far from M2 3300m`);
-assert.ok(Math.abs(d10 - 5100) <= 600, `10 m/s dist ${d10}m too far from M2 5100m`);
+// Match M2 engine.py adaptive substep discrete propagation (3400m at 6 m/s, 5600m at 10 m/s
+// after Rothermel net_load = w0*(1-S_T)) instead of the old capped subN=2 result (1200m for both).
+assert.strictEqual(d6, 3400, `6 m/s dist ${d6}m must match M2 engine.py 3400m`);
+assert.strictEqual(d10, 5600, `10 m/s dist ${d10}m must match M2 engine.py 5600m`);
 assert.ok(Math.abs((d10 / d6) - (expected10 / expected6)) < 0.08, `wind ratio mismatch: ${d10/d6} vs ${expected10/expected6}`);
 
 // 5. Primal vertex-cut solver: honest label, real travel+build+egress feasibility, extreme safety gating

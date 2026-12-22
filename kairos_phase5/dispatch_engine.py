@@ -99,7 +99,7 @@ def _pick_tasks_for_policy(
     yy, xx = np.mgrid[0:H, 0:W]
     asset_field = np.zeros((H, W), dtype=np.float32)
     ar_l, ac_l = np.where(assets > 0)
-    for ar, ac, av in zip(ar_l.tolist(), ac_l.tolist(), assets[ar_l, ac_l].tolist()):
+    for ar, ac, av in zip(ar_l.tolist(), ac_l.tolist(), assets[ar_l, ac_l].tolist(), strict=True):
         d = np.hypot(yy - ar, xx - ac)
         asset_field += float(av) * np.exp(-d / 4.5).astype(np.float32)
     if asset_field.max() > 0:

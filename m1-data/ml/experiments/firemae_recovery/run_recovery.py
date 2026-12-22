@@ -279,7 +279,7 @@ def _save_plots(
         ("arrival_mae_raw_base", "arrival_mae_v2", "Arrival-Time MAE (↓)"),
         ("regime_acc_raw_base", "regime_acc_v2", "Regime Acc (↑)"),
     ]
-    for ax, (kb, kv, ttl) in zip(axes, specs):
+    for ax, (kb, kv, ttl) in zip(axes, specs, strict=True):
         ax.plot(budgets, [probes[b][kb] for b in budgets], "o--", label="Raw summary", color="#7f8c8d")
         ax.plot(budgets, [probes[b][kv] for b in budgets], "o-", label="FireMAE v2", color="#1f7a5c")
         ax.set_title(ttl, fontsize=9)

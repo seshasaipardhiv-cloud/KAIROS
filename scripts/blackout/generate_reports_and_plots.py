@@ -258,7 +258,7 @@ def plot_delayed_evidence(inf_summary: dict[str, Any], thermal_df: pd.DataFrame)
 def plot_containment_overview(inf_summary: dict[str, Any]) -> None:
     fig, axes = plt.subplots(1, 3, figsize=(14, 4.7))
     fig.suptitle("Containment Recommendations at Cutoff t=42 (420 min, 6 Unchanged Supplied Units, North-Up)", fontsize=11.5, fontweight="bold")
-    for ax, scen in zip(axes, ["CAL01", "BLIND01", "BLIND02"]):
+    for ax, scen in zip(axes, ["CAL01", "BLIND01", "BLIND02"], strict=True):
         npz = np.load(PRED_DIR / scen / "checkpoint_42_probs.npz")
         risk = 0.5 * npz["newly_affected_30m_probability"] + 0.5 * npz["newly_affected_60m_probability"] + 0.4 * npz["burning_now_probability"]
         ax.imshow(np.flipud(risk), vmin=0, vmax=1.0, cmap="magma")

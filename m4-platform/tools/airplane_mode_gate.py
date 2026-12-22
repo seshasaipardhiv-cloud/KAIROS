@@ -54,7 +54,7 @@ def _run(cmd: list[str], cwd: Path) -> None:
 def main() -> int:
     with tempfile.TemporaryDirectory(prefix="witness_airplane_") as tmp:
         clone_dir = Path(tmp) / "KAIROS"
-        _run(["git", "clone", "--local", str(REPO_ROOT), str(clone_dir)], cwd=Path(tmp))
+        _run(["git", "clone", "--local", "--no-hardlinks", str(REPO_ROOT), str(clone_dir)], cwd=Path(tmp))
         m4 = clone_dir / "m4-platform"
         py = sys.executable
         _run([py, "fixtures/generate_fixtures.py", "--out", "fixtures/out"], cwd=m4)

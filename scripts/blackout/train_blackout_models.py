@@ -714,7 +714,7 @@ def train_transition_hazard(ht_df: pd.DataFrame) -> tuple[Any, dict[str, Any], d
     }
     if hasattr(final_base, "feature_importances_"):
         metrics["feature_importances"] = {
-            fn: round(float(imp), 5) for fn, imp in zip(feat_cols, final_base.feature_importances_)
+            fn: round(float(imp), 5) for fn, imp in zip(feat_cols, final_base.feature_importances_, strict=True)
         }
     print(f"    Selected={best_name} | PR-AUC={metrics['models_oof'][best_name]['pr_auc']} ROC-AUC={metrics['models_oof'][best_name]['roc_auc']} Brier={metrics['models_oof'][best_name]['brier']} ECE={metrics['models_oof'][best_name]['ece_10']}")
     return predict_fn, metrics, bundle
@@ -1297,8 +1297,8 @@ def train_models_2_and_3(
     torch.save({"state_dict": m3_cnn.state_dict(), "norm_stats": m3_norm, "feature_names": m3_names, "feature_idx": m3_idx}, m3_dir / "cnn_multihead.pt")
 
     # Feature importance summary (gain-agnostic split counts from LightGBM)
-    m2_imp_b = {n: int(v) for n, v in sorted(zip(m2_names, m2_lgb_b.feature_importances_), key=lambda kv: -kv[1])[:15]}
-    m3_imp_6 = {n: int(v) for n, v in sorted(zip(m3_names, m3_lgb_6.feature_importances_), key=lambda kv: -kv[1])[:15]}
+    m2_imp_b = {n: int(v) for n, v in sorted(zip(m2_names, m2_lgb_b.feature_importances_, strict=True), key=lambda kv: -kv[1])[:15]}
+    m3_imp_6 = {n: int(v) for n, v in sorted(zip(m3_names, m3_lgb_6.feature_importances_, strict=True), key=lambda kv: -kv[1])[:15]}
 
     # Print key headline held-out metrics
     for tname, key in [("burning_now", "burning_now"), ("affected_now", "affected_now"), ("new_affected_3", "new_affected_3"), ("new_affected_6", "new_affected_6")]:
