@@ -63,7 +63,7 @@ jobs:
       - name: Install m1-data/ml CPU dependencies
         run: |
           python3 -m pip install --disable-pip-version-check --index-url https://download.pytorch.org/whl/cpu "torch<2.15"
-          python3 -m pip install --disable-pip-version-check matplotlib
+          python3 -m pip install --disable-pip-version-check -r m1-data/ml/requirements.txt
       - name: Run m1-data/ml tests (offline)
         run: make -C m1-data/ml test
       - name: Run m1-data/ml conformance (offline)
@@ -109,8 +109,8 @@ jobs:
       - name: Build and test Rust witness-cut solver
         working-directory: m3-decision/rust
         run: |
-          cargo test
-          cargo build --release
+          cargo test --offline --locked
+          cargo build --release --offline --locked
       - name: Install m3-decision core Python dependencies
         run: python3 -m pip install --disable-pip-version-check -r m3-decision/requirements.txt pytest
       - name: Run m3-decision tests (offline)
@@ -222,7 +222,10 @@ jobs:
           ]
           files = subprocess.check_output(["git", "ls-files"], text=True).splitlines()
           # Third-party vendored proptest regex test fixtures (click_1 / raven_0), not secrets.
-          allowlist = {"m2-physics/vendor/proptest-1.12.0/src/regex-contrib/crates_regex.rs"}
+          allowlist = {
+              "m2-physics/vendor/proptest-1.12.0/src/regex-contrib/crates_regex.rs",
+              "m3-decision/rust/vendor/proptest-1.12.0/src/regex-contrib/crates_regex.rs",
+          }
           hits = []
           for f in files:
               if f in allowlist:

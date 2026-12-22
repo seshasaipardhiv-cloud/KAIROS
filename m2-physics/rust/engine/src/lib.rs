@@ -679,6 +679,20 @@ fn ignite(state: &mut SimulationState, cell: usize, time: f64) -> EngineResult<(
     Ok(())
 }
 
+/// Activate any scheduled ignitions with `t_min <= 0.0` without advancing tick 0.
+pub fn ignite_initial(state: &mut SimulationState) -> EngineResult<()> {
+    let due: Vec<(usize, f64)> = state
+        .ignitions
+        .iter()
+        .filter(|ignition| ignition.time <= 0.0)
+        .map(|ignition| (ignition.cell, ignition.time))
+        .collect();
+    for (cell, time) in due {
+        ignite(state, cell, time)?;
+    }
+    Ok(())
+}
+
 fn action_cells(action: &serde_json::Value, rows: usize, cols: usize) -> EngineResult<Vec<usize>> {
     let Some(cells) = action.get("cells") else { return Ok(Vec::new()) };
     let cells = cells.as_array().ok_or_else(|| "action.cells must be an array".to_owned())?;

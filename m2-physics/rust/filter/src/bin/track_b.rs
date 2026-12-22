@@ -2,7 +2,7 @@ use std::collections::{BTreeMap, HashMap};
 use std::fs;
 use std::path::{Path, PathBuf};
 
-use m2_engine::{BURNING, NpyArray, SimulationState, init, normal, step, uniform};
+use m2_engine::{BURNING, NpyArray, SimulationState, ignite_initial, init, normal, step, uniform};
 use m2_filter::{BlockAverageStub, FilterConfig, FireModel, Observation, Operator, SensorConfig, run_filter};
 use serde_json::{Value, json};
 
@@ -11,7 +11,7 @@ const STREAM_TRUTH_DIRECTION: u64 = 0x4d32_5402;
 const STREAM_PRIOR_SPEED: u64 = 0x4d32_5001;
 const STREAM_PRIOR_DIRECTION: u64 = 0x4d32_5002;
 const STREAM_CLOUD_GAP: u64 = 0x4d32_4301;
-const METRICS_HEADER: &str = "setting_id,coarse_block_cells,delivery_latency_min,cloud_gap_probability,arm,seed,active_iou_mean,arrival_mae_min,arrival_missed_fraction,truth_reached_cells,brier_score,ece_10_bin,ess_min_fraction,ess_mean_fraction,ess_below_0_1_frames,resampling_events,scheduled_frames,sensor_frames_available,low_ess_warning\n";
+const METRICS_HEADER: &str = "setting_id,coarse_block_cells,delivery_latency_min,cloud_gap_probability,arm,seed,active_iou_mean,arrival_mae_min,arrival_mae_quantized_min,arrival_missed_fraction,truth_reached_cells,brier_score,ece_10_bin,ess_min_fraction,ess_mean_fraction,ess_below_0_1_frames,resampling_events,scheduled_frames,sensor_frames_available,low_ess_warning\n";
 
 #[derive(Clone, Debug)]
 struct ExperimentConfig {
@@ -52,7 +52,10 @@ impl EngineParticle {
         scenario: &Value,
         dt_min: f64,
     ) -> Result<Self, String> {
-        let state = init(landscape, weather, scenario)?;
+        let mut state = init(landscape, weather, scenario)?;
+        // Activate t=0 ignitions so step(0.0) exposes the true initial burning state
+        // instead of returning an empty mask until tick 0 completes at t=dt_min.
+        ignite_initial(&mut state)?;
         let weather_times_min = weather
             .get("t_min")
             .ok_or_else(|| "weather is missing t_min".to_owned())?
@@ -99,6 +102,7 @@ impl FireModel for EngineParticle {
 struct RunMetrics {
     active_iou_mean: f64,
     arrival_mae_min: f64,
+    arrival_mae_quantized_min: f64,
     arrival_missed_fraction: f64,
     truth_reached_cells: usize,
     brier_score: f64,
@@ -281,7 +285,6 @@ fn run_campaign(
                     let observations = make_observations(
                         config,
                         seed,
-                        coarse_block,
                         cloud_gap_probability,
                         &sensor,
                         &truth_masks,
@@ -479,7 +482,6 @@ fn truth_reference(
 fn make_observations<O: Operator>(
     config: &ExperimentConfig,
     seed: u64,
-    coarse_block: usize,
     cloud_gap_probability: f64,
     sensor: &SensorConfig,
     truth_masks: &BTreeMap<i64, Vec<bool>>,
@@ -535,11 +537,29 @@ fn measure(
     {
         return Err("filter output or truth arrays have inconsistent shapes".to_owned());
     }
+    // Evaluate latency=0 and latency=10 on the exact same common delivery window
+    // [max_latency, (weather_intervals - 1) * dt_min] so neither arm gains extra frames.
+    let eval_start = config
+        .latencies_min
+        .iter()
+        .copied()
+        .fold(0.0_f64, f64::max);
+    let eval_end = (config.weather_intervals.saturating_sub(1)) as f64 * config.dt_min;
+    let eval_frames: Vec<(usize, f64)> = output
+        .delivery_times_min
+        .iter()
+        .copied()
+        .enumerate()
+        .filter(|(_, t)| *t >= eval_start - 1e-9 && *t <= eval_end + 1e-9)
+        .collect();
+    if eval_frames.is_empty() {
+        return Err("filter emitted no evaluable delivery frames in common window".to_owned());
+    }
     let mut iou_sum = 0.0;
     let mut brier_sum = 0.0;
     let mut scored_cells = 0usize;
     let mut bins = vec![(0.0_f64, 0.0_f64, 0usize); 10];
-    for (frame, time) in output.delivery_times_min.iter().enumerate() {
+    for &(frame, time) in &eval_frames {
         let truth = truth_masks
             .get(&(time.round() as i64))
             .ok_or_else(|| format!("no truth state for delivery time {time}"))?;
@@ -556,7 +576,7 @@ fn measure(
             scored_cells += 1;
         }
     }
-    if output.delivery_times_min.is_empty() || scored_cells == 0 {
+    if scored_cells == 0 {
         return Err("filter emitted no evaluable delivery frames".to_owned());
     }
 
@@ -569,39 +589,58 @@ fn measure(
         })
         .sum::<f64>();
     let mut arrival_absolute_error = 0.0;
+    let mut arrival_quantized_error = 0.0;
     let mut truth_reached_cells = 0usize;
     let mut missed_cells = 0usize;
     let miss_penalty_min = (config.weather_intervals as f64 + 1.0) * config.dt_min;
     for (index, truth_time) in truth_arrival.iter().enumerate() {
-        if !truth_time.is_finite() {
+        if !truth_time.is_finite() || *truth_time > eval_end + 1e-9 {
             continue;
         }
         truth_reached_cells += 1;
-        let estimated = output.arrival_min[index] as f64;
-        if estimated.is_finite() {
+        // Quantize continuous truth arrival onto the same delivery-time grid as filter output.
+        let truth_quantized = eval_frames
+            .iter()
+            .map(|(_, t)| *t)
+            .find(|t| *t >= *truth_time - 1e-9)
+            .unwrap_or(eval_end);
+        let raw_estimated = output.arrival_min[index] as f64;
+        if raw_estimated.is_finite() && raw_estimated <= eval_end + 1e-9 {
+            let estimated = raw_estimated.max(eval_start);
             arrival_absolute_error += (estimated - truth_time).abs();
+            arrival_quantized_error += (estimated - truth_quantized).abs();
         } else {
             missed_cells += 1;
             arrival_absolute_error += (miss_penalty_min - truth_time).max(0.0);
+            arrival_quantized_error += (miss_penalty_min - truth_quantized).max(0.0);
         }
     }
     if truth_reached_cells == 0 {
         return Err("truth fire did not reach any cell".to_owned());
     }
-    let ess_min = output.ess.iter().copied().fold(f32::INFINITY, f32::min) as f64;
-    let ess_mean = output.ess.iter().map(|value| *value as f64).sum::<f64>()
-        / output.ess.len() as f64;
+    let ess_min = eval_frames
+        .iter()
+        .map(|(frame, _)| output.ess[*frame])
+        .fold(f32::INFINITY, f32::min) as f64;
+    let ess_mean = eval_frames
+        .iter()
+        .map(|(frame, _)| output.ess[*frame] as f64)
+        .sum::<f64>()
+        / eval_frames.len() as f64;
     let ess_min_fraction = ess_min / config.ensemble_members as f64;
     let ess_mean_fraction = ess_mean / config.ensemble_members as f64;
-    let ess_below_0_1_frames = output
-        .ess
+    let ess_below_0_1_frames = eval_frames
         .iter()
-        .filter(|value| **value < 0.1 * config.ensemble_members as f32)
+        .filter(|(frame, _)| output.ess[*frame] < 0.1 * config.ensemble_members as f32)
         .count();
-    let resampling_events = output.resampled.iter().filter(|value| **value != 0).count();
+    let resampling_events = eval_frames
+        .iter()
+        .filter(|(frame, _)| output.resampled[*frame] != 0)
+        .count();
     Ok(RunMetrics {
-        active_iou_mean: iou_sum / output.delivery_times_min.len() as f64,
+        active_iou_mean: iou_sum / eval_frames.len() as f64,
         arrival_mae_min: arrival_absolute_error / truth_reached_cells as f64,
+        arrival_mae_quantized_min: arrival_quantized_error / truth_reached_cells as f64,
         arrival_missed_fraction: missed_cells as f64 / truth_reached_cells as f64,
         truth_reached_cells,
         brier_score: brier_sum / scored_cells as f64,
@@ -639,9 +678,10 @@ fn write_results(
     for (setting, block, latency, gap, seed, arm, metrics) in rows {
         let low_ess_warning = metrics.ess_below_0_1_frames > 0;
         detail.push_str(&format!(
-            "{setting},{block},{latency:.1},{gap:.1},{arm},{seed},{:.6},{:.6},{:.6},{},{:.6},{:.6},{:.6},{:.6},{},{},{},{},{}\n",
+            "{setting},{block},{latency:.1},{gap:.1},{arm},{seed},{:.6},{:.6},{:.6},{:.6},{},{:.6},{:.6},{:.6},{:.6},{},{},{},{},{}\n",
             metrics.active_iou_mean,
             metrics.arrival_mae_min,
+            metrics.arrival_mae_quantized_min,
             metrics.arrival_missed_fraction,
             metrics.truth_reached_cells,
             metrics.brier_score,
@@ -666,7 +706,7 @@ fn write_results(
             .push(metrics);
     }
     let mut summary = String::from(
-        "setting_id,coarse_block_cells,delivery_latency_min,cloud_gap_probability,arm,seed_count,active_iou_mean,arrival_mae_min,arrival_missed_fraction,brier_score,ece_10_bin,ess_min_fraction_mean,ess_mean_fraction_mean,runs_with_low_ess,resampling_events_mean\n",
+        "setting_id,coarse_block_cells,delivery_latency_min,cloud_gap_probability,arm,seed_count,active_iou_mean,arrival_mae_min,arrival_mae_quantized_min,arrival_missed_fraction,brier_score,ece_10_bin,ess_min_fraction_mean,ess_mean_fraction_mean,runs_with_low_ess,resampling_events_mean\n",
     );
     for ((setting, arm), group) in groups {
         let block = if setting & 4 == 0 { 2 } else { 4 };
@@ -680,10 +720,11 @@ fn write_results(
             .filter(|metrics| metrics.ess_below_0_1_frames > 0)
             .count();
         summary.push_str(&format!(
-            "{setting},{block},{latency:.1},{gap:.1},{arm},{},{:.6},{:.6},{:.6},{:.6},{:.6},{:.6},{:.6},{},{:.6}\n",
+            "{setting},{block},{latency:.1},{gap:.1},{arm},{},{:.6},{:.6},{:.6},{:.6},{:.6},{:.6},{:.6},{:.6},{},{:.6}\n",
             group.len(),
             mean(|metrics| metrics.active_iou_mean),
             mean(|metrics| metrics.arrival_mae_min),
+            mean(|metrics| metrics.arrival_mae_quantized_min),
             mean(|metrics| metrics.arrival_missed_fraction),
             mean(|metrics| metrics.brier_score),
             mean(|metrics| metrics.ece_10_bin),
@@ -843,11 +884,112 @@ mod tests {
         .unwrap();
         assert_eq!(metrics.active_iou_mean, 1.0);
         assert_eq!(metrics.arrival_mae_min, 66.0);
+        assert_eq!(metrics.arrival_mae_quantized_min, 60.0);
         assert_eq!(metrics.arrival_missed_fraction, 1.0);
         assert!((metrics.brier_score - 0.04).abs() < 1e-6);
         assert!((metrics.ece_10_bin - 0.2).abs() < 1e-6);
         assert_eq!(metrics.ess_min_fraction, 0.0625);
         assert_eq!(metrics.ess_below_0_1_frames, 1);
         assert_eq!(metrics.resampling_events, 1);
+    }
+
+    #[test]
+    fn engine_particle_activates_t0_ignition_without_advancing_tick_zero() {
+        let config = ExperimentConfig {
+            coarse_blocks: vec![2, 4],
+            latencies_min: vec![0.0, 10.0],
+            cloud_gap_probabilities: vec![0.0, 0.5],
+            seeds: (31_001..31_013).collect(),
+            rows: 8,
+            cols: 8,
+            cell_m: 10.0,
+            dt_min: 10.0,
+            weather_intervals: 3,
+            ensemble_members: 4,
+            burn_duration_min: 30.0,
+            base_wind_speed_ms: 2.0,
+            truth_wind_speed_sigma_ms: 0.4,
+            prior_wind_speed_sigma_ms: 0.6,
+            truth_wind_direction_sigma_deg: 15.0,
+            prior_wind_direction_sigma_deg: 20.0,
+            observation_sigma: 0.15,
+            resample_threshold_fraction: 0.5,
+        };
+        let (landscape, weather, scenario) = make_world(&config, 31_001).unwrap();
+        let mut particle = EngineParticle::new(&landscape, &weather, &scenario, config.dt_min).unwrap();
+        particle.step(0.0).unwrap();
+        let ign_idx = (config.rows / 2) * config.cols + (config.cols / 2);
+        assert!(particle.fine_active_mask()[ign_idx], "ignition cell must be active at t=0.0");
+        assert_eq!(particle.next_tick, 0, "step(0.0) must not advance tick 0");
+        assert_eq!(particle.state.arrival_min[ign_idx], 0.0);
+    }
+
+    #[test]
+    fn measure_scores_latency_0_and_10_on_common_window() {
+        let config = ExperimentConfig {
+            coarse_blocks: vec![2, 4],
+            latencies_min: vec![0.0, 10.0],
+            cloud_gap_probabilities: vec![0.0, 0.5],
+            seeds: (31_001..31_013).collect(),
+            rows: 1,
+            cols: 2,
+            cell_m: 10.0,
+            dt_min: 10.0,
+            weather_intervals: 3,
+            ensemble_members: 4,
+            burn_duration_min: 30.0,
+            base_wind_speed_ms: 2.0,
+            truth_wind_speed_sigma_ms: 0.4,
+            prior_wind_speed_sigma_ms: 0.6,
+            truth_wind_direction_sigma_deg: 15.0,
+            prior_wind_direction_sigma_deg: 20.0,
+            observation_sigma: 0.15,
+            resample_threshold_fraction: 0.5,
+        };
+        // Common window is [10.0, 20.0]. Extra t=0.0 (lat=0) or t=30.0 (lat=10) must be excluded.
+        let truth_masks = BTreeMap::from([
+            (0, vec![true, false]),
+            (10, vec![true, false]),
+            (20, vec![true, true]),
+            (30, vec![true, true]),
+        ]);
+        let truth_arrival = [0.0, 14.0];
+        let lat0 = m2_filter::FilterOutput {
+            rows: 1,
+            cols: 2,
+            members: 4,
+            delivery_times_min: vec![0.0, 10.0, 20.0],
+            state_t: vec![1, 0, 1, 0, 1, 1],
+            arrival_min: vec![0.0, 20.0],
+            ensemble_active: vec![],
+            weights: vec![],
+            burn_prob: vec![0.0, 1.0, 1.0, 0.0, 1.0, 1.0],
+            uncertainty: vec![],
+            ess: vec![0.25, 4.0, 4.0],
+            resampled: vec![1, 0, 0],
+        };
+        let lat10 = m2_filter::FilterOutput {
+            rows: 1,
+            cols: 2,
+            members: 4,
+            delivery_times_min: vec![10.0, 20.0, 30.0],
+            state_t: vec![1, 0, 1, 1, 1, 1],
+            arrival_min: vec![10.0, 20.0],
+            ensemble_active: vec![],
+            weights: vec![],
+            burn_prob: vec![1.0, 0.0, 1.0, 1.0, 0.0, 0.0],
+            uncertainty: vec![],
+            ess: vec![4.0, 4.0, 0.25],
+            resampled: vec![0, 0, 1],
+        };
+        let m0 = measure(&lat0, &truth_masks, &truth_arrival, &config, 3, 3).unwrap();
+        let m10 = measure(&lat10, &truth_masks, &truth_arrival, &config, 3, 3).unwrap();
+        assert_eq!(m0.active_iou_mean, m10.active_iou_mean);
+        assert_eq!(m0.brier_score, m10.brier_score);
+        assert_eq!(m0.arrival_mae_min, m10.arrival_mae_min);
+        assert_eq!(m0.arrival_mae_quantized_min, 0.0);
+        assert_eq!(m10.arrival_mae_quantized_min, 0.0);
+        assert_eq!(m0.ess_below_0_1_frames, 0);
+        assert_eq!(m10.ess_below_0_1_frames, 0);
     }
 }

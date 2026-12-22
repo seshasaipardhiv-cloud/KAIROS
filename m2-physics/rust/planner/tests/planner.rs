@@ -107,6 +107,13 @@ fn flat_uniform_arrivals_match_the_reality_engine() {
     let expected = run(&landscape, &weather, &scenario, &[]).unwrap();
     let actual = plan(&landscape, &weather, &scenario, None, &deterministic_config(1)).unwrap();
 
+    // Synchronous engine substeps (dt_min=10, K=max(5,...)=5 => sub_dt=2.0 min) defer
+    // newly ignited cells until the next substep boundary, producing 0 <= engine - planner
+    // <= (max_hops - 1) * sub_dt. For fuel_id=1 (net_load=w0*(1-S_T), r~0.623 m/min) over an
+    // 80 min horizon, max_hops=4 so the exact theoretical upper bound is 3 * 2.0 = 6.0 min
+    // (observed peak lag: 5.845 min on 4-orthogonal-hop cells (0,0), (4,4), (8,0)).
+    let sub_dt = 10.0 / 5.0;
+    let max_lag = 3.0 * sub_dt;
     for (cell, (planner, engine)) in actual
         .p50_min
         .iter()
@@ -115,11 +122,51 @@ fn flat_uniform_arrivals_match_the_reality_engine() {
     {
         if engine.is_finite() {
             assert!(planner.is_finite(), "cell {cell}: planner={planner}, engine={engine}");
-            // Substep-discretized engine (sub_dt=2 min, max 5 substeps) lags continuous Dijkstra
-            // by up to ~1 min/hop; after fixing net_load = w0*(1-S_T), max lag on corner cell 0 is ~5.84 min.
+            let lag = engine - f64::from(*planner);
             assert!(
-                (f64::from(*planner) - engine).abs() <= 6.5,
-                "cell {cell}: planner={planner}, engine={engine}"
+                lag >= -1e-4 && lag <= max_lag,
+                "cell {cell}: lag={lag} outside [-1e-4, {max_lag}] (planner={planner}, engine={engine})"
+            );
+        } else {
+            assert!(planner.is_infinite());
+        }
+    }
+}
+
+#[test]
+fn flat_uniform_arrivals_converge_to_planner_under_dt_refinement() {
+    // Halving/refining dt_min from 10.0 to 2.0 (sub_dt = 0.4 min) proves the lag above is
+    // purely O(sub_dt) synchronous substep discretization, not a physics mismatch.
+    let (landscape, mut weather, mut scenario) = fixture(9, 9, 40, &[0; 81]);
+    weather.insert(
+        "t_min".to_owned(),
+        NpyArray::new(
+            "<f8",
+            vec![40],
+            (0..40)
+                .flat_map(|tick| (tick as f64 * 2.0).to_le_bytes())
+                .collect(),
+        )
+        .unwrap(),
+    );
+    scenario["config"]["grid"]["dt_min"] = json!(2.0);
+    let expected = run(&landscape, &weather, &scenario, &[]).unwrap();
+    let actual = plan(&landscape, &weather, &scenario, None, &deterministic_config(1)).unwrap();
+
+    let refined_sub_dt = 2.0 / 5.0;
+    let max_lag = 3.0 * refined_sub_dt;
+    for (cell, (planner, engine)) in actual
+        .p50_min
+        .iter()
+        .zip(expected.arrival_min.iter())
+        .enumerate()
+    {
+        if engine.is_finite() {
+            assert!(planner.is_finite(), "cell {cell}: planner={planner}, engine={engine}");
+            let lag = engine - f64::from(*planner);
+            assert!(
+                lag >= -1e-4 && lag <= max_lag,
+                "cell {cell}: refined lag={lag} outside [-1e-4, {max_lag}] (planner={planner}, engine={engine})"
             );
         } else {
             assert!(planner.is_infinite());

@@ -2,8 +2,8 @@
 
 Complete, frozen, offline-reproducible submission bundle for **KAIROS: An Evidence-Scoped Wildfire Digital Twin**.
 
-- **Branch / Base Commit:** `kairos/rigor-gap-gates` @ `4ef412866947eb9f3f42ffb592c08b6ca7c7f0d2`
-- **No commits, pushes, merges, or PR modifications were performed.**
+- **Branch / Base Commit:** Frozen snapshot from `kairos/rigor-gap-gates` @ `4ef412866947eb9f3f42ffb592c08b6ca7c7f0d2`.
+- **Post-snapshot updates:** Subsequent Phase 6 analyses, M3 ML regeneration (`c9366cb` / `m3-decision/ml/artifacts/MANIFEST.json`), offline `m3-decision/rust` crate vendoring, and audit remediation live in `docs/phase6/`, `KAIROS_UNIFIED_MODEL_REGISTRY_V2.json`, and `KAIROS_FINAL_SUBMISSION_MANIFEST.csv`.
 
 ## Contents
 | Path | Description |
