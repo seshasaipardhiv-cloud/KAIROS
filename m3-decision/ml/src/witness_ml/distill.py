@@ -135,10 +135,16 @@ def distilled_actions_with_fallback(
     max_front = max(1, int(student.cand_start) - int(cfg["scenario"]["max_units"]))
     cands = build_candidate_segments(engine, state, arrival_fields, max_candidates=max_c)
     raw_acts: list[dict[str, Any]] = []
+    claimed: set[tuple[int, int]] = set()
     search_fallbacks = 0
     student.eval()
     for ui, u in enumerate(state.units):
         feas = action_feasibility_mask(engine, state, ui, cands)
+        for ci, c in enumerate(cands):
+            if c["kind"] in ("build_line", "drop") and any((int(rc[0]), int(rc[1])) in claimed for rc in c.get("cells", [])):
+                feas[ci] = False
+        if not np.any(feas):
+            feas[len(cands) - 1] = True
         tok = build_tokens(engine, state, arrival_fields, cands, active_unit_idx=ui, max_front_tokens=max_front)
         fm = np.zeros(max_c, dtype=np.float32)
         fm[: len(feas)] = feas.astype(np.float32)
@@ -154,13 +160,23 @@ def distilled_actions_with_fallback(
         max_p = float(np.max(probs))
         if max_p < conf_thr:
             idx, _vp, _qv, t_cands = mcts_search_for_unit(teacher, engine, state, arrival_fields, ui, raw_acts, cfg, device)
-            raw_acts.append(candidate_to_action(u.unit_id, t_cands[idx]))
+            chosen = t_cands[idx]
+            if chosen["kind"] in ("build_line", "drop") and any((int(rc[0]), int(rc[1])) in claimed for rc in chosen.get("cells", [])):
+                alt = next(
+                    (ci for ci, c in enumerate(cands) if feas[ci]),
+                    len(cands) - 1,
+                )
+                chosen = cands[alt]
             search_fallbacks += 1
         else:
             idx = int(np.argmax(probs))
             if idx >= len(cands) or not feas[idx]:
                 idx = int(np.argwhere(feas)[0][0])
-            raw_acts.append(candidate_to_action(u.unit_id, cands[idx]))
+            chosen = cands[idx]
+        if chosen["kind"] in ("build_line", "drop"):
+            for rc in chosen.get("cells", []):
+                claimed.add((int(rc[0]), int(rc[1])))
+        raw_acts.append(candidate_to_action(u.unit_id, chosen))
 
     safe, viol = enforce_safety_gates(engine, state, raw_acts)
     return safe, viol, {

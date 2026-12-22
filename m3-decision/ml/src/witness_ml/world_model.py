@@ -374,6 +374,21 @@ def cem_latent_mpc_actions(
                         counts[pos] += 1.0
                     probs[h][ui] = counts / counts.sum()
 
-    raw_acts = [candidate_to_action(state.units[ui].unit_id, cands[best_first_choice[ui]]) for ui in range(n_units)]
+    raw_acts: list[dict[str, Any]] = []
+    claimed: set[tuple[int, int]] = set()
+    for ui in range(n_units):
+        chosen_idx = best_first_choice[ui]
+        chosen = cands[chosen_idx]
+        if chosen["kind"] in ("build_line", "drop") and any((int(rc[0]), int(rc[1])) in claimed for rc in chosen.get("cells", [])):
+            # Resolve cross-unit contention cleanly before safety gate check
+            alt = next(
+                (fi for fi in feas_lists[ui] if not (cands[fi]["kind"] in ("build_line", "drop") and any((int(rc[0]), int(rc[1])) in claimed for rc in cands[fi].get("cells", [])))),
+                len(cands) - 1,
+            )
+            chosen = cands[alt]
+        if chosen["kind"] in ("build_line", "drop"):
+            for rc in chosen.get("cells", []):
+                claimed.add((int(rc[0]), int(rc[1])))
+        raw_acts.append(candidate_to_action(state.units[ui].unit_id, chosen))
     safe, viol = enforce_safety_gates(engine, state, raw_acts)
     return safe, viol, False

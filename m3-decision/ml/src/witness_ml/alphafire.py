@@ -299,6 +299,7 @@ def alphafire_actions(
 
     t0 = time.perf_counter()
     chosen_actions: list[dict[str, Any]] = []
+    claimed: set[tuple[int, int]] = set()
     for ui, u in enumerate(state.units):
         # Optional latency equalization: stop expanding extra sims once latency budget is spent
         sims = n_simulations
@@ -311,7 +312,18 @@ def alphafire_actions(
         idx, _vp, _val, cands = mcts_search_for_unit(
             net, engine, state, arrival_fields, ui, chosen_actions, cfg, device, n_simulations=sims, latency_budget_ms=rem_ms
         )
-        chosen_actions.append(candidate_to_action(u.unit_id, cands[idx]))
+        chosen = cands[idx]
+        if chosen["kind"] in ("build_line", "drop") and any((int(rc[0]), int(rc[1])) in claimed for rc in chosen.get("cells", [])):
+            feas = action_feasibility_mask(engine, state, ui, cands)
+            alt = next(
+                (ci for ci, c in enumerate(cands) if feas[ci] and not (c["kind"] in ("build_line", "drop") and any((int(rc[0]), int(rc[1])) in claimed for rc in c.get("cells", [])))),
+                len(cands) - 1,
+            )
+            chosen = cands[alt]
+        if chosen["kind"] in ("build_line", "drop"):
+            for rc in chosen.get("cells", []):
+                claimed.add((int(rc[0]), int(rc[1])))
+        chosen_actions.append(candidate_to_action(u.unit_id, chosen))
     safe, viol = enforce_safety_gates(engine, state, chosen_actions)
     return safe, viol, False
 
