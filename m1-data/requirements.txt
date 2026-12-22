@@ -5,10 +5,11 @@ pandas==2.3.3
 PyYAML==6.0.3
 duckdb==2.0.1
 scikit-learn==1.8.0
-jsonschema==4.26.0
 xarray==2026.4.0
 h5netcdf==1.8.1
-lightgbm==4.7.0
-xgboost==3.4.1
-pyarrow==23.0.1
+# Optional / environment-recorded packages (not imported by core src/ pipeline):
+# jsonschema==4.26.0
+# lightgbm==4.7.0
+# xgboost==3.4.1
+# pyarrow==23.0.1
 pytest==9.1.1

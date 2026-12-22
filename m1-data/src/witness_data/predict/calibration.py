@@ -28,8 +28,13 @@ def _logit(p: np.ndarray) -> np.ndarray:
 
 def fit_calibrator(raw_probs: np.ndarray, y_true: np.ndarray, method: str = "isotonic", seed: int = 0):
     """Fit a probability calibrator strictly on the supplied calibration/training split."""
-    rp = np.clip(np.asarray(raw_probs, dtype=np.float64), 0.0, 1.0)
+    rp_raw = np.asarray(raw_probs, dtype=np.float64)
+    if not np.all(np.isfinite(rp_raw)):
+        raise ValueError("fit_calibrator requires finite raw_probs (no NaN/Inf)")
+    rp = np.clip(rp_raw, 0.0, 1.0)
     yt = np.asarray(y_true, dtype=np.int32)
+    if rp.size != yt.size or rp.size == 0:
+        raise ValueError(f"fit_calibrator expects non-empty matching arrays, got rp={rp.size}, yt={yt.size}")
     method_key = method.strip().lower()
     if method_key not in ("isotonic", "platt"):
         raise ValueError(f"Unsupported calibration method '{method}'; choose 'isotonic' or 'platt'")
@@ -121,8 +126,10 @@ def split_conformal_risk_control(
     """
     if not (0.0 < float(alpha) < 1.0):
         raise ValueError(f"alpha must be in (0, 1), got {alpha}")
-    cal_set = set(np.asarray(cal_event_ids).tolist())
-    test_set = set(np.asarray(test_event_ids).tolist())
+    cal_ids = np.asarray(cal_event_ids)
+    test_ids = np.asarray(test_event_ids)
+    cal_set = {str(x) for x in cal_ids.tolist()}
+    test_set = {str(x) for x in test_ids.tolist()}
     overlap = cal_set & test_set
     if overlap:
         raise ValueError(
@@ -137,6 +144,12 @@ def split_conformal_risk_control(
     cy = np.asarray(cal_y, dtype=np.int32)
     tp = np.clip(tp_raw, 0.0, 1.0)
     ty = np.asarray(test_y, dtype=np.int32)
+    if not (cp.size == cy.size == cal_ids.size):
+        raise ValueError(f"Calibration array lengths must match: probs={cp.size}, y={cy.size}, event_ids={cal_ids.size}")
+    if not (tp.size == ty.size == test_ids.size):
+        raise ValueError(f"Test array lengths must match: probs={tp.size}, y={ty.size}, event_ids={test_ids.size}")
+    if tp.size == 0:
+        raise ValueError("split_conformal_risk_control requires non-empty test split")
 
     pos_scores = 1.0 - cp[cy == 1]
     n_pos = int(pos_scores.size)

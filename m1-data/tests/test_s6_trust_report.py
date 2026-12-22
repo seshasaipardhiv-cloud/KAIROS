@@ -31,12 +31,12 @@ class TestS6TrustReport(unittest.TestCase):
         self.assertAlmostEqual(float(trust[0, 0]), 1.0, places=5)
         self.assertLess(float(trust[2, 3]), 0.5)
 
-        # Single estimate + penalty reduces trust cleanly
+        # Single estimate is capped at 0.85 (no cross-source verification) and penalty reduces trust cleanly
         pen = np.zeros((6, 6), dtype=np.float32)
         pen[1, 1] = 0.6
         t_pen = compute_trust_map([a], scale=50.0, missing_or_imputed_penalty=pen)
-        self.assertAlmostEqual(float(t_pen[0, 0]), 1.0, places=5)
-        self.assertAlmostEqual(float(t_pen[1, 1]), 0.4, places=5)
+        self.assertAlmostEqual(float(t_pen[0, 0]), 0.85, places=5)
+        self.assertAlmostEqual(float(t_pen[1, 1]), 0.85 * 0.4, places=5)
 
     def test_report_json_html_offline_and_traceability(self) -> None:
         self.assertTrue((ROOT / "docs" / "TRUST_FORMULA.md").is_file())

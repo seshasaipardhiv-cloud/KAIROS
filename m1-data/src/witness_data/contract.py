@@ -132,9 +132,9 @@ def _check_finite_range(
         errs.append(f"{name}: contains Inf values ({int(np.isinf(arr).sum())})")
     finite = arr[np.isfinite(arr)]
     if finite.size > 0:
-        if low is not None and float(finite.min()) < low - 1e-6:
+        if low is not None and float(finite.min()) < low:
             errs.append(f"{name}: min {float(finite.min())} < {low}")
-        if high is not None and float(finite.max()) > high + 1e-6:
+        if high is not None and float(finite.max()) > high:
             errs.append(f"{name}: max {float(finite.max())} > {high}")
     return errs
 
@@ -171,6 +171,9 @@ def validate_landscape(
         if key in ("road_mask", "water_mask", "valid_mask"):
             if not np.all((arr == 0) | (arr == 1)):
                 errs.append(f"Landscape.{key}: mask values must be binary {{0, 1}}")
+        elif key == "fuel_id":
+            if np.any(arr < 0):
+                errs.append(f"Landscape.fuel_id: negative fuel class IDs found ({int(arr.min())})")
         if np.issubdtype(arr.dtype, np.floating):
             if key == "canopy_cover":
                 errs.extend(_check_finite_range(f"Landscape.{key}", arr, 0.0, 1.0, allow_nan=allow_nan))
@@ -183,7 +186,7 @@ def validate_landscape(
             elif key == "fuel_load_kgm2":
                 errs.extend(_check_finite_range(f"Landscape.{key}", arr, 0.0, None, allow_nan=allow_nan))
             elif key == "m_dead":
-                errs.extend(_check_finite_range(f"Landscape.{key}", arr, 0.0, None, allow_nan=allow_nan))
+                errs.extend(_check_finite_range(f"Landscape.{key}", arr, 0.0, 5.0, allow_nan=allow_nan))
             else:
                 errs.extend(_check_finite_range(f"Landscape.{key}", arr, None, None, allow_nan=allow_nan))
     return errs
@@ -210,6 +213,9 @@ def validate_meta(meta: dict[str, Any], required_layers: list[str] | tuple[str, 
         for req_k in META_REQUIRED_KEYS:
             if req_k not in entry:
                 errs.append(f"meta['{layer}'] missing '{req_k}'")
+        for sk in ("source", "timestamp", "quality"):
+            if sk in entry and (not isinstance(entry[sk], str) or not entry[sk].strip()):
+                errs.append(f"meta['{layer}'].{sk} must be a non-empty string")
         if "tag" in entry and entry["tag"] not in VALID_TAGS:
             errs.append(f"meta['{layer}'].tag '{entry['tag']}' not in {VALID_TAGS}")
         if "native_res_m" in entry:
@@ -303,6 +309,11 @@ def validate_scenario(scenario: dict[str, Any]) -> list[str]:
                 errs.append(f"Scenario.config.grid.cell_m must be finite > 0, got {cm!r}")
             if not _is_strict_num(dt) or not np.isfinite(float(dt)) or float(dt) <= 0.0:
                 errs.append(f"Scenario.config.grid.dt_min must be finite > 0, got {dt!r}")
+            for ok in ("origin_x", "origin_y"):
+                if ok in g and (not _is_strict_num(g[ok]) or not np.isfinite(float(g[ok]))):
+                    errs.append(f"Scenario.config.grid.{ok} must be finite number, got {g[ok]!r}")
+            if "crs" in g and (not isinstance(g["crs"], str) or not g["crs"].strip()):
+                errs.append(f"Scenario.config.grid.crs must be non-empty string, got {g['crs']!r}")
     ignitions = scenario.get("ignitions")
     if not isinstance(ignitions, list) or not ignitions:
         errs.append("Scenario.ignitions must be a non-empty list")
@@ -370,8 +381,11 @@ def validate_observation(obs: Observation) -> list[str]:
             if not np.all(np.isnan(obs.values[unobserved])):
                 errs.append("Observation.values must be NaN wherever mask == 0 (never emit no-fire for unobserved)")
         if np.any(observed):
-            if not np.all(np.isfinite(obs.values[observed])):
+            ov = obs.values[observed]
+            if not np.all(np.isfinite(ov)):
                 errs.append("Observation.values must be finite wherever mask == 1")
+            elif float(ov.min()) < 0.0 or float(ov.max()) > 1.0:
+                errs.append("Observation.values must be in [0, 1] wherever mask == 1")
     if obs.tag not in VALID_TAGS:
         errs.append(f"Observation.tag '{obs.tag}' not in {VALID_TAGS}")
     if errs:

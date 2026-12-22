@@ -56,16 +56,24 @@ class EventRecord:
 
 
 def _parse_event_dict(dataset: str, payload: dict[str, Any]) -> EventRecord:
-    mask = np.asarray(payload["obs_mask"], dtype=np.uint8)
+    for req_k in ("event_id", "native_res_m", "sensor_cfg", "obs_mask", "obs_values"):
+        if req_k not in payload:
+            raise ValueError(f"Event payload for '{dataset}' missing required key '{req_k}'")
+    raw_mask = np.asarray(payload["obs_mask"])
+    if raw_mask.ndim != 2 or raw_mask.dtype == np.bool_:
+        raise ValueError(f"Event '{payload.get('event_id')}' obs_mask must be 2D integer array of {{0, 1}}")
+    if not np.issubdtype(raw_mask.dtype, np.integer):
+        raise ValueError(f"Event '{payload.get('event_id')}' obs_mask must have integer dtype, got {raw_mask.dtype}")
+    if not np.all((raw_mask == 0) | (raw_mask == 1)):
+        raise ValueError(f"Event '{payload.get('event_id')}' obs_mask must contain only {{0, 1}}")
+    mask = raw_mask.astype(np.uint8)
     raw_vals = payload["obs_values"]
     vals = np.array(
         [[np.nan if x is None else float(x) for x in row] for row in raw_vals],
         dtype=np.float32,
     )
-    if mask.ndim != 2 or mask.shape != vals.shape:
+    if mask.shape != vals.shape:
         raise ValueError(f"Event '{payload.get('event_id')}' obs_mask/obs_values must be matching 2D arrays")
-    if not np.all((mask == 0) | (mask == 1)):
-        raise ValueError(f"Event '{payload.get('event_id')}' obs_mask must contain only {{0, 1}}")
     unobs = mask == 0
     if np.any(unobs) and not np.all(np.isnan(vals[unobs])):
         raise ValueError(

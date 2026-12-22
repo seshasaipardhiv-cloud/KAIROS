@@ -22,4 +22,13 @@ Every layer and record carries exactly one tag:
 | `slope_rad` | radians, clipped `[0, deg2rad(85)]` | Recomputed after regridding via Horn 3x3 |
 | `aspect_rad` | downslope azimuth, radians `[0, 2*pi)` | `0=N`, clockwise |
 | `precip_mm` | mm per `dt_min` interval, `>= 0` | Spread uniformly across missing windows; never interpolated |
+| `fuel_id` | `i16` fuel class ID (`>= 0`) | Mapped to `configs/fuels.yaml`; negative/sentinel values cleaned |
+| `fuel_load_kgm2` | `f32`, `>= 0` kg/m² | Defaulted from `fuels.yaml` when missing |
+| `canopy_cover` | `f32`, `[0, 1]` | Fractional canopy cover |
+| `m_dead` | `f32`, `[0, 1.5]` (contract allows `[0, 5.0]`) | Dead fuel moisture fraction of dry weight |
+| `road_mask` | `u8`, `{0, 1}` | Road mask (bridges clear `water_mask`) |
+| `water_mask` | `u8`, `{0, 1}` | Water mask |
+| `valid_mask` | `u8`, `{0, 1}` | Domain validity mask |
+| `asset_value` | `f32`, `>= 0` | Value-at-risk exposure index |
+| `t_min` | `f64`, uniform step `dt_min` | Elapsed simulation/observation minutes |
 | `trust` | `[0, 1]` `f32` | See `docs/TRUST_FORMULA.md` |

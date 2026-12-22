@@ -11,8 +11,8 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 FORBIDDEN_PATTERNS = [
     ("guarantee*", re.compile(r"\bguarante\w*\b", re.IGNORECASE)),
-    ("first-claim", re.compile(r"\b(the first|is first|first ever|we are the first|first to)\b", re.IGNORECASE)),
-    ("overclaim", re.compile(r"\b(zero risk|100% safe|field-ready)\b", re.IGNORECASE)),
+    ("first-claim", re.compile(r"\b(the first|is first|first ever|we are the first|first to|first-of-its-kind|novel first)\b", re.IGNORECASE)),
+    ("overclaim", re.compile(r"\b(zero[- ]risk|no risk|always safe|100(%| percent) safe|field-ready|proven safe)\b", re.IGNORECASE)),
 ]
 
 
@@ -36,11 +36,12 @@ def main(argv: list[str] | None = None) -> int:
 
     if args.root is not None:
         base = Path(args.root)
-        targets = sorted(base.rglob("*.md")) if base.is_dir() else [base]
+        targets = sorted([*base.rglob("*.md"), *base.rglob("*.html")]) if base.is_dir() else [base]
     else:
         targets = sorted(
             {
                 *list((ROOT / "docs").rglob("*.md")),
+                *list((ROOT / "docs").rglob("*.html")),
                 *[ROOT / name for name in ("README.md", "INTERFACE.md", "REPORT.md", "QUESTIONS.md")],
                 ROOT / "fixtures" / "README.md",
             }

@@ -150,7 +150,7 @@ class TestRegressions(unittest.TestCase):
         obs = observe(
             np.ones((20, 20), dtype=bool),
             0.0,
-            {"name": "qtest", "footprint_m": 100.0, "cloud_fraction": 0.0, "noise_std": 0.01, "min_quality": 0.65},
+            {"name": "qtest", "footprint_m": 100.0, "cloud_fraction": 0.2, "noise_std": 0.2, "min_quality": 0.72},
             cell_m=50.0,
             seed=42,
         )
@@ -421,9 +421,8 @@ class TestRegressions(unittest.TestCase):
             p_types = Path(td) / "types.nc"
             write_netcdf(p_types, {"b": np.array([True, False], dtype=np.bool_), "u16": np.array([0, 60000], dtype=np.uint16)})
             out = read_netcdf(p_types)["variables"]
-            self.assertEqual(out["b"].dtype, np.int8)
-            self.assertEqual(out["u16"].dtype.kind, "i")
-            self.assertEqual(out["u16"].dtype.itemsize, 4)
+            self.assertEqual(out["b"].dtype, np.bool_)
+            self.assertEqual(out["u16"].dtype, np.uint16)
             self.assertEqual(int(out["u16"][1]), 60000)
 
             p_cf = Path(td) / "cf.nc"

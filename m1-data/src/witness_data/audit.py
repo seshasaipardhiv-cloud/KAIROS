@@ -77,7 +77,7 @@ def _detect_format(path: Path) -> str:
             magic = f.read(16)
     except OSError:
         magic = b""
-    if magic.startswith((b"II*\x00", b"MM\x00*")) or ext in (".tif", ".tiff"):
+    if magic.startswith((b"II*\x00", b"MM\x00*", b"II+\x00", b"MM\x00+")) or ext in (".tif", ".tiff"):
         return "geotiff"
     if magic.startswith(b"\x89HDF\r\n\x1a\n") or magic.startswith((b"CDF\x01", b"CDF\x02")) or ext == ".nc":
         return "netcdf"
@@ -213,7 +213,7 @@ def _audit_csv(
         if total_dups > 0:
             issues.append(f"dups(exact={exact_dups},keyed={key_dups})")
         low_col = col.lower()
-        if "from" in low_col and ("wind" in low_col or "wdir" in low_col or "wd_" in low_col):
+        if "from" in low_col and ("wind" in low_col or "wdir" in low_col or "wd_" in low_col or "dir_" in low_col):
             defects.add("wind_from")
             issues.append("wind_from_convention")
         vals_list = []
@@ -273,20 +273,40 @@ def _audit_array(
     issues = list(extra_issues or [])
     crs = str(meta.get("crs", "")) if meta else ""
     res_val = meta.get("res_m", "") if meta else ""
+    res_y_val = meta.get("res_y_m", "") if meta else ""
     extent = ""
     if meta and "origin_x" in meta and "origin_y" in meta and "res_m" in meta and arr.ndim == 2:
-        ox = float(meta["origin_x"])
-        oy = float(meta["origin_y"])
-        r_m = float(meta["res_m"])
-        extent = f"{ox},{oy - arr.shape[0] * r_m},{ox + arr.shape[1] * r_m},{oy}"
+        try:
+            ox = float(meta["origin_x"])
+            oy = float(meta["origin_y"])
+            r_x = float(meta["res_m"])
+            r_y = float(res_y_val) if res_y_val != "" else r_x
+            if np.isfinite(ox) and np.isfinite(oy) and np.isfinite(r_x) and np.isfinite(r_y):
+                extent = f"{ox},{oy - arr.shape[0] * r_y},{ox + arr.shape[1] * r_x},{oy}"
+        except (TypeError, ValueError):
+            issues.append("invalid_extent_meta")
 
     if crs and expected_crs and crs != expected_crs:
         defects.add("mixed_crs_res")
         issues.append(f"crs_mismatch={crs}")
     if res_val != "" and expected_res_m is not None:
-        if abs(float(res_val) - float(expected_res_m)) > 1e-6:
+        try:
+            r_xf = float(res_val)
+            if not np.isfinite(r_xf) or abs(r_xf - float(expected_res_m)) > 1e-6:
+                defects.add("mixed_crs_res")
+                issues.append(f"res_mismatch={res_val}")
+        except (TypeError, ValueError):
             defects.add("mixed_crs_res")
-            issues.append(f"res_mismatch={res_val}")
+            issues.append(f"invalid_res_m={res_val!r}")
+    if res_y_val != "" and expected_res_m is not None:
+        try:
+            r_yf = float(res_y_val)
+            if not np.isfinite(r_yf) or abs(r_yf - float(expected_res_m)) > 1e-6:
+                defects.add("mixed_crs_res")
+                issues.append(f"res_y_mismatch={res_y_val}")
+        except (TypeError, ValueError):
+            defects.add("mixed_crs_res")
+            issues.append(f"invalid_res_y_m={res_y_val!r}")
 
     if np.issubdtype(arr.dtype, np.number):
         nd_val = meta.get("nodata") if meta else None
@@ -343,7 +363,14 @@ def audit_directory(
     if not src.is_dir():
         raise FileNotFoundError(f"Audit input directory not found: {src}")
 
-    files = sorted([p for p in src.rglob("*") if p.is_file()], key=lambda p: p.relative_to(src).as_posix())
+    has_self_audit = (src / "audit" / "MANIFEST.json").is_file() or (src / "audit" / "inventory.csv").is_file()
+    files = sorted(
+        [
+            p for p in src.rglob("*")
+            if p.is_file() and not (has_self_audit and p.relative_to(src).parts[0] == "audit")
+        ],
+        key=lambda p: p.relative_to(src).as_posix(),
+    )
     inventory_rows: list[dict[str, Any]] = []
     manifest_files: list[dict[str, Any]] = []
     defects_detected: set[str] = set()
@@ -389,10 +416,17 @@ def audit_directory(
                             arr = npz[k]
                             extra: list[str] = []
                             if k == "t_min" and arr.size >= 2 and expected_dt_min is not None:
-                                diffs = np.diff(np.sort(arr))
-                                if np.any(diffs > expected_dt_min * 1.05):
-                                    defects_detected.add("time_gaps")
-                                    extra.append(f"time_gap_max={float(diffs.max()):.4g}")
+                                t_raw = np.asarray(arr, dtype=np.float64)
+                                t_clean = t_raw[np.isfinite(t_raw) & (~_is_sentinel_mask(t_raw))]
+                                if t_clean.size != np.unique(t_clean).size:
+                                    defects_detected.add("duplicates")
+                                    extra.append("t_min_duplicates")
+                                t_uniq = np.sort(np.unique(t_clean))
+                                if t_uniq.size >= 2:
+                                    diffs = np.diff(t_uniq)
+                                    if np.any(diffs > expected_dt_min * 1.05):
+                                        defects_detected.add("time_gaps")
+                                        extra.append(f"time_gap_max={float(diffs.max()):.4g}")
                             inventory_rows.append(
                                 _audit_array(rel, fmt, k, arr, npz_meta, expected_crs, expected_res_m, defects_detected, extra)
                             )
@@ -406,18 +440,36 @@ def audit_directory(
                     }
                 )
         elif fmt == "npy":
-            meta = _sidecar_meta(fp)
-            arr = np.load(fp, allow_pickle=False)
-            layer_name = str(meta.get("layer", fp.stem))
-            inventory_rows.append(
-                _audit_array(rel, fmt, layer_name, arr, meta, expected_crs, expected_res_m, defects_detected)
-            )
-            if "slope_pct" in fp.stem.lower() or "slope_percent" in fp.stem.lower():
-                defects_detected.add("unit_errors")
+            try:
+                meta = _sidecar_meta(fp)
+                arr = np.load(fp, allow_pickle=False)
+                layer_name = str(meta.get("layer", fp.stem))
+                inventory_rows.append(
+                    _audit_array(rel, fmt, layer_name, arr, meta, expected_crs, expected_res_m, defects_detected)
+                )
+                if "slope_pct" in fp.stem.lower() or "slope_percent" in fp.stem.lower():
+                    defects_detected.add("unit_errors")
+            except Exception as exc:
+                inventory_rows.append(
+                    {
+                        "file": rel, "format": fmt, "layer": fp.stem, "shape": "", "columns": "",
+                        "dtypes": "", "crs": "", "extent": "", "resolution": "", "time_range": "",
+                        "nodata_count": 0, "null_pct": 0.0, "duplicates": 0, "min": "", "median": "", "max": "",
+                        "issues": f"read_error:{exc}",
+                    }
+                )
         elif fmt == "json":
             try:
                 data = json.loads(fp.read_text(encoding="utf-8"))
-            except Exception:
+            except Exception as exc:
+                inventory_rows.append(
+                    {
+                        "file": rel, "format": fmt, "layer": fp.stem, "shape": "", "columns": "",
+                        "dtypes": "", "crs": "", "extent": "", "resolution": "", "time_range": "",
+                        "nodata_count": 0, "null_pct": 0.0, "duplicates": 0, "min": "", "median": "", "max": "",
+                        "issues": f"read_error:{exc}",
+                    }
+                )
                 continue
             if isinstance(data, dict):
                 for k, v in sorted(data.items()):
@@ -434,6 +486,7 @@ def audit_directory(
                 meta = {
                     "crs": gt["crs"],
                     "res_m": gt["res_m"],
+                    "res_y_m": gt.get("res_y_m", gt["res_m"]),
                     "origin_x": gt["origin_x"],
                     "origin_y": gt["origin_y"],
                     "nodata": gt.get("nodata"),

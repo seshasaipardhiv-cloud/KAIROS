@@ -14,10 +14,11 @@ def horn_slope_aspect(elevation_m: np.ndarray, cell_m: float) -> tuple[np.ndarra
     """Compute (slope_rad, aspect_rad) as float32 C-contiguous arrays via Horn 3x3."""
     if elevation_m.ndim != 2:
         raise ValueError(f"Expected 2D elevation array, got {elevation_m.ndim}D")
-    if cell_m <= 0.0:
-        raise ValueError(f"cell_m must be positive, got {cell_m}")
-
+    if not np.isfinite(float(cell_m)) or float(cell_m) <= 0.0:
+        raise ValueError(f"cell_m must be finite and positive, got {cell_m}")
     z = np.asarray(elevation_m, dtype=np.float64)
+    if not np.all(np.isfinite(z)):
+        raise ValueError("horn_slope_aspect requires finite elevation_m (fill NaNs before computing slope/aspect)")
     padded = np.pad(z, pad_width=1, mode="edge")
 
     z_nw = padded[:-2, :-2]
@@ -50,6 +51,8 @@ def topographic_position_index(elevation_m: np.ndarray, radius_cells: int = 3) -
     """Compute Topographic Position Index (cell elevation minus mean of neighborhood)."""
     from scipy.ndimage import uniform_filter
 
+    if isinstance(radius_cells, bool) or int(radius_cells) < 0:
+        raise ValueError(f"radius_cells must be non-negative int, got {radius_cells!r}")
     z = np.asarray(elevation_m, dtype=np.float64)
     size = 2 * int(radius_cells) + 1
     mean_nb = uniform_filter(z, size=size, mode="nearest")
@@ -74,6 +77,8 @@ def circular_mean_rad(angles_rad: np.ndarray, weights: np.ndarray | None = None,
 def circular_resultant_length(angles_rad: np.ndarray, weights: np.ndarray | None = None, axis: int | None = None) -> np.ndarray:
     """Mean resultant length R in [0, 1] (1 = aligned, 0 = uniform/dispersed)."""
     ang = np.asarray(angles_rad, dtype=np.float64)
+    if ang.size == 0:
+        return np.array(0.0, dtype=np.float64) if axis is None else np.zeros(tuple(d for i, d in enumerate(ang.shape) if i != axis), dtype=np.float64)
     if weights is None:
         sum_s = np.sum(np.sin(ang), axis=axis)
         sum_c = np.sum(np.cos(ang), axis=axis)
@@ -83,4 +88,4 @@ def circular_resultant_length(angles_rad: np.ndarray, weights: np.ndarray | None
         sum_s = np.sum(w * np.sin(ang), axis=axis)
         sum_c = np.sum(w * np.cos(ang), axis=axis)
         denom = np.maximum(np.sum(w, axis=axis), 1e-12)
-    return np.clip(np.hypot(sum_s, sum_c) / denom, 0.0, 1.0)
+    return np.clip(np.hypot(sum_s, sum_c) / np.maximum(denom, 1e-12), 0.0, 1.0)

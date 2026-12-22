@@ -15,20 +15,23 @@ from scipy.ndimage import distance_transform_edt, uniform_filter
 from ..terrain import topographic_position_index
 
 FORBIDDEN_COORD_PATTERNS = (
-    r"^(x|y|gx|gy|px|py|lng)$",
+    r"^(x|y|i|j|gx|gy|px|py|lng|x0|y0)$",
     r"^([a-z0-9]+_)?(row|col)(s|_idx|_id|_norm)?$",
     r"^(r|c)_norm$",
-    r"^([a-z0-9]+_)?(lat|lon|lng)(gitude|itude)?(_deg|_rad|_wgs84)?$",
-    r"^([a-z0-9]+_)?(easting|northing)(_m)?$",
-    r"^(utm|pos|pixel|grid|cell|centroid|coord)_(x|y|r|c|0|1)(_m)?$",
-    r"^(x|y)_(m|km|utm|coord|pos|idx)$",
+    r"^([a-z0-9]+_)?(lat|lon|lng)(gitude|itude)?(_deg|_rad|_wgs84|_norm)?(_\d+)?$",
+    r"^([a-z0-9]+_)?(easting|northing)(_m|_km|_norm)?$",
+    r"^(utm|pos|pixel|grid|cell|centroid|coord)_(x|y|i|j|r|c|lat|lon|0|1|row|col)(_m|_idx|_km)?$",
+    r"^(x|y)_(m|km|utm|coord|pos|idx|\d+)$",
 )
 
 
 def compute_vpd_kpa(temp_c: float, rh_pct: float) -> float:
     """Vapor Pressure Deficit (kPa) via Tetens approximation [VERIFY constants for operational use]."""
     t = float(temp_c)
-    rh = float(np.clip(rh_pct, 0.0, 100.0))
+    rh_raw = float(rh_pct)
+    if not np.isfinite(t) or not np.isfinite(rh_raw):
+        raise ValueError(f"compute_vpd_kpa requires finite inputs, got temp_c={temp_c}, rh_pct={rh_pct}")
+    rh = float(np.clip(rh_raw, 0.0, 100.0))
     es = 0.6108 * np.exp((17.27 * t) / max(t + 237.3, 1.0))
     return float(max(0.0, es * (1.0 - rh / 100.0)))
 
@@ -64,6 +67,10 @@ def build_feature_matrix(
     cutoff_step: int | None = None,
 ) -> tuple[np.ndarray, list[str], dict[str, Any]]:
     """Construct leakage-free (N_cells, N_features) float32 matrix from Landscape + Weather at weather_step."""
+    if not np.isfinite(float(cell_m)) or float(cell_m) <= 0.0:
+        raise ValueError(f"cell_m must be finite and positive, got {cell_m}")
+    if isinstance(weather_step, bool):
+        raise TypeError("weather_step must be an integer, not bool")
     n_t = int(weather["t_min"].size)
     if weather_step < 0 or weather_step >= n_t:
         raise IndexError(f"weather_step={weather_step} out of range [0, {n_t - 1}]")
@@ -74,6 +81,8 @@ def build_feature_matrix(
 
     slope = np.asarray(landscape["slope_rad"], dtype=np.float32)
     aspect = np.asarray(landscape["aspect_rad"], dtype=np.float32)
+    if slope.shape != aspect.shape:
+        raise ValueError(f"slope_rad shape {slope.shape} != aspect_rad shape {aspect.shape}")
     elev = np.asarray(landscape["elevation_m"], dtype=np.float32)
     fuel_load = np.asarray(landscape["fuel_load_kgm2"], dtype=np.float32)
     canopy = np.asarray(landscape["canopy_cover"], dtype=np.float32)

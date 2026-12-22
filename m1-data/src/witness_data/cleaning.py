@@ -38,6 +38,8 @@ def replace_sentinels_with_nan(arr: np.ndarray) -> tuple[np.ndarray, int]:
 
 def fill_nan_nearest(arr: np.ndarray, fallback: float = 0.0) -> np.ndarray:
     a = np.asarray(arr, dtype=np.float64).copy()
+    if a.size == 0:
+        return a
     invalid = ~np.isfinite(a)
     if not np.any(invalid):
         return a
@@ -62,7 +64,14 @@ def circular_interp_deg(t_obs: np.ndarray, deg_obs: np.ndarray, t_target: np.nda
     rad = np.deg2rad(d_o[order])
     u = np.interp(t_q, t_o, np.sin(rad))
     v = np.interp(t_q, t_o, np.cos(rad))
-    return np.mod(np.rad2deg(np.arctan2(u, v)), 360.0)
+    ang = np.mod(np.rad2deg(np.arctan2(u, v)), 360.0)
+    # Guard exact 180-degree opposite bearing cancellation (u,v ~ 0): fall back to nearest observed bearing
+    mag = np.hypot(u, v)
+    degenerate = mag < 1e-9
+    if np.any(degenerate):
+        idx = np.clip(np.searchsorted(t_o, t_q[degenerate], side="left"), 0, t_o.size - 1)
+        ang[degenerate] = np.mod(d_o[order][idx], 360.0)
+    return ang
 
 
 def spread_precipitation(values: np.ndarray) -> np.ndarray:
@@ -252,7 +261,8 @@ def clean_weather_rows(
     for raw_c, mr in col_matches.items():
         vals = []
         for r in dedup_rows:
-            val_s = str(r.get(raw_c, "")).strip()
+            raw_v = r.get(raw_c, "")
+            val_s = "" if raw_v is None else str(raw_v).strip()
             if val_s == "":
                 vals.append(np.nan)
             else:
@@ -282,7 +292,7 @@ def clean_weather_rows(
             unit_fixes.append(f"{key}:{fix_desc}")
             if key == "wind_to_deg" and fix_desc == "from_deg->to_deg":
                 wind_converted = True
-        elif uh is None and key in ("temp_c", "slope_rad", "wind_to_deg"):
+        elif uh is None and key in ("temp_c", "slope_rad", "wind_to_deg", "rh_pct"):
             unit_ambiguities.append(f"{key}:assumed_canonical_no_unit_hint")
 
     if "t_min" not in raw_arrays:
@@ -314,7 +324,22 @@ def clean_weather_rows(
             elif cands.size == 1:
                 resolved_cols[key].append(float(cands[0]))
             else:
-                if not np.allclose(cands, cands[0], atol=1e-6):
+                if key == "wind_to_deg":
+                    # Circular comparison and circular median so [0, 359.9999] never yields 180 deg
+                    rad = np.deg2rad(cands)
+                    sin_c, cos_c = np.sin(rad), np.cos(rad)
+                    diffs_deg = np.abs(np.rad2deg(np.arctan2(np.sin(rad - rad[0]), np.cos(rad - rad[0]))))
+                    if not np.all(diffs_deg <= 1e-4):
+                        chosen = float(np.mod(np.rad2deg(np.arctan2(np.mean(sin_c), np.mean(cos_c))), 360.0))
+                        if chosen >= 360.0:
+                            chosen = 0.0
+                        conflict_log.append(
+                            {"t_min": float(tk), "field": key, "candidates": cands.tolist(), "chosen": chosen, "strategy": "circular_mean"}
+                        )
+                        resolved_cols[key].append(chosen)
+                    else:
+                        resolved_cols[key].append(float(np.mod(cands[0], 360.0)))
+                elif not np.allclose(cands, cands[0], atol=1e-6):
                     lo, hi = PLAUSIBLE_RANGES[key]
                     plausible = cands[(cands >= lo) & (cands <= hi)]
                     if plausible.size == 1:
@@ -372,14 +397,37 @@ def clean_weather_rows(
     aligned["t_min"] = t_grid
     present_row = np.zeros(n_steps, dtype=bool)
     off_grid_dropped: list[float] = []
+    grid_collision_count = 0
     for row_i, tv in enumerate(t_arr):
         g_idx = int(round((tv - t_start) / float(dt_min)))
         if 0 <= g_idx < n_steps and abs((t_start + g_idx * dt_min) - tv) <= max(1e-3, dt_min * 0.1):
-            present_row[g_idx] = True
-            for key in WEATHER_SPEC.keys():
-                if key == "t_min":
-                    continue
-                aligned[key][g_idx] = resolved_cols[key][row_i]
+            if present_row[g_idx]:
+                # Resolve bin collision rather than silently overwriting
+                grid_collision_count += 1
+                for key in WEATHER_SPEC.keys():
+                    if key == "t_min":
+                        continue
+                    prev_v = aligned[key][g_idx]
+                    new_v = resolved_cols[key][row_i]
+                    if not np.isfinite(prev_v):
+                        aligned[key][g_idx] = new_v
+                    elif np.isfinite(new_v) and not np.isclose(prev_v, new_v, atol=1e-6):
+                        if key == "wind_to_deg":
+                            r1, r2 = np.deg2rad(prev_v), np.deg2rad(new_v)
+                            chosen = float(np.mod(np.rad2deg(np.arctan2(np.sin(r1) + np.sin(r2), np.cos(r1) + np.cos(r2))), 360.0))
+                            aligned[key][g_idx] = 0.0 if chosen >= 360.0 else chosen
+                        else:
+                            chosen = float(0.5 * (prev_v + new_v))
+                            aligned[key][g_idx] = chosen
+                        conflict_log.append(
+                            {"t_min": float(t_grid[g_idx]), "field": key, "candidates": [float(prev_v), float(new_v)], "chosen": float(aligned[key][g_idx]), "strategy": "grid_slot_collision_merge"}
+                        )
+            else:
+                present_row[g_idx] = True
+                for key in WEATHER_SPEC.keys():
+                    if key == "t_min":
+                        continue
+                    aligned[key][g_idx] = resolved_cols[key][row_i]
         else:
             off_grid_dropped.append(float(tv))
 
@@ -441,6 +489,7 @@ def clean_weather_rows(
         "precip_long_gap_steps": int(np.sum(precip_long_mask)),
         "off_grid_rows_dropped": len(off_grid_dropped),
         "off_grid_timestamps": off_grid_dropped,
+        "grid_slot_collisions": int(grid_collision_count),
         "schema_matches": {k: {"canonical": v.canonical, "confidence": v.confidence, "unit_hint": v.unit_hint} for k, v in col_matches.items()},
     }
     flags = {
@@ -489,7 +538,13 @@ def regrid_area_weighted(
     """Area-weighted continuous 2D regridding respecting grid origins (north-up top-left)."""
     a = np.asarray(src, dtype=np.float64)
     sr, sc = a.shape
-    dr, dc = dst_shape
+    dr, dc = int(dst_shape[0]), int(dst_shape[1])
+    if not np.isfinite(float(src_res_m)) or float(src_res_m) <= 0.0:
+        raise ValueError(f"src_res_m must be finite and > 0, got {src_res_m}")
+    if not np.isfinite(float(dst_res_m)) or float(dst_res_m) <= 0.0:
+        raise ValueError(f"dst_res_m must be finite and > 0, got {dst_res_m}")
+    if dr <= 0 or dc <= 0 or sr <= 0 or sc <= 0:
+        raise ValueError(f"regrid shapes must be positive, got src={a.shape}, dst={dst_shape}")
     if (
         (sr, sc) == (dr, dc)
         and abs(float(src_res_m) - float(dst_res_m)) < 1e-6
@@ -513,15 +568,21 @@ def regrid_land_cover_fractional(
     src_res_m: float,
     dst_shape: tuple[int, int],
     dst_res_m: float,
+    src_origin_xy: tuple[float, float] = (0.0, 0.0),
+    dst_origin_xy: tuple[float, float] = (0.0, 0.0),
 ) -> tuple[np.ndarray, dict[int, np.ndarray]]:
     """Compute fractional coverage per land-cover class and return (dominant_id, fractions_dict)."""
     c = np.asarray(src_cls, dtype=np.int16)
+    if c.size == 0:
+        raise ValueError("Cannot regrid empty land-cover array")
     classes = sorted(int(v) for v in np.unique(c))
     fractions: dict[int, np.ndarray] = {}
     stack = []
     for cid in classes:
         ind = (c == cid).astype(np.float64)
-        frac = regrid_area_weighted(ind, src_res_m, dst_shape, dst_res_m)
+        frac = regrid_area_weighted(
+            ind, src_res_m, dst_shape, dst_res_m, src_origin_xy=src_origin_xy, dst_origin_xy=dst_origin_xy
+        )
         frac = np.clip(np.nan_to_num(frac, nan=0.0), 0.0, 1.0)
         fractions[cid] = frac
         stack.append(frac)
@@ -542,11 +603,17 @@ def regrid_aspect_circular(
     src_res_m: float,
     dst_shape: tuple[int, int],
     dst_res_m: float,
+    src_origin_xy: tuple[float, float] = (0.0, 0.0),
+    dst_origin_xy: tuple[float, float] = (0.0, 0.0),
 ) -> tuple[np.ndarray, np.ndarray]:
     """Aggregate fine aspect_rad via circular statistics: returns (circular_mean_rad, resultant_length)."""
     ang = np.asarray(aspect_rad, dtype=np.float64)
-    sin_avg = regrid_area_weighted(np.sin(ang), src_res_m, dst_shape, dst_res_m)
-    cos_avg = regrid_area_weighted(np.cos(ang), src_res_m, dst_shape, dst_res_m)
+    sin_avg = regrid_area_weighted(
+        np.sin(ang), src_res_m, dst_shape, dst_res_m, src_origin_xy=src_origin_xy, dst_origin_xy=dst_origin_xy
+    )
+    cos_avg = regrid_area_weighted(
+        np.cos(ang), src_res_m, dst_shape, dst_res_m, src_origin_xy=src_origin_xy, dst_origin_xy=dst_origin_xy
+    )
     sin_avg = np.nan_to_num(sin_avg, nan=0.0)
     cos_avg = np.nan_to_num(cos_avg, nan=0.0)
     mean_rad = np.mod(np.arctan2(sin_avg, cos_avg), 2.0 * np.pi)
@@ -560,9 +627,13 @@ def clean_landscape(
     dst_shape: tuple[int, int],
     dst_res_m: float,
     fuel_table: dict[int, dict[str, Any]] | None = None,
+    src_origin_xy: tuple[float, float] = (0.0, 0.0),
+    dst_origin_xy: tuple[float, float] = (0.0, 0.0),
+    unit_hints: dict[str, str] | None = None,
 ) -> tuple[dict[str, np.ndarray], dict[int, np.ndarray], dict[str, np.ndarray], dict[str, Any]]:
     """Clean, fill missing layers, regrid to target grid, and recompute Horn 3x3 slope/aspect."""
     ft = fuel_table if fuel_table is not None else load_fuel_table()
+    hints = dict(unit_hints or {})
     sentinels_replaced = 0
     missing_filled: list[str] = []
     unit_fixes: list[str] = []
@@ -574,6 +645,7 @@ def clean_landscape(
             bad_fi = ~np.isfinite(raw_fi)
             for sv in SENTINEL_VALUES:
                 bad_fi |= np.isclose(raw_fi, float(sv), rtol=0.0, atol=1e-3)
+            bad_fi |= raw_fi < 0
             if np.any(bad_fi):
                 sentinels_replaced += int(np.sum(bad_fi))
                 raw_fi = np.where(bad_fi, 0.0, raw_fi)
@@ -589,18 +661,26 @@ def clean_landscape(
         else:
             cleaned, cnt = replace_sentinels_with_nan(arr)
             sentinels_replaced += cnt
+            if k in hints:
+                cleaned, fx = _convert_unit(k, cleaned, hints[k])
+                if fx:
+                    unit_fixes.append(f"{k}:{fx}")
             work[k] = cleaned
 
     # Check missing continuous terrain layers and fill defaults cleanly from fuel table [ASSUMPTION]
     if "elevation_m" not in work:
         raise ValueError("Cannot build Landscape without 'elevation_m'")
     elev_filled = fill_nan_nearest(work["elevation_m"], fallback=0.0)
-    elev_dst = regrid_area_weighted(elev_filled, src_res_m, dst_shape, dst_res_m)
+    elev_dst = regrid_area_weighted(
+        elev_filled, src_res_m, dst_shape, dst_res_m, src_origin_xy=src_origin_xy, dst_origin_xy=dst_origin_xy
+    )
     elev_dst = fill_nan_nearest(elev_dst, fallback=0.0)
 
     # Regrid categorical fuel_id with fractional land-cover composition
     if "fuel_id" in work:
-        fuel_dst, lc_fracs = regrid_land_cover_fractional(work["fuel_id"], src_res_m, dst_shape, dst_res_m)
+        fuel_dst, lc_fracs = regrid_land_cover_fractional(
+            work["fuel_id"], src_res_m, dst_shape, dst_res_m, src_origin_xy=src_origin_xy, dst_origin_xy=dst_origin_xy
+        )
     else:
         missing_filled.append("fuel_id")
         fuel_dst = np.full(dst_shape, 1, dtype=np.int16)
@@ -609,7 +689,9 @@ def clean_landscape(
     # Circular aspect statistics from input (if provided) before recomputing Horn on target DEM
     if "aspect_rad" in work:
         asp_in = fill_nan_nearest(work["aspect_rad"], fallback=0.0)
-        asp_circ_mean, asp_r = regrid_aspect_circular(asp_in, src_res_m, dst_shape, dst_res_m)
+        asp_circ_mean, asp_r = regrid_aspect_circular(
+            asp_in, src_res_m, dst_shape, dst_res_m, src_origin_xy=src_origin_xy, dst_origin_xy=dst_origin_xy
+        )
     else:
         asp_circ_mean, asp_r = np.zeros(dst_shape, dtype=np.float32), np.ones(dst_shape, dtype=np.float32)
 
@@ -627,7 +709,9 @@ def clean_landscape(
     def _regrid_or_fuel_default(key: str, default_val: float) -> np.ndarray:
         if key in work:
             filled = fill_nan_nearest(work[key], fallback=default_val)
-            rg = regrid_area_weighted(filled, src_res_m, dst_shape, dst_res_m)
+            rg = regrid_area_weighted(
+                filled, src_res_m, dst_shape, dst_res_m, src_origin_xy=src_origin_xy, dst_origin_xy=dst_origin_xy
+            )
             return fill_nan_nearest(rg, fallback=default_val)
         missing_filled.append(key)
         out_arr = np.full(dst_shape, default_val, dtype=np.float64)
@@ -638,13 +722,15 @@ def clean_landscape(
 
     fuel_load = np.maximum(_regrid_or_fuel_default("fuel_load_kgm2", 0.5), 0.0)
     canopy = np.clip(_regrid_or_fuel_default("canopy_cover", 0.2), 0.0, 1.0)
-    m_dead = np.clip(_regrid_or_fuel_default("m_dead", 0.12), 0.01, 1.5)
+    m_dead = np.clip(_regrid_or_fuel_default("m_dead", 0.12), 0.0, 1.5)
     asset = np.maximum(_regrid_or_fuel_default("asset_value", 0.0), 0.0)
     trust = np.clip(_regrid_or_fuel_default("trust", 0.8), 0.0, 1.0)
 
     def _regrid_mask(key: str, default_bit: int) -> np.ndarray:
         if key in work:
-            rg = regrid_area_weighted(work[key].astype(np.float64), src_res_m, dst_shape, dst_res_m)
+            rg = regrid_area_weighted(
+                work[key].astype(np.float64), src_res_m, dst_shape, dst_res_m, src_origin_xy=src_origin_xy, dst_origin_xy=dst_origin_xy
+            )
             return (np.nan_to_num(rg, nan=float(default_bit)) >= 0.5).astype(np.uint8)
         missing_filled.append(key)
         return np.full(dst_shape, default_bit, dtype=np.uint8)

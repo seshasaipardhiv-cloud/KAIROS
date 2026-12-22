@@ -26,6 +26,14 @@ FORBIDDEN_IMPORTS = {
     "boto3",
     "ftplib",
     "paramiko",
+    "webbrowser",
+    "poplib",
+    "imaplib",
+    "smtplib",
+    "telnetlib",
+    "pycurl",
+    "dns",
+    "ctypes",
 }
 
 
@@ -56,6 +64,17 @@ def check_source_tree(dirs: Path | list[Path]) -> list[str]:
                             top = arg0.value.split(".")[0]
                             if top in FORBIDDEN_IMPORTS:
                                 issues.append(f"{py_file}:{node.lineno}: forbidden dynamic import '{arg0.value}'")
+                    if fn_name in ("eval", "exec", "getattr") and node.args:
+                        a0 = node.args[0]
+                        if isinstance(a0, ast.Constant) and isinstance(a0.value, str):
+                            if any(tok in a0.value.lower() for tok in ("http://", "https://", "requests", "urllib", "socket")):
+                                issues.append(f"{py_file}:{node.lineno}: forbidden dynamic eval/exec/getattr '{a0.value}'")
+                    if fn_name in ("read_csv", "read_parquet", "read_json", "execute") and node.args:
+                        a0 = node.args[0]
+                        if isinstance(a0, ast.Constant) and isinstance(a0.value, str):
+                            low_a = a0.value.lower()
+                            if "http://" in low_a or "https://" in low_a or "httpfs" in low_a:
+                                issues.append(f"{py_file}:{node.lineno}: forbidden remote IO/extension '{a0.value}'")
                     if fn_name in ("run", "Popen", "check_output", "check_call", "call", "system"):
                         for arg in node.args:
                             if isinstance(arg, (ast.List, ast.Tuple)):

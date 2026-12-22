@@ -57,7 +57,7 @@ def build_fixtures(out_dir: str | Path) -> dict[str, Path]:
     make_synthetic(out_dir=defect_dir, defects=ALL_DEFECTS, **DEFECT_CONFIG)
     audit_directory(
         defect_dir,
-        defect_dir / "audit",
+        base / "defects_audit",
         expected_crs=DEFECT_CONFIG["crs"],
         expected_res_m=DEFECT_CONFIG["cell_m"],
         expected_dt_min=DEFECT_CONFIG["dt_min"],

@@ -61,8 +61,16 @@ def sniff_format(path: str | Path) -> str:
     for sig, fmt in MAGIC_SIGNATURES:
         if header.startswith(sig):
             return fmt
-    if header.startswith(b"PK\x03\x04") and fp.suffix.lower() == ".npz":
-        return "npz"
+    if header.startswith(b"PK\x03\x04"):
+        if fp.suffix.lower() == ".npz":
+            return "npz"
+        import zipfile
+        try:
+            with zipfile.ZipFile(fp, "r") as zf:
+                if any(name.endswith(".npy") for name in zf.namelist()):
+                    return "npz"
+        except (zipfile.BadZipFile, OSError):
+            pass
     ext = fp.suffix.lower()
     if ext in EXT_MAP:
         return EXT_MAP[ext]

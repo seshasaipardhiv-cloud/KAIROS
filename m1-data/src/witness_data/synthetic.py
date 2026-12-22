@@ -309,8 +309,10 @@ def _inject_defects(
         # Exact duplicate of clean row 0 (never duplicates a sentinel-injected row)
         rows_out.insert(1, dict(rows_out[0]))
         exact_dup_count += 1
-        # Keyed conflicting duplicate (same t_min, out-of-range vs plausible reading)
-        base_idx = 5 if not use_sentinels else min(len(rows_out) - 1, 5)
+        # Keyed conflicting duplicate (same t_min, out-of-range vs plausible reading; avoid sentinel row index 5)
+        base_idx = min(len(rows_out) - 1, 5 if len(rows_out) >= 12 else 3)
+        if use_sentinels and rows_out[base_idx].get(rh_col) == -9999.0 and base_idx + 1 < len(rows_out):
+            base_idx += 1
         conflict = dict(rows_out[base_idx])
         conflict[rh_col] = 999.0 if not use_unit_errors else 9.99  # implausible so cleaning keeps plausible row
         rows_out.insert(base_idx + 1, conflict)
@@ -363,6 +365,7 @@ def _inject_defects(
                 "origin_x": float(grid.origin_x),
                 "origin_y": float(grid.origin_y),
                 "shape": list(coarse.shape),
+                "timestamp": SYNTHETIC_TIMESTAMP,
                 "nodata": -9999.0 if use_sentinels else None,
                 "tag": "simulated",
             },
@@ -424,6 +427,8 @@ def make_synthetic(
     out = Path(out_dir)
     out.mkdir(parents=True, exist_ok=True)
 
+    if isinstance(seed, bool) or int(seed) < 0 or int(seed) >= (1 << 64):
+        raise ValueError(f"seed must be a uint64 integer, got {seed!r}")
     rng = np.random.Generator(np.random.PCG64(int(seed)))
     fuel_table = load_fuel_table()
 
@@ -447,16 +452,35 @@ def make_synthetic(
                 ignitions.append({"row": int(pick2[0]), "col": int(pick2[1]), "t_min": float(grid.dt_min * 2)})
 
     else:
+        seen_ig: set[tuple[int, int, float]] = set()
         for idx, ig in enumerate(ignitions):
+            if isinstance(ig["row"], bool) or isinstance(ig["col"], bool):
+                raise TypeError(f"Ignition[{idx}] row/col cannot be bool")
             ir, ic = int(ig["row"]), int(ig["col"])
+            tm = float(ig["t_min"])
             if not (0 <= ir < grid.rows and 0 <= ic < grid.cols):
                 raise ValueError(f"Ignition[{idx}] ({ir},{ic}) out of bounds for grid ({grid.rows},{grid.cols})")
+            if not np.isfinite(tm) or tm < 0.0:
+                raise ValueError(f"Ignition[{idx}] t_min must be finite >= 0, got {tm}")
+            key = (ir, ic, tm)
+            if key in seen_ig:
+                raise ValueError(f"Duplicate ignition at {key}")
+            seen_ig.add(key)
 
     if units is None:
-        units = [
-            {"type": "crew", "count": 2, "start_rc": [max(0, grid.rows - 2), min(2, grid.cols - 1)]},
-            {"type": "engine", "count": 1, "start_rc": [max(0, grid.rows - 3), max(0, grid.cols - 3)]},
-        ]
+        passable = np.argwhere(land["water_mask"] == 0)
+        if passable.size > 0:
+            u0 = passable[len(passable) - 1]
+            u1 = passable[max(0, len(passable) - max(2, grid.cols))]
+            units = [
+                {"type": "crew", "count": 2, "start_rc": [int(u0[0]), int(u0[1])]},
+                {"type": "engine", "count": 1, "start_rc": [int(u1[0]), int(u1[1])]},
+            ]
+        else:
+            units = [
+                {"type": "crew", "count": 2, "start_rc": [max(0, grid.rows - 2), min(2, grid.cols - 1)]},
+                {"type": "engine", "count": 1, "start_rc": [max(0, grid.rows - 3), max(0, grid.cols - 3)]},
+            ]
 
     scen_id = scenario_id or f"syn_s{int(seed)}_{grid.rows}x{grid.cols}"
     scenario = {

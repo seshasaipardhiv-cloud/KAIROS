@@ -42,19 +42,32 @@ def compute_trust_map(
     disagreement = np.where(count > 0, np.nan_to_num(disagreement, nan=0.0), np.inf)
 
     if scale is None:
-        all_finite = stack[finite]
-        if all_finite.size > 0:
-            q75, q25 = np.percentile(all_finite, [75, 25])
-            iqr = float(q75 - q25)
-            std = float(np.std(all_finite))
-            char_scale = max(iqr * 0.5, std * 0.5, 1e-6)
+        if stack.shape[0] >= 2:
+            fin_dev = abs_dev[finite]
+            if fin_dev.size > 0:
+                q75, q25 = np.percentile(fin_dev, [75, 25])
+                iqr = float(q75 - q25)
+                std = float(np.std(fin_dev))
+                char_scale = max(iqr, std, 1e-6)
+            else:
+                char_scale = 1.0
         else:
-            char_scale = 1.0
+            all_finite = stack[finite]
+            if all_finite.size > 0:
+                q75, q25 = np.percentile(all_finite, [75, 25])
+                char_scale = max(float(q75 - q25) * 0.5, float(np.std(all_finite)) * 0.5, 1e-6)
+            else:
+                char_scale = 1.0
     else:
-        char_scale = max(float(scale), 1e-6)
+        sc_f = float(scale)
+        if not np.isfinite(sc_f) or sc_f <= 0.0:
+            raise ValueError(f"scale must be finite and positive, got {scale}")
+        char_scale = max(sc_f, 1e-6)
 
-    # Single-source estimates carry zero cross-source disagreement check; apply slight cap only if penalty is absent
+    # Single-source cells lack cross-source disagreement checks; cap trust at 0.85 [ASSUMPTION]
+    single_source_cap = 0.85
     trust = np.where(count > 0, np.exp(-disagreement / char_scale), 0.0)
+    trust = np.where(count == 1, np.minimum(trust, single_source_cap), trust)
 
     if missing_or_imputed_penalty is not None:
         pen = np.asarray(missing_or_imputed_penalty, dtype=np.float64)

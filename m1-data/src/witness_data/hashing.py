@@ -31,9 +31,11 @@ def sha256_file(path: str | Path, chunk_size: int = 1 << 20) -> str:
 def sha256_array(arr: np.ndarray) -> str:
     c_arr = np.ascontiguousarray(arr)
     h = hashlib.sha256()
-    h.update(str(c_arr.dtype).encode("ascii"))
-    h.update(str(c_arr.shape).encode("ascii"))
-    h.update(c_arr.tobytes(order="C"))
+    # Canonical little-endian dtype descriptor with explicit delimiters
+    dt_le = c_arr.dtype.newbyteorder("<") if c_arr.dtype.byteorder not in ("|", "<") else c_arr.dtype
+    h.update(dt_le.str.encode("ascii") + b"\x00")
+    h.update(",".join(str(d) for d in c_arr.shape).encode("ascii") + b"\x00")
+    h.update(c_arr.astype(dt_le, copy=False).tobytes(order="C"))
     return h.hexdigest()
 
 
