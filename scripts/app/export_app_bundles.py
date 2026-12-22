@@ -403,11 +403,12 @@ def _export_weather(aligned_ids: set[str]) -> dict[str, Any]:
         rows = []
         for i, t in enumerate(times):
             w_from = wd[i] if i < len(wd) and wd[i] is not None else None
-            w_to = round((float(w_from) + 180.0) % 360.0, 1) if w_from is not None else None
+            w_from_r = (round(float(w_from) % 360.0, 1) % 360.0) if w_from is not None else None
+            w_to = (round((float(w_from) + 180.0) % 360.0, 1) % 360.0) if w_from is not None else None
             rows.append([
                 t,
                 round(float(ws[i]), 2) if i < len(ws) and ws[i] is not None else None,
-                round(float(w_from), 1) if w_from is not None else None,
+                w_from_r,
                 w_to,
                 round(float(tp[i]), 1) if i < len(tp) and tp[i] is not None else None,
                 round(float(rh[i]), 1) if i < len(rh) and rh[i] is not None else None,

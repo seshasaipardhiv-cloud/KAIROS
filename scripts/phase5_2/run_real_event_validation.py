@@ -102,8 +102,19 @@ def _sample_era5_window(wx_json: dict[str, Any], t0: datetime, t1: datetime, n_s
             return np.full(len(times_s), fill, dtype=np.float64)
         return np.interp(t_arr, t_arr[good], arr[good])
 
+    def _col_deg(k: str, fill: float) -> np.ndarray:
+        vals = hr.get(k) or [fill] * len(times_s)
+        arr = np.array([float(v) if v is not None else np.nan for v in vals], dtype=np.float64)
+        good = np.isfinite(arr)
+        if not good.any():
+            return np.full(len(times_s), fill, dtype=np.float64)
+        rad = np.radians(arr[good])
+        s = np.interp(t_arr, t_arr[good], np.sin(rad))
+        c = np.interp(t_arr, t_arr[good], np.cos(rad))
+        return np.degrees(np.arctan2(s, c)) % 360.0
+
     ws = _col("wind_speed_10m", 4.0)
-    wfrom = _col("wind_direction_10m", 0.0)
+    wfrom = _col_deg("wind_direction_10m", 0.0)
     # Meteorological "from" -> CONTRACT_v0.1 "toward" ONCE at load: to = (from + 180) mod 360!
     wto_rad = np.radians((wfrom + 180.0) % 360.0)
     u = ws * np.sin(wto_rad)

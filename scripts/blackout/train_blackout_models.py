@@ -1201,13 +1201,28 @@ def train_models_2_and_3(
         sp_oof["cnn_n6"][va_m3d] = c6[va_m3d]
 
     int_3d = np.broadcast_to(interior_mask[None], (5, GRID_ROWS, GRID_COLS))
-    hyb_sp_b = w2_b[0] * refs["smc_b"] + w2_b[1] * sp_oof["lgb_b"] + w2_b[2] * sp_oof["cnn_b"]
-    hyb_sp_a = w2_a[0] * refs["smc_a"] + w2_a[1] * sp_oof["lgb_a"] + w2_a[2] * sp_oof["cnn_a"]
-    hyb_sp_3 = w3_3[0] * refs["smc_n3"] + w3_3[1] * sp_oof["lgb_n3"] + w3_3[2] * sp_oof["cnn_n3"]
-    hyb_sp_6 = w3_6[0] * refs["smc_n6"] + w3_6[1] * sp_oof["lgb_n6"] + w3_6[2] * sp_oof["cnn_n6"]
+    # Fit spatial-block blend weights strictly on each fold's 3 training blocks (never val_54!)
+    hyb_sp_b = np.zeros((5, GRID_ROWS, GRID_COLS), dtype=np.float32)
+    hyb_sp_a = np.zeros((5, GRID_ROWS, GRID_COLS), dtype=np.float32)
+    hyb_sp_3 = np.zeros((5, GRID_ROWS, GRID_COLS), dtype=np.float32)
+    hyb_sp_6 = np.zeros((5, GRID_ROWS, GRID_COLS), dtype=np.float32)
+    sp_fold_weights = []
+    for f in range(4):
+        tr_m3d = np.broadcast_to((cell_fold != f)[None], (5, GRID_ROWS, GRID_COLS))
+        va_m3d = np.broadcast_to((cell_fold == f)[None], (5, GRID_ROWS, GRID_COLS))
+        wfb = _blend_weight_search(ys["burning_now"][tr_m3d], refs["smc_b"][tr_m3d], sp_oof["lgb_b"][tr_m3d], sp_oof["cnn_b"][tr_m3d])
+        wfa = _blend_weight_search(ys["affected_now"][tr_m3d], refs["smc_a"][tr_m3d], sp_oof["lgb_a"][tr_m3d], sp_oof["cnn_a"][tr_m3d])
+        wf3 = _blend_weight_search(ys["new_affected_3"][tr_m3d], refs["smc_n3"][tr_m3d], sp_oof["lgb_n3"][tr_m3d], sp_oof["cnn_n3"][tr_m3d])
+        wf6 = _blend_weight_search(ys["new_affected_6"][tr_m3d], refs["smc_n6"][tr_m3d], sp_oof["lgb_n6"][tr_m3d], sp_oof["cnn_n6"][tr_m3d])
+        hyb_sp_b[va_m3d] = wfb[0] * refs["smc_b"][va_m3d] + wfb[1] * sp_oof["lgb_b"][va_m3d] + wfb[2] * sp_oof["cnn_b"][va_m3d]
+        hyb_sp_a[va_m3d] = wfa[0] * refs["smc_a"][va_m3d] + wfa[1] * sp_oof["lgb_a"][va_m3d] + wfa[2] * sp_oof["cnn_a"][va_m3d]
+        hyb_sp_3[va_m3d] = wf3[0] * refs["smc_n3"][va_m3d] + wf3[1] * sp_oof["lgb_n3"][va_m3d] + wf3[2] * sp_oof["cnn_n3"][va_m3d]
+        hyb_sp_6[va_m3d] = wf6[0] * refs["smc_n6"][va_m3d] + wf6[1] * sp_oof["lgb_n6"][va_m3d] + wf6[2] * sp_oof["cnn_n6"][va_m3d]
+        sp_fold_weights.append({"fold": f, "b": list(wfb), "a": list(wfa), "n3": list(wf3), "n6": list(wf6)})
 
     spatial_results = {
-        "cv_protocol": "4-fold contiguous spatial-block CV (16 blocks of 16x16 cells; all 5 timestamps of a block in the same fold)",
+        "cv_protocol": "4-fold contiguous spatial-block CV (16 blocks of 16x16 cells; all 5 timestamps of a block in the same fold; blend weights fit strictly per training fold)",
+        "fold_blend_weights": sp_fold_weights,
         "interior_mask_fraction": round(float(interior_mask.mean()), 4),
         "all_cells": {
             "burning_now": {

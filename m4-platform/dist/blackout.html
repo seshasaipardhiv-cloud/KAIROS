@@ -735,10 +735,11 @@
       const du = aud.delayed_update_summary;
       const dec = ck.decisions;
 
-      document.getElementById("badge-blind").textContent = sObj.is_blind ? `${state.scen} — BLIND (No Truth)` : "CAL01 — Calibration (Truth Available)";
+      document.getElementById("badge-blind").textContent = sObj.is_blind ? `${state.scen} — BLIND (No Truth)` : "CAL01 — IN-SAMPLE FIT (Truth Available)";
+      document.getElementById("badge-blind").style.color = sObj.is_blind ? "" : "#eab45b";
       document.getElementById("scen-note").textContent = sObj.is_blind
         ? "Inference-only blind scenario (no ground truth supplied; zero accuracy claimed)."
-        : "Labelled calibration scenario (CAL01 truth overlay available below).";
+        : "⚠ IN-SAMPLE WARNING: Models 2 & 3 were refit on full CAL01 [18,30,42,54,66]. Maps shown for CAL01 are in-sample fits — NOT out-of-sample accuracy.";
 
       const truthWrap = document.getElementById("truth-radio-wrap");
       truthWrap.hidden = !sObj.truth_available;

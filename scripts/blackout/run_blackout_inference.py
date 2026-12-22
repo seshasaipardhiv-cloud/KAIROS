@@ -287,15 +287,15 @@ def optimize_containment_plan(
     blk = pred["sensor_maps"]["blackout_mask"]
     fuel_d = static["fuel_density"]
 
-    # Risk value surface for proactive indirect/direct fireline placement
-    # Prioritizes high 30m/60m unburned-but-threatened cells weighted by fuel load and uncertainty
+    # Mode-specific task pools with balanced valuation so units can perform suppression,
+    # containment line-building, and blackout reconnaissance instead of collapsing 100% to build_line.
     line_value = (
         p_burnable
         * (1.0 - np.clip(p_a, 0.0, 0.95))
-        * (2.6 * p_n3 + 2.0 * p_n6 + 0.55 * fuel_d * p_n6 + 0.35 * unc * (p_n3 + p_n6))
+        * (2.2 * p_n3 + 1.8 * p_n6 + 0.50 * fuel_d * p_n6 + 0.30 * unc * (p_n3 + p_n6))
     )
-    suppress_value = p_burnable * (1.8 * p_b + 0.65 * (p_n3 + 0.5 * p_n6))
-    observe_value = (1.0 - rel) * blk * (0.9 * p_n3 + 1.1 * p_n6 + 0.8 * unc)
+    suppress_value = p_burnable * (2.6 * p_b + 0.9 * (p_n3 + 0.5 * p_n6))
+    observe_value = (1.0 - rel) * blk * (1.4 * p_n3 + 1.6 * p_n6 + 1.2 * unc)
 
     # Select top spatially separated candidate tasks (greedy non-maximum suppression radius 3 cells)
     def _pick_top(score: np.ndarray, k_max: int, min_sep: int = 4) -> list[tuple[int, int, float]]:
@@ -382,6 +382,7 @@ def optimize_containment_plan(
     )
 
     decisions = []
+    used_cells: set[tuple[int, int]] = set()
     for u in units:
         um = unit_meta[u.unit_id]
         sr, sc = um["start_rc"]
@@ -393,6 +394,7 @@ def optimize_containment_plan(
                 "target_cell": um["start_cell"],
                 "target_rc": [sr, sc],
                 "allocated_cells": [],
+                "n_cells_allocated": 0,
                 "travel_distance_m": 0.0,
                 "travel_time_min": 0.0,
                 "feasible_within_60m": True,
@@ -405,8 +407,38 @@ def optimize_containment_plan(
         tr, tc = t.target
         dist_m = float(math.hypot(tr - sr, tc - sc) * CELL_M)
         travel_min = dist_m / um["speed_m_per_min"]
+        feasible_60m = bool(travel_min <= horizon_min)
+        feasible_30m = bool(travel_min <= 30.0)
+
+        # Do not credit capacity or risk reduction when travel time exceeds horizon!
+        if not feasible_60m:
+            decisions.append({
+                **um,
+                "action": "hold",
+                "task_id": t.task_id,
+                "target_cell": um["start_cell"],
+                "target_rc": [sr, sc],
+                "attempted_target_rc": [tr, tc],
+                "allocated_cells": [],
+                "n_cells_allocated": 0,
+                "travel_distance_m": round(dist_m, 1),
+                "travel_time_min": round(travel_min, 2),
+                "feasible_within_30m": False,
+                "feasible_within_60m": False,
+                "cooldown_after_deployment_min": 0.0,
+                "expected_risk_covered": 0.0,
+                "target_p_burning": round(float(p_b[tr, tc]), 3),
+                "target_p_affected": round(float(p_a[tr, tc]), 3),
+                "target_p_new_30m": round(float(p_n3[tr, tc]), 3),
+                "target_p_new_60m": round(float(p_n6[tr, tc]), 3),
+                "target_uncertainty": round(float(unc[tr, tc]), 3),
+                "target_reliability": round(float(rel[tr, tc]), 3),
+                "rationale": f"Infeasible within {horizon_min:.0f}m horizon (travel={travel_min:.1f}min > {horizon_min:.0f}min); no capacity/risk credited.",
+            })
+            continue
+
         # Allocate contiguous local barrier/treatment footprint up to EXACT capacity_cells
-        # perpendicular to incoming wind_to vector so firelines block spread effectively!
+        # perpendicular to incoming wind_to vector, excluding cells already assigned to earlier units.
         wu = float(pred["wx_fields"]["wind_to_u_ms"][tr, tc])
         wv = float(pred["wx_fields"]["wind_to_v_ms"][tr, tc])
         wmag = max(math.hypot(wu, wv), 1e-6)
@@ -419,9 +451,10 @@ def optimize_containment_plan(
                 nr, nc = tr + dr, tc + dc
                 if not (0 <= nr < GRID_ROWS and 0 <= nc < GRID_COLS):
                     continue
-                if p_burnable[nr, nc] < 0.25:
+                if (nr, nc) in used_cells:
                     continue
-                # Score closeness to perpendicular line through target + local risk
+                if t.mode != "observe" and p_burnable[nr, nc] < 0.25:
+                    continue
                 proj = abs(dc * (wu / wmag) + dr * (wv / wmag))  # distance along wind
                 along = abs(dc * perp_e + dr * perp_n)
                 if along > cap * 0.65:
@@ -430,13 +463,22 @@ def optimize_containment_plan(
                 rank_score = local_risk - 0.18 * proj - 0.04 * along
                 cand_cells.append((rank_score, nr, nc))
         cand_cells.sort(reverse=True)
-        allocated = [[nr, nc] for _, nr, nc in cand_cells[:cap]]
-        if not allocated:
+        allocated = []
+        for _, nr, nc in cand_cells:
+            if len(allocated) >= cap:
+                break
+            if (nr, nc) not in used_cells:
+                allocated.append([nr, nc])
+                used_cells.add((nr, nc))
+        if not allocated and (tr, tc) not in used_cells:
             allocated = [[tr, tc]]
+            used_cells.add((tr, tc))
 
         risk_cov = float(sum(p_n3[nr, nc] + p_n6[nr, nc] + p_b[nr, nc] for nr, nc in allocated))
         # Determine operational reason string (never claim real firefighting occurred!)
         kind = "build_line" if t.mode == "build_line" else ("direct_attack" if t.mode == "suppress" else "observe")
+        if not allocated:
+            kind = "hold"
         decisions.append({
             **um,
             "action": kind,
@@ -447,8 +489,8 @@ def optimize_containment_plan(
             "n_cells_allocated": len(allocated),
             "travel_distance_m": round(dist_m, 1),
             "travel_time_min": round(travel_min, 2),
-            "feasible_within_30m": bool(travel_min <= 30.0),
-            "feasible_within_60m": bool(travel_min <= horizon_min),
+            "feasible_within_30m": feasible_30m,
+            "feasible_within_60m": feasible_60m,
             "cooldown_after_deployment_min": um["cooldown_min"],
             "expected_risk_covered": round(risk_cov, 3),
             "target_p_burning": round(float(p_b[tr, tc]), 3),
@@ -464,11 +506,12 @@ def optimize_containment_plan(
     total_cap_used = sum(len(d["allocated_cells"]) for d in decisions)
     total_cap_avail = int(res_df["capacity_cells"].sum())
     cap_violations = sum(1 for d in decisions if len(d["allocated_cells"]) > d["capacity_cells"])
+    dup_cells = total_cap_used - len(used_cells)
     return {
         "scenario_provenance": "simulated_decision_recommendation_NOT_real_deployment",
         "cutoff_step": int(cutoff_step),
         "cutoff_minute": int(cutoff_step * DT_MIN),
-        "optimizer": "KAIROS m3-decision assign_units_hungarian + wind-perpendicular barrier allocation",
+        "optimizer": "KAIROS m3-decision assign_units_hungarian + wind-perpendicular barrier allocation (deduplicated & horizon-gated)",
         "n_units_total": len(decisions),
         "n_units_assigned": sum(1 for d in decisions if d["action"] != "hold"),
         "n_feasible_30m": sum(1 for d in decisions if d["feasible_within_30m"]),
@@ -476,6 +519,7 @@ def optimize_containment_plan(
         "capacity_cells_allocated": total_cap_used,
         "capacity_cells_available": total_cap_avail,
         "capacity_violations": cap_violations,
+        "duplicate_cell_allocations": dup_cells,
         "total_expected_risk_covered": round(sum(d["expected_risk_covered"] for d in decisions), 3),
         "units": decisions,
     }
@@ -584,15 +628,19 @@ def run_zero_leakage_mutation_test(
     wx_df: pd.DataFrame,
     res_df: pd.DataFrame,
     burn_prob: np.ndarray,
-    ignition_rc: tuple[int, int],
+    ignition_rc: tuple[int, int] | dict[str, tuple[int, int]],
     baseline_preds: dict[tuple[str, int], dict[str, Any]],
+    baseline_decisions: dict[tuple[str, int], dict[str, Any]] | None = None,
 ) -> dict[str, Any]:
     """Mutate ALL future packets (available_step > cutoff) and inject bogus future event_step
-    packets; verify EXACT 0.0 difference on BLIND01 and BLIND02 predictions & decisions."""
+    packets; verify EXACT 0.0 difference on BLIND01 and BLIND02 predictions, prev_cutoff path,
+    weather fields (wind_speed, temp, rh), and unit decisions."""
     print("[Leakage Test] Running strict zero-leakage mutation test on BLIND01 & BLIND02...")
     results = []
     rng = np.random.default_rng(12345)
     for scen in ("BLIND01", "BLIND02"):
+        ign_rc = ignition_rc[scen] if isinstance(ignition_rc, dict) else ignition_rc
+        prev_c = None
         for c in (18, 30, 42, 54, 66):
             th_mut = thermal_df.copy()
             fut_th = (th_mut["scenario_id"] == scen) & (th_mut["available_step"] > c)
@@ -612,30 +660,57 @@ def run_zero_leakage_mutation_test(
             fut_wx = (wx_mut["scenario_id"] == scen) & (wx_mut["available_step"] > c)
             wx_mut.loc[fut_wx, "wind_to_u_ms"] = 25.0 * rng.choice([-1.0, 1.0])
             wx_mut.loc[fut_wx, "wind_to_v_ms"] = -25.0
+            if "wind_speed_ms" in wx_mut.columns:
+                wx_mut.loc[fut_wx, "wind_speed_ms"] = 40.0
+            if "temp_c_clean" in wx_mut.columns:
+                wx_mut.loc[fut_wx, "temp_c_clean"] = 58.0
+            if "rh_pct_clean" in wx_mut.columns:
+                wx_mut.loc[fut_wx, "rh_pct_clean"] = 5.0
 
             pred_mut = predict_single_checkpoint(
-                scen, c, None, artifacts, static, terrain_df, th_mut, wx_mut, burn_prob, ignition_rc,
+                scen, c, prev_c, artifacts, static, terrain_df, th_mut, wx_mut, burn_prob, ign_rc,
             )
             base = baseline_preds[(scen, c)]
             diffs = {
                 k: float(np.max(np.abs(pred_mut["probs"][k] - base["probs"][k])))
                 for k in ("burning_now", "affected_now", "new_affected_3", "new_affected_6")
             }
-            max_diff = max(diffs.values())
-            passed = max_diff <= 1e-12
+            # Also check weather fields in output
+            wx_diffs = {}
+            for wk in ("wind_to_u_ms", "wind_to_v_ms", "wind_speed_ms", "temp_c", "rh_pct"):
+                if wk in pred_mut["wx_fields"] and wk in base["wx_fields"]:
+                    wx_diffs[wk] = float(np.max(np.abs(
+                        np.nan_to_num(pred_mut["wx_fields"][wk], nan=-9999.0)
+                        - np.nan_to_num(base["wx_fields"][wk], nan=-9999.0)
+                    )))
+            # Check unit decisions remain identical
+            dec_mut = optimize_containment_plan(res_df, static, pred_mut, c)
+            dec_base = baseline_decisions[(scen, c)] if baseline_decisions and (scen, c) in baseline_decisions else optimize_containment_plan(res_df, static, base, c)
+            dec_same = (
+                json.dumps(dec_mut["units"], sort_keys=True)
+                == json.dumps(dec_base["units"], sort_keys=True)
+            )
+            max_diff = max(max(diffs.values()), max(wx_diffs.values(), default=0.0))
+            passed = (max_diff <= 1e-12) and dec_same
             if not passed:
-                raise AssertionError(f"TEMPORAL LEAKAGE DETECTED in {scen} cutoff {c}: {diffs}")
+                raise AssertionError(
+                    f"TEMPORAL LEAKAGE DETECTED in {scen} cutoff {c}: probs={diffs} wx={wx_diffs} dec_same={dec_same}"
+                )
             results.append({
                 "scenario_id": scen,
                 "cutoff_step": c,
+                "prev_cutoff": prev_c,
                 "future_thermal_rows_mutated": int(fut_th.sum()),
                 "impossible_chronology_rows_injected": 5,
                 "future_weather_rows_mutated": int(fut_wx.sum()),
                 "max_abs_diff": max_diff,
                 "per_map_max_diff": diffs,
+                "wx_max_diff": wx_diffs,
+                "decisions_identical": dec_same,
                 "passed": passed,
             })
-    print(f"    PASSED {len(results)}/{len(results)} zero-leakage mutation checks (max_abs_diff=0.0)!")
+            prev_c = c
+    print(f"    PASSED {len(results)}/{len(results)} zero-leakage mutation checks (max_abs_diff=0.0, decisions identical)!")
     return {
         "generated_utc": datetime.now(timezone.utc).isoformat(),
         "all_passed": all(r["passed"] for r in results),
@@ -660,12 +735,15 @@ def main() -> None:
     all_audits: dict[str, list[dict[str, Any]]] = {}
     all_decisions: dict[str, list[dict[str, Any]]] = {}
     baseline_preds: dict[tuple[str, int], dict[str, Any]] = {}
+    baseline_decisions: dict[tuple[str, int], dict[str, Any]] = {}
+    ign_map: dict[str, tuple[int, int]] = {}
 
     for _, srow in cat_df.iterrows():
         scen = str(srow["scenario_id"])
         ign_id = str(srow["initial_ignition_cell"])
         ign_idx = int(ign_id[1:])
         ign_rc = (ign_idx // GRID_COLS, ign_idx % GRID_COLS)
+        ign_map[scen] = ign_rc
         cutoffs = sorted(int(x) for x in ckpt_df.loc[ckpt_df["scenario_id"] == scen, "cutoff_step"].tolist())
         scen_dir = PRED_DIR / scen
         all_audits[scen] = []
@@ -682,6 +760,7 @@ def main() -> None:
             all_decisions[scen].append(decisions)
             if scen != "CAL01":
                 baseline_preds[(scen, c)] = pred
+                baseline_decisions[(scen, c)] = decisions
             ec = audit["expected_counts"]
             wa = audit["weather_audit"]
             du = audit["delayed_update_summary"]
@@ -694,7 +773,7 @@ def main() -> None:
             prev_c = c
 
     leak_report = run_zero_leakage_mutation_test(
-        artifacts, static, terrain_df, thermal_df, wx_df, res_df, burn_prob, (31, 31), baseline_preds,
+        artifacts, static, terrain_df, thermal_df, wx_df, res_df, burn_prob, ign_map, baseline_preds, baseline_decisions,
     )
     (METRICS_DIR / "blackout_leakage_verification.json").write_text(
         json.dumps(leak_report, indent=2), encoding="utf-8",
