@@ -2,10 +2,10 @@
 
 - **Provenance tag:** `simulated-trained`
 - **Compute tier:** `T0` (`device=cpu`)
-- **Git SHA:** `e21d7f5-dirty`
+- **Git SHA:** `7cb21a7-dirty`
 - **Config hash:** `70989b6d49a5e376bb686acb3bca1878f5f8b78ee29f59c30053fe8f631ace80`
-- **Params:** `2017` | **Forward FLOPs:** `36992` | **Wall time (s):** `0.58`
-- **ONNX parity max abs diff:** `9.5367431640625e-07` (`runtime=onnxruntime_cpu`)
+- **Params:** `2017` | **Forward FLOPs:** `36992` | **Wall time (s):** `0.435`
+- **ONNX parity max abs diff:** `2.384185791015625e-07` (`runtime=onnxruntime_cpu`)
 - **Safety gate bypass:** Never (all actions pass `safety.enforce_safety_gates`)
 - **OOD fallback:** Deterministic `tuned_heuristic_actions`
 
@@ -13,25 +13,25 @@
 
 | Metric | Value |
 | --- | --- |
-| `cvar_025_J` | `210.708` |
-| `fallback_events` | `25` |
-| `final_kl_loss` | `0.742911` |
+| `cvar_025_J` | `191.4565` |
+| `fallback_events` | `12` |
+| `final_kl_loss` | `0.691029` |
 | `gate_violations` | `0` |
-| `mean_J` | `75.6831` |
-| `p50_latency_ms` | `1.913` |
-| `p95_latency_ms` | `410.618` |
-| `regret_vs_alphafire` | `0.0` |
+| `mean_J` | `67.1374` |
+| `p50_latency_ms` | `1.849` |
+| `p95_latency_ms` | `85.819` |
+| `regret_vs_alphafire` | `4.9126` |
 | `survives_kill_criteria` | `True` |
 | `tag` | `simulated-trained` |
-| `teacher_mean_J` | `75.6831` |
-| `teacher_p95_latency_ms` | `671.205` |
+| `teacher_mean_J` | `62.2248` |
+| `teacher_p95_latency_ms` | `154.484` |
 
 ## Ablation Table
 
 | variant | mean_J | p95_latency_ms |
 | --- | --- | --- |
-| alphafire_teacher | 75.6831 | 671.205 |
-| distilled_with_fallback | 75.6831 | 410.618 |
+| alphafire_teacher | 62.2248 | 154.484 |
+| distilled_with_fallback | 67.1374 | 85.819 |
 
 ## Artifacts
 

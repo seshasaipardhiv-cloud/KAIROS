@@ -1,14 +1,14 @@
 {
-  "cvar_025_J": 210.708,
-  "eq_latency_mean_J": 75.7121,
+  "cvar_025_J": 176.7189,
+  "eq_latency_mean_J": 59.1062,
   "full_rollout_mean_J": 56.6552,
   "gate_violations": 0,
   "heuristic_cvar_025_J": 242.5296,
-  "heuristic_mean_J": 100.0208,
-  "mean_J": 75.6831,
+  "heuristic_mean_J": 100.1912,
+  "mean_J": 62.2248,
   "ood_fallbacks": 0,
-  "p50_latency_ms": 83.841,
-  "p95_latency_ms": 671.205,
+  "p50_latency_ms": 52.68,
+  "p95_latency_ms": 154.484,
   "survives_kill_criteria": true,
   "tag": "simulated-trained"
 }

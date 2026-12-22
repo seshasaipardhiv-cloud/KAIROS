@@ -5,8 +5,8 @@
       "fallbacks": 0,
       "gate_violations": 0,
       "mean_J": 56.6552,
-      "p50_latency_ms": 2.162,
-      "p95_latency_ms": 20.003,
+      "p50_latency_ms": 1.857,
+      "p95_latency_ms": 16.572,
       "per_scenario_J": [
         299.8366,
         0.8989,
@@ -21,101 +21,101 @@
     "tuned_heuristic": {
       "cvar_025_J": 242.5296,
       "fallbacks": 0,
-      "gate_violations": 0,
-      "mean_J": 100.0208,
-      "p50_latency_ms": 0.249,
-      "p95_latency_ms": 0.9,
+      "gate_violations": 4,
+      "mean_J": 100.1912,
+      "p50_latency_ms": 0.184,
+      "p95_latency_ms": 0.726,
       "per_scenario_J": [
         304.7368,
         0.8989,
         20.3055,
-        92.145,
+        93.1678,
         1.716,
         180.3225
       ],
-      "std_J": 111.2524,
+      "std_J": 111.241,
       "worst_J": 304.7368
     }
   },
   "compute_tier": "T0",
   "config_hash": "70989b6d49a5e376bb686acb3bca1878f5f8b78ee29f59c30053fe8f631ace80",
-  "git_sha": "e21d7f5-dirty",
+  "git_sha": "7cb21a7-dirty",
   "ood_detector": {
-    "max_z_threshold": 5.559406184050077,
+    "max_z_threshold": 5.521426813548005,
     "mean": [
-      0.0352957583963871,
-      0.05834263563156128,
-      0.0165550597012043,
-      0.7987351417541504,
-      0.234375,
+      0.03507254645228386,
+      0.05760788545012474,
+      0.01736421138048172,
+      0.7945601940155029,
+      0.225322425365448,
       0.703125,
       0.2579001188278198,
       0.07594788074493408,
       0.027915513142943382,
       0.344650536775589,
-      0.4684678614139557,
-      0.07306642085313797
+      0.46893832087516785,
+      0.06931432336568832
     ],
     "mean_z2_threshold": 6.0,
     "std": [
-      0.04768942669034004,
-      0.09620065987110138,
-      0.019594568759202957,
-      0.2175617665052414,
-      0.29349228739738464,
+      0.047443922609090805,
+      0.09560669958591461,
+      0.020533740520477295,
+      0.2195652425289154,
+      0.2758721113204956,
       0.28254908323287964,
       0.0834730714559555,
       0.7260627150535583,
       0.6828510761260986,
       0.10085990279912949,
-      0.13618706166744232,
-      0.0907474085688591
+      0.13652214407920837,
+      0.08963895589113235
     ]
   },
   "schema": "witness_m3_ml_manifest_v1",
   "survival": [
     {
       "baseline": "tuned_heuristic",
-      "baseline_J": 100.0208,
-      "cvar_025_J": 210.708,
+      "baseline_J": 100.1912,
+      "cvar_025_J": 176.7189,
       "gate_violations": 0,
-      "mean_J": 75.6831,
+      "mean_J": 62.2248,
       "model": "Model 8: AlphaFire",
       "status": "SURVIVE"
     },
     {
       "baseline": "heuristic+persist",
-      "baseline_J": 100.0208,
-      "cvar_025_J": 393.6227,
+      "baseline_J": 100.1912,
+      "cvar_025_J": 404.8933,
       "gate_violations": 0,
-      "mean_J": 257.9428,
+      "mean_J": 259.7781,
       "model": "Model 9: World Model",
       "status": "KILL/MARGINAL"
     },
     {
       "baseline": "uniform_alphafire",
-      "baseline_J": 279.0724,
-      "cvar_025_J": 425.4925,
+      "baseline_J": 275.6969,
+      "cvar_025_J": 425.3361,
       "gate_violations": 0,
-      "mean_J": 262.3982,
+      "mean_J": 248.5691,
       "model": "Model 10: Adversarial",
       "status": "SURVIVE"
     },
     {
       "baseline": "tuned_heuristic",
-      "baseline_J": 100.0208,
-      "cvar_025_J": 168.3308,
+      "baseline_J": 100.1912,
+      "cvar_025_J": 172.9358,
       "gate_violations": 0,
-      "mean_J": 59.7454,
+      "mean_J": 61.072,
       "model": "Model 11: MAPPO (cmp)",
       "status": "SURVIVE"
     },
     {
       "baseline": "alphafire_teacher",
-      "baseline_J": 75.6831,
-      "cvar_025_J": 210.708,
+      "baseline_J": 62.2248,
+      "cvar_025_J": 191.4565,
       "gate_violations": 0,
-      "mean_J": 75.6831,
+      "mean_J": 67.1374,
       "model": "S7: Distilled Policy",
       "status": "SURVIVE"
     }
@@ -124,43 +124,43 @@
   "weights": [
     {
       "path": "alphafire.pt",
-      "sha256": "3991a9320f5d25b4f37fa4978c2873ec87d570deb1893208aa7dfc7ec43fe8f3"
+      "sha256": "f1e35d2dab89283a4f385203189ea9fc245766a687657cb5ad4c351b5c201312"
     },
     {
       "path": "alphafire.onnx",
-      "sha256": "c32f571305a59d8903ed39ec307973906a2031a0b2afe727641040f374244fcb"
+      "sha256": "f5c605d999d5ea798d4907d17fe6a0b54f2091eaa11ffb8f7689622f2b375630"
     },
     {
       "path": "world_model.pt",
-      "sha256": "98699d5a6989ace069af8b3c8b857973950c7b0352053bc4bea0941d598acdea"
+      "sha256": "5ddb14d45ed8cb1ffadd5cd3a9690f8638011fb6f9dbc6764827a5c1611e7abb"
     },
     {
       "path": "world_model.onnx",
-      "sha256": "6d688f10bd9b143ec402bcc6747d6782b1e1a161d8f8e1e263dffb358007f8a9"
+      "sha256": "6bb61a47a2f9762a30a0bb5077967757d6537a2babd6129eea9653f891e8035d"
     },
     {
       "path": "alphafire_adversarial.pt",
-      "sha256": "92ee89313251cb3da09d1fef12483f5659a304707e0a69af32beb04ed1d23ede"
+      "sha256": "b84dfbaa24c0365042ffb73636fffcf4815fdc83ddb775c7ee749539b901681e"
     },
     {
       "path": "alphafire_adversarial.onnx",
-      "sha256": "868ad77592e04fa337cb2d87a918c9b7e231cb2ab1029295c288dc88a1f8c807"
+      "sha256": "9454ccfbfaa652cc12253b6091a80933e39b79a52b6d75dfad83be74b815cf11"
     },
     {
       "path": "mappo.pt",
-      "sha256": "318ba036418c516acc8dcde3b75c590c77f0435c77769baa8040985e0c79600a"
+      "sha256": "85d48f58083481c7557ba1ed39a094d8c9c58eb417bb7ea162e0890915dfec4f"
     },
     {
       "path": "mappo.onnx",
-      "sha256": "aa05a30b4116dd498491bc6d3a484c399880b3949febd6dbc671c58c3ac10b89"
+      "sha256": "3f954d42c3ab5c4cef7538a721b77c96ca7ef82ec11b62b72b0e2d1d7ac7d6cb"
     },
     {
       "path": "distilled_policy.pt",
-      "sha256": "3c42d2bfdb9843f35f3e6a8b7ed8bc3f2b8214b1313e12f258eb1f3e78193c3f"
+      "sha256": "e9487bbd228bb350e2b9d1fbfea38105c4b5994761cd28fc1ce8c8ff52373c06"
     },
     {
       "path": "distilled_policy.onnx",
-      "sha256": "10743b5a9f1c12477087603ac78a6f54ad594f910a378680cadbfa0359e1f3eb"
+      "sha256": "a5ae4c30f27986be21ab2acc642b14d015ba0ad572d21046a72a50e2b41702bc"
     }
   ],
   "weights_dir": "work/weights"

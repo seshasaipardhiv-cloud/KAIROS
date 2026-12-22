@@ -2,8 +2,8 @@
   "compute_tier": "T0",
   "config_hash": "70989b6d49a5e376bb686acb3bca1878f5f8b78ee29f59c30053fe8f631ace80",
   "device": "cpu",
-  "flops": 7744,
-  "git_sha": "e21d7f5-dirty",
+  "flops": 7872,
+  "git_sha": "7cb21a7-dirty",
   "model": "model_9_world_model",
   "onnx_parity": {
     "batches_verified": [
@@ -11,18 +11,18 @@
       4
     ],
     "dynamic_batch": true,
-    "max_abs_diff": 9.5367431640625e-07,
+    "max_abs_diff": 5.960464477539062e-07,
     "onnx_path": "world_model.onnx",
-    "onnx_sha256": "6d688f10bd9b143ec402bcc6747d6782b1e1a161d8f8e1e263dffb358007f8a9",
+    "onnx_sha256": "6bb61a47a2f9762a30a0bb5077967757d6537a2babd6129eea9653f891e8035d",
     "opset_version": 17,
     "parity_passed": true,
     "parity_tol": 0.0001,
     "runtime": "onnxruntime_cpu",
-    "size_bytes": 22755
+    "size_bytes": 23011
   },
   "ood_detector_ref": "MANIFEST.json#ood_detector",
-  "params": 4045,
+  "params": 4109,
   "seed": 31010,
   "tag": "simulated-trained",
-  "wall_time_s": 1.038
+  "wall_time_s": 0.881
 }

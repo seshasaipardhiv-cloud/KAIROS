@@ -3,7 +3,7 @@
   "config_hash": "70989b6d49a5e376bb686acb3bca1878f5f8b78ee29f59c30053fe8f631ace80",
   "device": "cpu",
   "flops": 36992,
-  "git_sha": "e21d7f5-dirty",
+  "git_sha": "7cb21a7-dirty",
   "model": "distilled_policy",
   "onnx_parity": {
     "batches_verified": [
@@ -11,18 +11,18 @@
       4
     ],
     "dynamic_batch": true,
-    "max_abs_diff": 9.5367431640625e-07,
+    "max_abs_diff": 2.384185791015625e-07,
     "onnx_path": "distilled_policy.onnx",
-    "onnx_sha256": "10743b5a9f1c12477087603ac78a6f54ad594f910a378680cadbfa0359e1f3eb",
+    "onnx_sha256": "a5ae4c30f27986be21ab2acc642b14d015ba0ad572d21046a72a50e2b41702bc",
     "opset_version": 17,
     "parity_passed": true,
     "parity_tol": 0.0001,
     "runtime": "onnxruntime_cpu",
-    "size_bytes": 11983
+    "size_bytes": 12051
   },
   "ood_detector_ref": "MANIFEST.json#ood_detector",
   "params": 2017,
   "seed": 31013,
   "tag": "simulated-trained",
-  "wall_time_s": 0.58
+  "wall_time_s": 0.435
 }

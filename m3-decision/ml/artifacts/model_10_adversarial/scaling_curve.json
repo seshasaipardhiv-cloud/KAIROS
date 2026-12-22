@@ -6,10 +6,10 @@
     16
   ],
   "values": [
-    251.8506,
-    251.5874,
-    256.1355,
-    256.0996
+    250.7326,
+    277.3801,
+    273.225,
+    266.3967
   ],
   "xlabel": "Base training scenarios (+ adversarial batch)",
   "ylabel": "Held-out stress mean J (lower better)"
