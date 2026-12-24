@@ -98,6 +98,6 @@ python -m pytest -q rigor\tests\test_rigor.py kairos_phase5\tests\test_phase5.py
 | `data/external_user_dataset/` | Reserved untouched external holdout directory |
 | `submission/` | Complete final submission package |
 
-## Known Limitations & Attribution Disclaimer
+## Known Limitations and Attribution Disclaimer
 
 KAIROS is a **research prototype**, not certified for operational emergency dispatch or safety-critical firefighting. Real public datasets retain their original licenses: **Sen2Fire (`CC BY 4.0`)**, **EO4WildFires (`CC BY-SA 4.0`)**, **Open-Meteo Previous Runs (`CC BY 4.0`, attribution required)**, **USDA FPA-FOD / NOAA ISD / NOAA GEFS (US Gov Public Domain)**. See [submission/DATA_AND_MODEL_ATTRIBUTION.md](submission/DATA_AND_MODEL_ATTRIBUTION.md).
